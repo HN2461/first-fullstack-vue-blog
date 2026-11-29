@@ -78,13 +78,28 @@ const articleImportUpload = multer({
   }
 })
 
+// 项目台账按月批量导入，上传解析和路由允许的文件数必须一致。
+const PROJECT_TIMELINE_MAX_IMPORT_FILES = 31
+
 const projectTimelineImportUpload = multer({
   storage: multer.memoryStorage(),
   limits: {
     fileSize: 512 * 1024,
-    files: 30
+    files: PROJECT_TIMELINE_MAX_IMPORT_FILES
   }
 })
+
+const uploadProjectTimelineBatch = projectTimelineImportUpload.array('files', PROJECT_TIMELINE_MAX_IMPORT_FILES)
+
+function handleProjectTimelineBatchUpload(req, res, next) {
+  uploadProjectTimelineBatch(req, res, (error) => {
+    if (error instanceof MulterError && error.code === 'LIMIT_FILE_COUNT') {
+      error.statusCode = 400
+      error.message = `单次最多导入 ${PROJECT_TIMELINE_MAX_IMPORT_FILES} 个 JSON 文件`
+    }
+    next(error)
+  })
+}
 
 function getUploadedFiles(req) {
   if (Array.isArray(req.files)) {
@@ -294,7 +309,7 @@ adminRouter.post('/project-timeline/import', projectTimelineImportUpload.single(
   res.json(ok(result, `导入完成：新增 ${result.inserted} 条，已存在 ${result.duplicated} 条`))
 }))
 
-adminRouter.post('/project-timeline/import-batch', projectTimelineImportUpload.array('files', 30), asyncHandler(async (req, res) => {
+adminRouter.post('/project-timeline/import-batch', handleProjectTimelineBatchUpload, asyncHandler(async (req, res) => {
   if (!req.files?.length) {
     const error = new Error('请上传项目记录 JSON 文件')
     error.statusCode = 400

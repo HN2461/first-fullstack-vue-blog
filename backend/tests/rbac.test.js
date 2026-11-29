@@ -542,66 +542,40 @@ describe('rbac account and permission flows', () => {
     expect(new Date(updateResponse.body.data.occurredAt).toISOString()).toBe('2026-06-22T10:30:00.000Z')
   })
 
-  it('imports multiple project timeline JSON files and keeps duplicated records out', async () => {
-    const firstPayload = Buffer.from(JSON.stringify({
-      schemaVersion: 1,
-      date: '2026-06-22',
-      source: 'collaboration_daily',
-      records: [
-        {
-          id: 'batch-1',
-          title: '批量导入一',
-          detail: '第一天补录。',
-          occurredAt: '2026-06-22T10:00:00+08:00',
-          category: '功能更新'
-        }
-      ]
-    }), 'utf8')
-    const secondPayload = Buffer.from(JSON.stringify({
-      schemaVersion: 1,
-      date: '2026-06-23',
-      source: 'collaboration_daily',
-      records: [
-        {
-          id: 'batch-2',
-          title: '批量导入二',
-          detail: '第二天补录。',
-          occurredAt: '2026-06-23T10:00:00+08:00',
-          category: '问题修复'
-        }
-      ]
-    }), 'utf8')
+  it('imports 31 project timeline dates once and rejects 32 files before writing', async () => {
+    const dates = Array.from({ length: 31 }, (_, index) => `2026-07-${String(index + 1).padStart(2, '0')}`)
 
-    const firstResponse = await request(app)
-      .post('/api/admin/project-timeline/import-batch')
-      .set('Authorization', `Bearer ${superAdminToken}`)
-      .attach('files', firstPayload, {
-        filename: '2026-06-22.json',
-        contentType: 'application/json'
-      })
-      .attach('files', secondPayload, {
-        filename: '2026-06-23.json',
-        contentType: 'application/json'
-      })
-      .expect(200)
+    function importDates(datesToImport) {
+      const uploadRequest = request(app)
+        .post('/api/admin/project-timeline/import-batch')
+        .set('Authorization', `Bearer ${superAdminToken}`)
 
-    const secondResponse = await request(app)
-      .post('/api/admin/project-timeline/import-batch')
-      .set('Authorization', `Bearer ${superAdminToken}`)
-      .attach('files', firstPayload, {
-        filename: '2026-06-22.json',
-        contentType: 'application/json'
-      })
-      .attach('files', secondPayload, {
-        filename: '2026-06-23.json',
-        contentType: 'application/json'
-      })
-      .expect(200)
+      for (const date of datesToImport) {
+        const payload = Buffer.from(JSON.stringify({
+          schemaVersion: 1,
+          date,
+          source: 'collaboration_daily',
+          records: [{ id: 'daily-record', title: `项目记录 ${date}`, detail: '按日保存项目进展。' }]
+        }), 'utf8')
+        uploadRequest.attach('files', payload, { filename: `${date}.json`, contentType: 'application/json' })
+      }
+      return uploadRequest
+    }
 
-    expect(firstResponse.body.data).toMatchObject({ inserted: 2, duplicated: 0, total: 2 })
-    expect(secondResponse.body.data).toMatchObject({ inserted: 0, duplicated: 2, total: 2 })
-    expect(firstResponse.body.data.files).toHaveLength(2)
-    expect(await ProjectTimelineRecord.countDocuments({ source: 'collaboration_daily' })).toBe(2)
+    const rejectedResponse = await importDates([...dates, '2026-08-01']).expect(400)
+    expect(rejectedResponse.body).toMatchObject({
+      code: 'LIMIT_FILE_COUNT',
+      message: '单次最多导入 31 个 JSON 文件'
+    })
+    expect(await ProjectTimelineRecord.countDocuments({})).toBe(0)
+
+    const firstResponse = await importDates(dates).expect(200)
+    expect(firstResponse.body.data).toMatchObject({ inserted: 31, duplicated: 0, total: 31 })
+    expect(firstResponse.body.data.files).toHaveLength(31)
+
+    const secondResponse = await importDates(dates).expect(200)
+    expect(secondResponse.body.data).toMatchObject({ inserted: 0, duplicated: 31, total: 31 })
+    expect(await ProjectTimelineRecord.countDocuments({ source: 'collaboration_daily' })).toBe(31)
   })
 
   it('exports project timeline records with stable dedupe keys for re-import', async () => {

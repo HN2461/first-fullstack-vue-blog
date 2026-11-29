@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-29",
+  "source": "collaboration_daily",
+  "records": [
+    {
+      "id": "project-timeline-batch-import-limit",
+      "title": "修复项目记录台账整月批量导入上限",
+      "category": "问题修复",
+      "detail": "1. 将后端的批量导入上限统一为 31 个日期文件，和导入界面及文档一致，支持一次导入完整的 31 天月份。\n2. 超过上限时返回 400 和明确的中文提示，在写入台账前拒绝整批文件。\n3. 补充接口回归，覆盖 31 个文件导入、32 个文件整批拒绝及重导去重。"
+    }
+  ]
+}
