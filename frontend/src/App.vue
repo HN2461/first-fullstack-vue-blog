@@ -2,8 +2,8 @@
   <a-config-provider :locale="zhCN" :theme="antThemeConfig">
     <router-view />
     <DiscussionRealtimeBridge />
-    <EntranceEffectHost />
-    <PublicFestivalHost />
+    <EntranceEffectHost v-if="!visitorExhibition" />
+    <PublicFestivalHost v-if="!visitorExhibition" />
     <MediaUploadHost />
     <MediaDownloadHost />
   </a-config-provider>
@@ -11,6 +11,7 @@
 
 <script setup>
 import { computed, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { theme as antTheme } from 'ant-design-vue'
 import zhCN from 'ant-design-vue/es/locale/zh_CN'
 import { useAppStore } from '@/stores/app'
@@ -26,6 +27,9 @@ import '@/styles/festival.css'
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const siteStore = useSiteStore()
+const route = useRoute()
+// 展览页自带动态背景，首次取图时也要避免全屏欢迎或节日彩纸盖住作品。
+const visitorExhibition = computed(() => route.name === 'Home' && !authStore.isLoggedIn && siteStore.profile.homeGalleryEnabled)
 const antThemeConfig = computed(() => {
   const isDark = appStore.isDark
   const primary = isDark ? '#8ab4ff' : '#409eff'

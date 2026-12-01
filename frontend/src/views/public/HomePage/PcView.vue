@@ -1,5 +1,5 @@
 <template>
-  <section v-if="showIntro" class="portal-hero">
+  <section class="portal-hero">
     <div class="portal-hero-content">
       <a-tag color="blue">企业级个人知识库</a-tag>
       <h1>{{ siteStore.siteTitle }}</h1>
@@ -27,13 +27,13 @@
     </div>
   </section>
 
-  <section class="portal-section">
+  <section v-if="loading || errorMessage || home.recentArticles.length" class="portal-section">
     <div class="portal-section-head">
       <div>
         <span>LATEST</span>
         <h2>最近发布</h2>
       </div>
-      <a-button @click="$router.push('/articles')">全部文章</a-button>
+      <a-button v-if="home.stats.articleCount" @click="$router.push('/articles')">全部文章</a-button>
     </div>
     <a-row :gutter="[16, 16]">
       <a-col v-for="article in home.recentArticles" :key="article.id" :xs="24" :lg="8">
@@ -54,10 +54,9 @@
       </a-col>
     </a-row>
     <a-alert v-if="errorMessage" type="error" :message="errorMessage" show-icon>
-      <template #action><a-button size="small" @click="loadHome">重新加载</a-button></template>
+      <template #action><a-button size="small" @click="$emit('retry')">重新加载</a-button></template>
     </a-alert>
     <a-spin v-else-if="loading" aria-label="正在加载文章" />
-    <a-empty v-else-if="home.recentArticles.length === 0" description="暂无公开文章" />
   </section>
 
   <section v-if="!loading && home.recommendedArticles.length > 0" class="portal-section">
@@ -88,44 +87,21 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { getPublicHome } from '@/services/public'
+import { computed } from 'vue'
 import { useSiteStore } from '@/stores/site'
 import { useAuthStore } from '@/stores/auth'
 
-defineProps({ showIntro: { type: Boolean, default: true } })
+defineProps({
+  home: { type: Object, required: true },
+  loading: Boolean,
+  errorMessage: { type: String, default: '' }
+})
+defineEmits(['retry'])
 
-const loading = ref(false)
-const errorMessage = ref('')
 const siteStore = useSiteStore()
 const authStore = useAuthStore()
 const knowledgeEntryPath = computed(() => (authStore.isLoggedIn ? '/console' : '/login?redirect=/console'))
-const home = ref({
-  stats: {
-    articleCount: 0,
-    categoryCount: 0,
-    tagCount: 0
-  },
-  recentArticles: [],
-  recommendedArticles: []
-})
 
-async function loadHome() {
-  loading.value = true
-  errorMessage.value = ''
-
-  try {
-    home.value = await getPublicHome()
-  } catch (error) {
-    errorMessage.value = error.message || '首页加载失败'
-  } finally {
-    loading.value = false
-  }
-}
-
-onMounted(() => {
-  loadHome()
-})
 </script>
 
 <style scoped>

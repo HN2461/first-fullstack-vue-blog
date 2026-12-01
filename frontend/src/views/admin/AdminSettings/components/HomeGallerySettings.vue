@@ -87,9 +87,17 @@
     </a-modal>
 
     <HomeGalleryWorkEditor v-model:open="sourceEditorOpen" :work="sourceWork" :categories="categories" @accept="acceptSource" />
-    <a-modal v-model:open="previewOpen" :title="previewWork?.title || '经典首页预览'" :width="760" :body-style="bodyStyle" :footer="null" destroy-on-close>
+    <a-modal v-model:open="previewOpen" title="首页预览" :width="900" :body-style="bodyStyle" :footer="null" destroy-on-close>
       <div class="gallery-preview-scroll">
-        <HomeGalleryArtwork v-if="previewWork" :work="previewWork" preview />
+        <GalleryScene v-if="previewWork && previewOpen" :work="previewWork" :site-title="siteStore.siteTitle"
+                      :author-name="siteStore.profile.authorName" :paused="previewPaused" preview>
+          <template #actions><span class="scene-primary">登录知识库</span></template>
+          <template v-if="previewWork.sceneKey" #controls>
+            <button type="button" :aria-pressed="previewPaused" @click="previewPaused = !previewPaused">
+              {{ previewPaused ? '继续播放' : '暂停播放' }}
+            </button>
+          </template>
+        </GalleryScene>
         <p v-else class="gallery-classic-preview">此设置展示经典首页，可浏览最近发布和推荐文章。</p>
       </div>
     </a-modal>
@@ -102,7 +110,7 @@ import { message, Modal } from 'ant-design-vue'
 import http from '@/services/http'
 import { useSiteStore } from '@/stores/site'
 import { BUILTIN_HOME_WORKS, HOME_GALLERY_SOURCES, drawHomeGalleryWork, resolveHomeGalleryPool } from '@/utils/homeGalleryCatalog'
-import HomeGalleryArtwork from '@/views/public/HomePage/HomeGalleryArtwork.vue'
+import GalleryScene from '@/views/public/HomePage/GalleryScene.vue'
 import HomeGalleryLibrary from './HomeGalleryLibrary.vue'
 import HomeGalleryWorkEditor from './HomeGalleryWorkEditor.vue'
 
@@ -127,6 +135,7 @@ const sourceWork = ref(null)
 const sourceEditorOpen = ref(false)
 const previewOpen = ref(false)
 const previewWork = ref(null)
+const previewPaused = ref(false)
 const previewTime = ref('')
 const allWorks = computed(() => [...BUILTIN_HOME_WORKS, ...config.value.works])
 const categories = computed(() => [...new Set(allWorks.value.map((work) => work.category))])
@@ -203,6 +212,7 @@ function acceptSource(work) {
 }
 
 function showPreview(work) {
+  previewPaused.value = false
   previewWork.value = work
   previewOpen.value = true
 }

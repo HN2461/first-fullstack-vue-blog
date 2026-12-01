@@ -4,8 +4,11 @@ import { describe, expect, it } from 'vitest'
 import { BUILTIN_HOME_WORKS, drawHomeGalleryWork, resolveHomeGalleryPool } from './homeGalleryCatalog.js'
 
 describe('首页作品目录与时段', () => {
-  it('四类内置作品只使用随前端发布的本地文件', () => {
-    expect(BUILTIN_HOME_WORKS.map((work) => work.id)).toEqual(['builtin-wave', 'builtin-orbit', 'builtin-pixel', 'builtin-tide'])
+  it('十个动态场景与一幅可选馆藏画均使用本地封面', () => {
+    const animated = BUILTIN_HOME_WORKS.filter(work => work.sceneKey)
+    expect(new Set(animated.map(work => work.sceneKey)).size).toBe(10)
+    expect(BUILTIN_HOME_WORKS).toHaveLength(11)
+    expect(BUILTIN_HOME_WORKS.find(work => work.id === 'builtin-wave').sceneKey).toBeUndefined()
     for (const work of BUILTIN_HOME_WORKS) {
       expect(work.imageUrl).toMatch(/^\/home-gallery\/[a-z]+\.webp$/)
       expect(existsSync(resolve('public', work.imageUrl.slice(1)))).toBe(true)

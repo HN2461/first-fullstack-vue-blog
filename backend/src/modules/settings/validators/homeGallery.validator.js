@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { HOME_GALLERY_BUILTINS } from '../constants/homeGallery.js'
 
 const id = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/, '作品编号格式不正确')
-const ids = z.array(id).max(104).refine((values) => values.length === new Set(values).size, '播放列表中有重复作品')
+const ids = z.array(id).max(100 + HOME_GALLERY_BUILTINS.length).refine((values) => values.length === new Set(values).size, '播放列表中有重复作品')
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, '请输入有效的 24 小时时间')
 const minute = (value) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3))
 

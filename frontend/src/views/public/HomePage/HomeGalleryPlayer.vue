@@ -1,42 +1,41 @@
 <template>
-  <section v-if="current" class="gallery-portal" aria-label="首页作品">
-    <HomeGalleryArtwork :work="current" />
-    <div class="gallery-portal__toolbar">
-      <form role="search" class="gallery-portal__search" @submit.prevent="search">
-        <a-input v-model:value="keyword" allow-clear placeholder="搜索文章标题、摘要、正文"
-                 aria-label="搜索文章" @focus="editing = true" @blur="editing = false" />
-        <a-button html-type="submit" type="primary">搜索</a-button>
-      </form>
-      <div v-if="canSwitch" class="gallery-portal__buttons">
-        <a-tooltip v-if="intervalMs" :title="paused ? '继续轮播' : '暂停轮播'">
-          <a-button shape="circle" :aria-label="paused ? '继续轮播' : '暂停轮播'"
-                    :aria-pressed="paused" @click="paused = !paused">
-            <template #icon><component :is="paused ? Play : Pause" :size="16" /></template>
-          </a-button>
-        </a-tooltip>
-        <a-button :loading="loading" @click="advance(true)">
-          <template #icon><Shuffle :size="15" /></template> 换一件
-        </a-button>
-      </div>
-    </div>
-  </section>
+  <GalleryScene v-if="current" :work="current" :site-title="siteTitle" :author-name="authorName" :paused="paused">
+    <template #actions>
+      <router-link class="scene-primary" to="/login?redirect=/console">登录知识库</router-link>
+      <router-link v-if="showPublicSearch" class="scene-secondary" to="/search">搜索公开文章</router-link>
+    </template>
+    <template #controls>
+      <button v-if="canAnimate || (canSwitch && intervalMs)" type="button" :aria-label="pauseLabel" :title="pauseLabel"
+              :aria-pressed="paused" @click="paused = !paused">
+        <component :is="paused ? Play : Pause" :size="16" aria-hidden="true" />
+      </button>
+      <button v-if="canSwitch" type="button" :disabled="loading" aria-label="换个风景" title="换个风景" @click="advance(true)">
+        <Shuffle :size="16" aria-hidden="true" /> <span>换个风景</span>
+      </button>
+    </template>
+    <template #footer><SiteBeianLinks tone="auth" /></template>
+  </GalleryScene>
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { Pause, Play, Shuffle } from '@lucide/vue'
 import { BUILTIN_HOME_WORKS, drawHomeGalleryWork, resolveHomeGalleryPool } from '@/utils/homeGalleryCatalog'
-import HomeGalleryArtwork from './HomeGalleryArtwork.vue'
+import GalleryScene from './GalleryScene.vue'
+import SiteBeianLinks from '@/components/SiteBeianLinks.vue'
 
-const props = defineProps({ config: { type: Object, required: true } })
+const props = defineProps({
+  config: { type: Object, required: true },
+  siteTitle: { type: String, required: true },
+  authorName: { type: String, default: '' },
+  showPublicSearch: Boolean
+})
 const emit = defineEmits(['ready', 'unavailable'])
-const router = useRouter()
-const keyword = ref('')
 const current = shallowRef(null)
 const loading = ref(false)
 const paused = ref(false)
-const editing = ref(false)
+const canAnimate = computed(() => Boolean(current.value?.sceneKey))
+const pauseLabel = computed(() => paused.value ? '继续播放' : '暂停播放')
 const canSwitch = ref(false)
 const intervalMs = Number(props.config.intervalMinutes || 0) * 60000
 const works = new Map([...BUILTIN_HOME_WORKS, ...(props.config.works || [])].map(work => [work.id, work]))
@@ -51,11 +50,6 @@ let remaining = intervalMs
 let pendingImage = null
 let prepared = null
 let disposed = false
-
-function search() {
-  const q = keyword.value.trim()
-  router.push({ path: '/search', query: q ? { q } : {} })
-}
 
 function readState() {
   try {
@@ -83,8 +77,8 @@ function stopTimer() {
 
 function syncPlayback() {
   stopTimer()
-  if (disposed || document.hidden || editing.value) return
-  // 图片请求期间也可能切到后台、开始输入或暂停；只有真正展示后才消耗洗牌序号。
+  if (disposed || document.hidden) return
+  // 图片请求期间也可能切到后台或暂停；只有真正展示后才消耗洗牌序号。
   if (prepared && (!paused.value || prepared.manual)) {
     const { work, state } = prepared
     prepared = null
@@ -143,7 +137,7 @@ function advance(manual = false) {
   pendingImage.src = work.imageUrl
 }
 
-watch([paused, editing], syncPlayback, { flush: 'sync' })
+watch(paused, syncPlayback, { flush: 'sync' })
 onMounted(() => {
   document.addEventListener('visibilitychange', syncPlayback)
   advance()
@@ -159,14 +153,3 @@ onBeforeUnmount(() => {
   }
 })
 </script>
-
-<style scoped>
-.gallery-portal { max-width: 1280px; margin: 0 auto; padding: 24px 0 0; }
-.gallery-portal__toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 0 8px; }
-.gallery-portal__search { display: flex; align-items: center; gap: 8px; flex: 1 1 240px; max-width: 460px; min-width: 0; }
-.gallery-portal__buttons { display: flex; align-items: center; gap: 8px; }
-.gallery-portal__buttons :deep(svg) { vertical-align: middle; }
-@media (max-width: 760px) {
-  .gallery-portal { padding: 12px 12px 0; }
-}
-</style>

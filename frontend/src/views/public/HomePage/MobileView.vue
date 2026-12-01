@@ -1,6 +1,6 @@
 <template>
-  <main class="mobile-home">
-    <section v-if="showIntro" class="mobile-home__intro">
+  <div class="mobile-home">
+    <section class="mobile-home__intro">
       <a-tag color="blue">知识库</a-tag>
       <h1>{{ siteStore.siteTitle }}</h1>
       <p>{{ siteStore.siteDescription }}</p>
@@ -10,13 +10,12 @@
       </div>
     </section>
 
-    <section class="mobile-home__section">
+    <section v-if="loading || errorMessage || home.recentArticles.length" class="mobile-home__section">
       <div class="mobile-home__section-head">
         <div>
           <span>LATEST</span>
           <h2>最近发布</h2>
         </div>
-        <a-button v-if="!showIntro" size="small" @click="filterVisible = true">分类与统计</a-button>
       </div>
 
       <div class="mobile-home__list">
@@ -37,10 +36,9 @@
       </div>
 
       <a-alert v-if="errorMessage" type="error" :message="errorMessage" show-icon>
-        <template #action><a-button size="small" @click="loadHome">重新加载</a-button></template>
+        <template #action><a-button size="small" @click="$emit('retry')">重新加载</a-button></template>
       </a-alert>
       <a-spin v-else-if="loading" aria-label="正在加载文章" />
-      <a-empty v-else-if="home.recentArticles.length === 0" description="暂无公开文章" />
 
       <a-pagination
         v-if="home.recentArticles.length > pageSize"
@@ -94,58 +92,35 @@
       </div>
       <p class="mobile-home__drawer-note">移动端保留快速浏览入口，完整检索与管理能力可登录后在控制台使用。</p>
     </a-drawer>
-  </main>
+  </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getPublicHome } from '@/services/public'
 import { useSiteStore } from '@/stores/site'
 import { useAuthStore } from '@/stores/auth'
 
-defineProps({ showIntro: { type: Boolean, default: true } })
+const props = defineProps({
+  home: { type: Object, required: true },
+  loading: Boolean,
+  errorMessage: { type: String, default: '' }
+})
+defineEmits(['retry'])
 
 const router = useRouter()
 const siteStore = useSiteStore()
 const authStore = useAuthStore()
-const loading = ref(false)
-const errorMessage = ref('')
 const filterVisible = ref(false)
 const currentPage = ref(1)
 const pageSize = 5
-const home = ref({
-  stats: {
-    articleCount: 0,
-    categoryCount: 0,
-    tagCount: 0
-  },
-  recentArticles: [],
-  recommendedArticles: []
-})
 
 const visibleRecentArticles = computed(() => {
   const start = (currentPage.value - 1) * pageSize
-  return home.value.recentArticles.slice(start, start + pageSize)
+  return props.home.recentArticles.slice(start, start + pageSize)
 })
 const knowledgeEntryPath = computed(() => (authStore.isLoggedIn ? '/console' : '/login?redirect=/console'))
 
-async function loadHome() {
-  loading.value = true
-  errorMessage.value = ''
-
-  try {
-    home.value = await getPublicHome()
-  } catch (error) {
-    errorMessage.value = error.message || '首页加载失败'
-  } finally {
-    loading.value = false
-  }
-}
-
-onMounted(() => {
-  loadHome()
-})
 </script>
 
 <style scoped>

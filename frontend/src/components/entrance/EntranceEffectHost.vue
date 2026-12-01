@@ -50,6 +50,7 @@ let siteDisposeTimer = null
 let siteLeavingTimer = null
 let effectFinish = null
 let siteFinish = null
+let disposed = false
 
 const userConfig = computed(() => {
   const config = authStore.user?.entranceEffect
@@ -95,6 +96,7 @@ function stopSiteTimers({ finish = true } = {}) {
 }
 
 function playEffect(config, source = 'auto', onFinish = null) {
+  if (disposed) { onFinish?.(); return }
   const normalized = normalizeEntranceEffectConfig(config)
   stopEffectTimers()
   let cancelled = false
@@ -129,6 +131,7 @@ function playEffect(config, source = 'auto', onFinish = null) {
 }
 
 function playSiteWelcome(config, source = 'auto', onFinish = null) {
+  if (disposed) { onFinish?.(); return }
   const normalized = normalizeSiteEntranceEffectConfig(config)
   stopSiteTimers()
   let cancelled = false
@@ -168,7 +171,7 @@ function playSiteWelcome(config, source = 'auto', onFinish = null) {
 }
 
 function tryAutoPlay() {
-  if (!authStore.ready || !siteStore.ready) return
+  if (disposed || !authStore.ready || !siteStore.ready) return
 
   const triggerPage = getTriggerPage(route.path)
   if (!triggerPage) return
@@ -239,6 +242,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  disposed = true
   window.removeEventListener('entrance-effect-preview', handlePreview)
   window.removeEventListener('site-entrance-preview', handleSitePreview)
   stopEffectTimers()

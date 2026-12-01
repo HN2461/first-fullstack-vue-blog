@@ -55,6 +55,7 @@ const blockingEffectActive = ref(false)
 const closedKey = ref('')
 const appliedFestivalClass = ref('')
 let initialized = false
+let disposed = false
 let activeCelebrationFinish = null
 let celebrationEffectToken = 0
 
@@ -117,6 +118,7 @@ function openCelebration(festival) {
     id: `public-festival:${festival.key}:${festival.date}`,
     priority: EFFECT_PRIORITIES.majorFestival,
     start: (finish) => {
+      if (disposed) { finish(); return }
       let cancelled = false
       activeCelebrationFinish = finish
       celebrationFestival.value = festival
@@ -163,8 +165,10 @@ async function playCelebrationEffect(festival) {
 
 async function loadFestivalState() {
   const state = await getPublicFestivalEffectState()
+  if (disposed) return
   serverDate.value = state.serverDate || getTodayKeyFromServer(state.serverTime)
   const calendar = await loadFestivalCalendar(serverDate.value)
+  if (disposed) return
   activeFestival.value = selectPrimaryFestival(calendar.today)
 
   if (
@@ -241,7 +245,9 @@ onMounted(init)
 onMounted(() => window.addEventListener('effect-queue-change', handleEffectQueueChange))
 
 onUnmounted(() => {
+  disposed = true
   window.removeEventListener('effect-queue-change', handleEffectQueueChange)
+  activeCelebrationFinish?.()
   celebrationOpen.value = false
   applyFestivalClass('', rootFestivalClass.value)
 })

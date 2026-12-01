@@ -3,7 +3,8 @@ import { createApp, h, nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import HomeGalleryPlayer from './HomeGalleryPlayer.vue'
 
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('@/components/SiteBeianLinks.vue', () => ({ default: { render: () => null } }))
+vi.mock('./GalleryMotion.vue', () => ({ default: { render: () => null } }))
 const ids = ['builtin-orbit', 'builtin-tide', 'builtin-pixel']
 let app
 let images
@@ -18,16 +19,12 @@ function mount(config = {}, handlers = {}) {
   const host = document.createElement('div')
   app = createApp({
     render: () => h(HomeGalleryPlayer, {
+      siteTitle: '测试站点',
       config: { mode: 'shuffle', selectedIds: ids, intervalMinutes: 15, ...config },
       ...handlers
     })
   })
-  app.component('AInput', {
-    inheritAttrs: false,
-    render() { return h('input', this.$attrs) }
-  })
-  app.component('AButton', { render() { return h('button', {}, this.$slots.default?.()) } })
-  app.component('ATooltip', { render() { return this.$slots.default?.() } })
+  app.component('RouterLink', { props: ['to'], render() { return h('a', { href: this.to }, this.$slots.default?.()) } })
   app.mount(host)
   return host
 }
@@ -52,32 +49,28 @@ afterEach(() => {
 })
 
 describe('访客首页作品播放', () => {
-  it('只预取选中图片，就绪后换画面，页面隐藏、搜索及手动暂停均保留剩余时间', async () => {
+  it('只预取选中图片，就绪后换画面，页面隐藏及手动暂停均保留剩余时间', async () => {
     const host = mount()
     expect(images).toHaveLength(1)
     images[0].onload()
     await nextTick()
-    const first = host.querySelector('img').getAttribute('src')
+    const first = host.querySelector('img[src*="home-gallery"]').getAttribute('src')
     await vi.advanceTimersByTimeAsync(5 * 60000)
     visibility(true)
     await vi.advanceTimersByTimeAsync(16 * 60000)
     visibility(false)
-    const input = host.querySelector('input')
-    input.dispatchEvent(new Event('focus'))
-    await vi.advanceTimersByTimeAsync(16 * 60000)
-    input.dispatchEvent(new Event('blur'))
-    host.querySelector('[aria-label="暂停轮播"]').click()
+    host.querySelector('[aria-label="暂停播放"]').click()
     await vi.advanceTimersByTimeAsync(16 * 60000)
     expect(images).toHaveLength(1)
-    host.querySelector('[aria-label="继续轮播"]').click()
+    host.querySelector('[aria-label="继续播放"]').click()
     await vi.advanceTimersByTimeAsync(10 * 60000 - 1)
     expect(images).toHaveLength(1)
     await vi.advanceTimersByTimeAsync(1)
     expect(images).toHaveLength(2)
-    expect(host.querySelector('img').getAttribute('src')).toBe(first)
+    expect(host.querySelector('img[src*="home-gallery"]').getAttribute('src')).toBe(first)
     images[1].onload()
     await nextTick()
-    expect(host.querySelector('img').getAttribute('src')).not.toBe(first)
+    expect(host.querySelector('img[src*="home-gallery"]').getAttribute('src')).not.toBe(first)
   })
 
   it('仅打开时随机仍可手动切换，刷新继续剩余作品', async () => {
@@ -86,31 +79,29 @@ describe('访客首页作品播放', () => {
     await nextTick()
     await vi.advanceTimersByTimeAsync(24 * 60 * 60000)
     expect(images).toHaveLength(1)
-    host.querySelector('.gallery-portal__buttons button').click()
+    host.querySelector('[aria-label="换个风景"]').click()
     images[1].onload()
     app.unmount()
     mount({ intervalMinutes: 0 })
     expect(new Set(images.map(image => image.src)).size).toBe(3)
   })
 
-  it('自动切换图片加载期间切到后台或开始搜索，等恢复后才更新画面与洗牌记录', async () => {
+  it('自动切换图片加载期间切到后台，等恢复后才更新画面与洗牌记录', async () => {
     const host = mount()
     images[0].onload()
     await nextTick()
-    const first = host.querySelector('img').getAttribute('src')
+    const first = host.querySelector('img[src*="home-gallery"]').getAttribute('src')
     const state = localStorage.getItem('blog-home-gallery-shuffle')
     await vi.advanceTimersByTimeAsync(15 * 60000)
     expect(images).toHaveLength(2)
-    host.querySelector('input').dispatchEvent(new Event('focus'))
     visibility(true)
     images[1].onload()
+    await nextTick()
+    expect(host.querySelector('img[src*="home-gallery"]').getAttribute('src')).toBe(first)
+    expect(localStorage.getItem('blog-home-gallery-shuffle')).toBe(state)
     visibility(false)
     await nextTick()
-    expect(host.querySelector('img').getAttribute('src')).toBe(first)
-    expect(localStorage.getItem('blog-home-gallery-shuffle')).toBe(state)
-    host.querySelector('input').dispatchEvent(new Event('blur'))
-    await nextTick()
-    expect(host.querySelector('img').getAttribute('src')).toBe(images[1].src)
+    expect(host.querySelector('img[src*="home-gallery"]').getAttribute('src')).toBe(images[1].src)
     expect(localStorage.getItem('blog-home-gallery-shuffle')).not.toBe(state)
   })
 
@@ -119,13 +110,13 @@ describe('访客首页作品播放', () => {
     images[0].onload()
     await nextTick()
     await vi.advanceTimersByTimeAsync(15 * 60000)
-    host.querySelector('[aria-label="暂停轮播"]').click()
+    host.querySelector('[aria-label="暂停播放"]').click()
     images[1].onload()
     await nextTick()
-    expect(host.querySelector('img').getAttribute('src')).toBe(images[0].src)
-    host.querySelector('.gallery-portal__buttons button:last-of-type').click()
+    expect(host.querySelector('img[src*="home-gallery"]').getAttribute('src')).toBe(images[0].src)
+    host.querySelector('[aria-label="换个风景"]').click()
     await nextTick()
-    expect(host.querySelector('img').getAttribute('src')).toBe(images[1].src)
+    expect(host.querySelector('img[src*="home-gallery"]').getAttribute('src')).toBe(images[1].src)
     await vi.advanceTimersByTimeAsync(16 * 60000)
     expect(images).toHaveLength(2)
   })
@@ -135,9 +126,9 @@ describe('访客首页作品播放', () => {
     const host = mount({ mode: 'fixed', fixedId: work.id, works: [work] })
     images[0].onerror()
     await nextTick()
-    expect(host.querySelector('img')).toBeNull()
-    expect(host.querySelector('a').getAttribute('href')).toBe(work.linkUrl)
-    expect(host.querySelector('a').getAttribute('rel')).toContain('noopener')
+    expect(host.querySelector('img[src="/uploads/cover"]')).toBeNull()
+    expect(host.querySelector('a[target="_blank"]').getAttribute('href')).toBe(work.linkUrl)
+    expect(host.querySelector('a[target="_blank"]').getAttribute('rel')).toContain('noopener')
     expect(images.map(image => image.src)).toEqual([work.imageUrl])
   })
 

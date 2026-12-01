@@ -1,37 +1,27 @@
-// 作品只保存本地静态地址，由播放器在选中时请求，经典首页无需下载图片。
+// 作品定义集中维护版式、封面与动态能力。仅返回静态地址，选中的作品才加载图像和渲染模块。
+function landscape(sceneKey, title, category, layout = sceneKey) {
+  return {
+    id: 'builtin-' + sceneKey, title, category, layout, sceneKey,
+    kind: 'image', imageUrl: '/home-gallery/' + sceneKey + '.webp', credit: '本站原创'
+  }
+}
+
 export const BUILTIN_HOME_WORKS = [
   {
-    id: 'builtin-wave',
-    title: '议会大厦大火',
-    category: '名画',
-    kind: 'image',
-    imageUrl: '/home-gallery/wave.webp',
+    id: 'builtin-wave', title: '议会大厦大火', category: '名画', layout: 'museum',
+    kind: 'image', imageUrl: '/home-gallery/wave.webp',
     credit: '约瑟夫·马洛德·威廉·透纳 · 克利夫兰艺术博物馆 1942.647 · CC0'
   },
-  {
-    id: 'builtin-orbit',
-    title: '山脊上的行星环',
-    category: '星空',
-    kind: 'image',
-    imageUrl: '/home-gallery/orbit.webp',
-    credit: '本站原创 · 数字插画'
-  },
-  {
-    id: 'builtin-pixel',
-    title: '灯塔湾的黄昏',
-    category: '像素艺术',
-    kind: 'image',
-    imageUrl: '/home-gallery/pixel.webp',
-    credit: '本站原创 · 像素绘画'
-  },
-  {
-    id: 'builtin-tide',
-    title: '潮汐等深线',
-    category: '生成艺术',
-    kind: 'image',
-    imageUrl: '/home-gallery/tide.webp',
-    credit: '本站原创 · 生成版画'
-  }
+  landscape('orbit', '山脊上的行星环', '星空'),
+  landscape('pixel', '灯塔湾的黄昏', '像素艺术'),
+  landscape('tide', '潮汐等深线', '生成艺术', 'print'),
+  landscape('koi', '莲池游锦', '水庭'),
+  landscape('jelly', '深蓝漂游', '海洋'),
+  landscape('snow', '雪夜车站', '冬景'),
+  landscape('rain', '雨巷霓虹', '城市'),
+  landscape('balloon', '晨风热气球', '旅行'),
+  landscape('bamboo', '竹间清风', '水墨'),
+  landscape('gear', '黄铜星轨仪', '机械')
 ]
 
 // 灵感网站由管理员主动打开，收录链接不会自动下载或转载站内作品。
@@ -65,7 +55,10 @@ export const HOME_GALLERY_SOURCES = [
   { title: 'WindowSwap · 窗外风景', url: 'https://www.window-swap.com/', category: '放松体验' },
   { title: 'A Soft Murmur · 环境混音', url: 'https://asoftmurmur.com/', category: '放松体验' },
   { title: 'Bruno Simon · 驾车探索', url: 'https://bruno-simon.com/', category: '交互网站' },
-  { title: 'Lusion · 互动工作室', url: 'https://lusion.co/', category: '交互网站' }
+  { title: 'Lusion · 互动工作室', url: 'https://lusion.co/', category: '交互网站' },
+  { title: 'Awwwards · Lusion v3 交互动效档案', url: 'https://www.awwwards.com/sites/lusion-v3', category: '获奖网页' },
+  { title: 'Awwwards · In Pieces 几何图鉴', url: 'https://www.awwwards.com/sites/in-pieces', category: '获奖网页' },
+  { title: 'Awwwards · The Boat 互动绘本', url: 'https://www.awwwards.com/sites/the-boat', category: '获奖网页' }
 ]
 
 function uniqueWorkIds(values) {
