@@ -21,6 +21,11 @@ async function canAccessMenu(actor, route) {
  */
 export async function authorizeResourceUpload(scene, targetId, actor) {
   getResourceScene(scene)
+  if (scene === 'home-gallery-image') {
+    const safe = await hydrateUserPermissions(actor)
+    if (!safe?.isSuperAdmin && actor?.role !== 'super_admin') throw resourceError(403, 'RESOURCE_SCENE_FORBIDDEN', '只有超级管理员可以管理首页作品')
+    return
+  }
   if (scene === 'user-avatar') return
   if (scene === 'resume-photo') {
     if (!await canAccessMenu(actor, '/console/resumes') || !await Resume.exists({ _id: targetId, ownerId: actor._id })) {

@@ -1,0 +1,89 @@
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { BUILTIN_HOME_WORKS, drawHomeGalleryWork, resolveHomeGalleryPool } from './homeGalleryCatalog.js'
+
+describe('首页作品目录与时段', () => {
+  it('四类内置作品只使用随前端发布的本地文件', () => {
+    expect(BUILTIN_HOME_WORKS.map((work) => work.id)).toEqual(['builtin-wave', 'builtin-orbit', 'builtin-pixel', 'builtin-tide'])
+    for (const work of BUILTIN_HOME_WORKS) {
+      expect(work.imageUrl).toMatch(/^\/home-gallery\/[a-z]+\.webp$/)
+      expect(existsSync(resolve('public', work.imageUrl.slice(1)))).toBe(true)
+    }
+  })
+
+  const pool = {
+    mode: 'shuffle',
+    selectedIds: ['day'],
+    schedules: [
+      { start: '22:00', end: '06:00', selectedIds: ['night'] },
+      { start: '06:00', end: '09:30', selectedIds: ['morning'] }
+    ]
+  }
+  it.each([
+    ['2026-11-30T13:59:59Z', 'day'],
+    ['2026-11-30T14:00:00Z', 'night'],
+    ['2026-11-30T16:00:00Z', 'night'],
+    ['2026-11-30T21:59:59Z', 'night'],
+    ['2026-11-30T22:00:00Z', 'morning'],
+    ['2026-12-01T01:30:00Z', 'day']
+  ])('北京时间按左闭右开区间选池 %s', (time, expected) => {
+    expect(resolveHomeGalleryPool(pool, new Date(time))).toEqual([expected])
+  })
+
+  it('经典、固定及没有默认作品的时段设置使用各自的回退', () => {
+    expect(resolveHomeGalleryPool({ ...pool, mode: 'classic' })).toEqual([])
+    expect(resolveHomeGalleryPool({ ...pool, mode: 'fixed', fixedId: 'one' })).toEqual(['one'])
+    expect(resolveHomeGalleryPool({ ...pool, mode: 'fixed', fixedId: 'classic' })).toEqual([])
+    expect(resolveHomeGalleryPool({ ...pool, selectedIds: [] }, new Date('2026-12-01T01:30:00Z'))).toEqual([])
+    expect(resolveHomeGalleryPool(pool, new Date('invalid'))).toEqual(['day'])
+  })
+})
+
+describe('作品洗牌', () => {
+  const ids = ['one', 'two', 'three', 'four']
+  it('刷新后承接上一轮，避免连续两轮交界重复同一件作品', () => {
+    let state = null
+    const sequence = []
+    for (let index = 0; index < 12; index++) {
+      const draw = drawHomeGalleryWork(index % 2 ? [...ids].reverse() : ids, state, () => 0.33)
+      state = JSON.parse(JSON.stringify(draw.state))
+      sequence.push(draw.id)
+    }
+    for (const start of [0, 4, 8]) expect(new Set(sequence.slice(start, start + 4))).toEqual(new Set(ids))
+    expect(sequence[3]).not.toBe(sequence[4])
+    expect(sequence[7]).not.toBe(sequence[8])
+  })
+
+  it('改变工作池时清掉旧项，并避开当前作品', () => {
+    const first = drawHomeGalleryWork(ids, null, () => 0.5)
+    const next = drawHomeGalleryWork([first.id, 'new-work'], first.state, () => 0.99)
+    expect(next.id).toBe('new-work')
+    expect(next.state.remaining).toEqual([first.id])
+  })
+
+  it('分类可交替时分散集中类别，自定义类别也参与', () => {
+    const pool = ['a1', 'a2', 'a3', 'b1', 'b2', 'c1']
+    let state
+    const picked = []
+    for (let index = 0; index < pool.length; index++) {
+      const result = drawHomeGalleryWork(pool, state, () => 0.999, (id) => id[0])
+      state = result.state
+      picked.push(result.id)
+    }
+    expect(new Set(picked)).toEqual(new Set(pool))
+    expect(picked.slice(1).every((id, i) => id[0] !== picked[i][0])).toBe(true)
+  })
+
+  it('损坏的持久化状态不能把未知、重复或已删除作品混入当前轮', () => {
+    const key = [...ids].sort().join('|')
+    for (const remaining of [['unknown'], ['three', 'three'], ['one'], 'bad']) {
+      const next = drawHomeGalleryWork(ids, { poolKey: key, lastId: 'one', remaining }, () => 0.42)
+      expect(next.id).not.toBe('one')
+      expect(new Set([next.id, ...next.state.remaining])).toEqual(new Set(ids))
+    }
+    expect(drawHomeGalleryWork(['classic', null, {}, 'https://other'], {}).id).toBe('')
+    const first = drawHomeGalleryWork(['one', 'one'])
+    expect(drawHomeGalleryWork(['one'], first.state).id).toBe('one')
+  })
+})

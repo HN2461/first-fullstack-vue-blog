@@ -1,5 +1,7 @@
 import { Setting } from '#modules/settings/models/Setting.js'
 import { DEFAULT_SITE_ENTRANCE_EFFECT } from '#modules/settings/constants/siteEntranceEffects.js'
+import { defaultHomeGallery, HOME_GALLERY_KEY } from '#modules/settings/constants/homeGallery.js'
+import { homeGallerySchema } from '#modules/settings/validators/homeGallery.validator.js'
 import { DEFAULT_MEDIA_ALLOWED_EXTENSIONS } from '#modules/media/constants/mediaUpload.constants.js'
 
 const DEFAULT_SETTINGS = {
@@ -24,14 +26,30 @@ const DEFAULT_SETTINGS = {
 }
 
 export async function getSettings() {
-  const settings = await Setting.find()
+  const settings = await Setting.find({ key: { $ne: HOME_GALLERY_KEY } })
   return {
     ...DEFAULT_SETTINGS,
     ...Object.fromEntries(settings.map((item) => [item.key, item.value]))
   }
 }
 
+/**
+ * 读取后台与访客共用的首页配置，未配置时可以直接展示随版本发布的作品。
+ * @returns {Promise<object>} 已校验的站点配置，缺失或损坏时使用默认轮播。
+ * @throws {Error} 数据库读取失败时交由调用方处理。
+ */
+export async function readHomeGalleryConfig() {
+  const setting = await Setting.findOne({ key: HOME_GALLERY_KEY }).select('value').lean()
+  if (!setting) return defaultHomeGallery()
+  const result = homeGallerySchema.safeParse(setting.value)
+  return result.success ? result.data : defaultHomeGallery()
+}
+
 export async function updateSettings(input, user) {
+  // 从服务边界阻止内部调用误过专用校验和资源绑定。
+  if (Object.hasOwn(input, HOME_GALLERY_KEY)) {
+    throw Object.assign(new Error('请通过首页作品设置接口保存'), { statusCode: 400, code: 'SETTING_KEY_RESERVED' })
+  }
   const entries = Object.entries(input)
 
   for (const [key, value] of entries) {
@@ -54,7 +72,10 @@ export async function updateSettings(input, user) {
 }
 
 export async function getPublicSiteProfile() {
-  const settings = await getSettings()
+  const [settings, gallery] = await Promise.all([
+    getSettings(),
+    readHomeGalleryConfig()
+  ])
   const accountRecovery = settings.accountRecovery || DEFAULT_SETTINGS.accountRecovery
   const recoveryEnabled = accountRecovery.enabled !== false
   const qqEnabled = recoveryEnabled && accountRecovery.qq?.enabled === true && !!accountRecovery.qq?.account
@@ -64,6 +85,7 @@ export async function getPublicSiteProfile() {
 
   return {
     siteTitle: settings.siteTitle,
+    homeGalleryEnabled: gallery.mode !== 'classic',
     siteDescription: settings.siteDescription,
     authorName: settings.authorName,
     commentEnabled: settings.commentEnabled,

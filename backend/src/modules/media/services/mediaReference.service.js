@@ -3,6 +3,7 @@ import { getResourcePath, getResourceAliases } from './resourceIdentity.service.
 import { Article } from '#modules/content/models/Article.js'
 import { ArticleRevision } from '#modules/content/models/ArticleRevision.js'
 import { Setting } from '#modules/settings/models/Setting.js'
+import { HOME_GALLERY_KEY } from '#modules/settings/constants/homeGallery.js'
 import { User } from '#modules/user/models/User.js'
 import {
   countMediaShareReferencesByMediaIds,
@@ -224,6 +225,12 @@ async function getMediaReferenceCounts(mediaItems = []) {
   }
 
   for (const setting of settings) {
+    if (setting.key === HOME_GALLERY_KEY) {
+      for (const item of setting.value?.works || []) {
+        if (item.imageMediaId) addReferenceCount(counts, item.imageMediaId, 'setting', HOME_GALLERY_KEY)
+      }
+      continue
+    }
     const valueText = JSON.stringify(setting.value ?? '')
     for (const media of mediaItems) {
       if (includesMediaUrl(valueText, media)) {
@@ -470,6 +477,13 @@ async function findLegacyMediaReferences(media) {
   users.forEach((user) => references.push(buildUserReference(user)))
   resumes.forEach((resume) => references.push(buildResumeReference(resume)))
   settings.forEach((setting) => {
+    if (setting.key === HOME_GALLERY_KEY) {
+      if (setting.value?.works?.some((item) => item.imageMediaId === String(media._id))) references.push({
+        type: 'setting', typeLabel: '首页作品', ownerId: HOME_GALLERY_KEY, ownerTitle: '首页作品',
+        routePath: '/console/manage/settings', routeQuery: { section: 'experience', settingKey: HOME_GALLERY_KEY }, updatedAt: setting.updatedAt
+      })
+      return
+    }
     const reference = urlVariants.map((variant) => buildSettingReference(setting, variant)).find(Boolean)
     if (reference) references.push(reference)
   })

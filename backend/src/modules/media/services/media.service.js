@@ -1,3 +1,4 @@
+import { galleryImageQuery } from '../constants/resourceScenes.js'
 import { MediaCategory } from '../models/MediaCategory.js'
 import { createResource } from './resourceFile.service.js'
 import { resolveResourcePath, removeResourceFile, describeResourcePath } from './resourceStorage.service.js'
@@ -175,6 +176,7 @@ function buildMediaListQuery(options = {}) {
     query.accessScope = 'public'
     query.lifecycleStatus = { $nin: ['pending', 'deleting'] }
     query.scene = { $nin: ['feedback-image', 'work-journal-evidence', 'discussion-attachment', 'resume-photo', 'user-avatar'] }
+    if (options.scene === 'home-gallery-image') Object.assign(query, galleryImageQuery())
   }
   for (const field of ['scene', 'lifecycleStatus', 'accessScope']) {
     if (!options.resourcePicker && options[field]) query[field] = options[field]

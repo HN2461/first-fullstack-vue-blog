@@ -2,8 +2,25 @@ const MB = 1024 * 1024
 
 const image = { maxBytes: 5 * MB, imageFormats: ['jpeg', 'png', 'gif', 'webp'], maxFiles: 1 }
 
+/**
+ * 生成首页作品图片、可选封面的可见性条件，选择和发布均按真实记录校验。
+ * @param {boolean} ownPendingUpload 保存时可接收该管理员刚上传的展览图片。
+ * @returns {object} MongoDB 筛选条件，历史库存仍须有明确的公开范围。
+ * @throws {Error} 本函数只生成条件，不访问数据库。
+ */
+export function galleryImageQuery(ownPendingUpload = false) {
+  return {
+    accessScope: 'public', deletedAt: null, kind: 'image',
+    mimeType: { $in: ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif'] },
+    feedback: null, workJournalLog: null,
+    lifecycleStatus: { $nin: ownPendingUpload ? ['deleting'] : ['pending', 'deleting'] },
+    scene: { $in: [null, '', 'admin-library', 'article-content', 'article-cover', 'article-resource', 'home-gallery-image'] }
+  }
+}
+
 // 场景限制由服务器维护；客户端只能选择场景，不能自行声明公开范围或存储目录。
 export const RESOURCE_SCENES = Object.freeze({
+  'home-gallery-image': { ...image, maxBytes: 20 * MB, label: '首页展览图片', accessScope: 'public', category: '首页展览图片', reusable: true },
   'user-avatar': { ...image, label: '用户头像', accessScope: 'public', category: '用户头像' },
   'resume-photo': { ...image, imageFormats: ['jpeg'], label: '简历照片', accessScope: 'private', category: '简历照片' },
   'discussion-attachment': { maxBytes: 5 * MB, maxFiles: 1, label: '讨论附件', accessScope: 'private', category: '讨论附件' },

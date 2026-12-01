@@ -16,6 +16,15 @@ export function getPublicHome() {
   return http.get('/api/public/home')
 }
 
+/**
+ * 获取访客首页当前已启用的作品目录。
+ * @param {AbortSignal} signal 离开首页或身份变化时取消请求。
+ * @returns {Promise<object>} 展示模式、时段与已发布作品；异常由首页回退经典入口。
+ */
+export function getPublicHomeGallery(signal) {
+  return http.get('/api/public/home-gallery', { signal })
+}
+
 export function getKnowledgeMenu() {
   return http.get('/api/public/knowledge-menu')
 }

@@ -4,6 +4,7 @@ import { getPopupAnnouncements, listActiveAnnouncements, getUnreadCount, markAll
 import { getKnowledgeMenuData, getPublicArticleBySlug, getPublicHomeData, listPublicArticles } from '#modules/public/services/public.service.js'
 import { getSearchSuggestions, searchArticles } from '#modules/search/services/search.service.js'
 import { getPublicSiteProfile } from '#modules/settings/services/setting.service.js'
+import { getPublicHomeGallery } from '#modules/settings/services/homeGallery.service.js'
 import { optionalAuth, requireAuth } from '#middlewares/auth.js'
 import { ok } from '#utils/apiResponse.js'
 import { asyncHandler } from '#utils/asyncHandler.js'
@@ -13,6 +14,10 @@ import { getFestivalCalendar, getFestivalYear } from '#modules/festival/services
 export const publicRouter = Router()
 
 publicRouter.use(optionalAuth)
+
+publicRouter.get('/home-gallery', asyncHandler(async (_req, res) => {
+  res.set('Cache-Control', 'no-store').json(ok(await getPublicHomeGallery()))
+}))
 
 publicRouter.get('/home', asyncHandler(async (req, res) => {
   res.json(ok(await getPublicHomeData(req.user?._id)))

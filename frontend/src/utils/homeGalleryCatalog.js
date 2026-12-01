@@ -1,0 +1,154 @@
+// 作品只保存本地静态地址，由播放器在选中时请求，经典首页无需下载图片。
+export const BUILTIN_HOME_WORKS = [
+  {
+    id: 'builtin-wave',
+    title: '议会大厦大火',
+    category: '名画',
+    kind: 'image',
+    imageUrl: '/home-gallery/wave.webp',
+    credit: '约瑟夫·马洛德·威廉·透纳 · 克利夫兰艺术博物馆 1942.647 · CC0'
+  },
+  {
+    id: 'builtin-orbit',
+    title: '山脊上的行星环',
+    category: '星空',
+    kind: 'image',
+    imageUrl: '/home-gallery/orbit.webp',
+    credit: '本站原创 · 数字插画'
+  },
+  {
+    id: 'builtin-pixel',
+    title: '灯塔湾的黄昏',
+    category: '像素艺术',
+    kind: 'image',
+    imageUrl: '/home-gallery/pixel.webp',
+    credit: '本站原创 · 像素绘画'
+  },
+  {
+    id: 'builtin-tide',
+    title: '潮汐等深线',
+    category: '生成艺术',
+    kind: 'image',
+    imageUrl: '/home-gallery/tide.webp',
+    credit: '本站原创 · 生成版画'
+  }
+]
+
+// 灵感网站由管理员主动打开，收录链接不会自动下载或转载站内作品。
+export const HOME_GALLERY_SOURCES = [
+  {
+    title: '克利夫兰艺术博物馆 · 透纳原作',
+    url: 'https://www.clevelandart.org/art/1942.647',
+    searchUrl: 'https://www.clevelandart.org/art/collection/search?search={query}',
+    category: '名画'
+  },
+  {
+    title: '荷兰国立博物馆 · 维米尔',
+    url: 'https://www.rijksmuseum.nl/en/collection/SK-A-2344',
+    searchUrl: 'https://www.rijksmuseum.nl/en/collection/search?query={query}',
+    category: '名画'
+  },
+  { title: '美国国会图书馆 · 自由使用影像专题', url: 'https://www.loc.gov/free-to-use/', category: '摄影' },
+  { title: '美国国家公园摄影', url: 'https://www.nps.gov/subjects/photography/index.htm', category: '摄影' },
+  { title: 'NASA 地球观测站 · 卫星摄影', url: 'https://science.nasa.gov/earth/earth-observatory/', category: '摄影' },
+  {
+    title: 'NASA 图像与视频馆',
+    url: 'https://images.nasa.gov/',
+    searchUrl: 'https://images.nasa.gov/search?q={query}',
+    category: '星空'
+  },
+  { title: 'NASA 每日天文图', url: 'https://science.nasa.gov/apod/', category: '星空' },
+  { title: 'Lospec 像素调色板', url: 'https://lospec.com/palette-list', category: '像素艺术' },
+  { title: 'Inconvergent · 生成艺术实验', url: 'https://inconvergent.net/generative/', category: '生成艺术' },
+  { title: 'The Coding Train · 创意编程挑战', url: 'https://thecodingtrain.com/challenges', category: '生成艺术' },
+  { title: 'Thisissand · 互动沙画', url: 'https://thisissand.com/', category: '放松体验' },
+  { title: 'WindowSwap · 窗外风景', url: 'https://www.window-swap.com/', category: '放松体验' },
+  { title: 'A Soft Murmur · 环境混音', url: 'https://asoftmurmur.com/', category: '放松体验' },
+  { title: 'Bruno Simon · 驾车探索', url: 'https://bruno-simon.com/', category: '交互网站' },
+  { title: 'Lusion · 互动工作室', url: 'https://lusion.co/', category: '交互网站' }
+]
+
+function uniqueWorkIds(values) {
+  if (!Array.isArray(values)) return []
+  return [...new Set(values.filter((id) => typeof id === 'string' && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(id) && id !== 'classic'))]
+}
+
+function toMinuteOfDay(clock) {
+  if (typeof clock !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(clock)) return null
+  return Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3))
+}
+
+/**
+ * 按站点约定的北京时间选择作品池。config 为公开配置，date 为当前时刻。
+ * 返回作品编号列表；经典模式、空池或未知模式返回空数组，结束分钟属于下一时段。
+ */
+export function resolveHomeGalleryPool(config, date = new Date()) {
+  if (config?.mode === 'fixed') return uniqueWorkIds([config.fixedId])
+  if (config?.mode !== 'shuffle') return []
+  const fallback = uniqueWorkIds(config.selectedIds)
+  if (!(date instanceof Date) || !Number.isFinite(date.getTime()) || !Array.isArray(config.schedules)) return fallback
+
+  // 现代北京时间全年固定为 UTC+8；使用 UTC 方法避免访客电脑时区改变排期。
+  const current = ((date.getUTCHours() + 8) % 24) * 60 + date.getUTCMinutes()
+  for (const row of config.schedules) {
+    const start = toMinuteOfDay(row?.start)
+    const end = toMinuteOfDay(row?.end)
+    if (start === null || end === null || start === end) continue
+    const inWindow = start < end ? current >= start && current < end : current >= start || current < end
+    if (inWindow) return uniqueWorkIds(row.selectedIds)
+  }
+  return fallback
+}
+
+function shuffled(ids, lastId, random) {
+  const order = [...ids]
+  for (let end = order.length - 1; end > 0; end--) {
+    const index = Math.floor(random() * (end + 1))
+    const picked = order[index]
+    order[index] = order[end]
+    order[end] = picked
+  }
+  // 换轮或切换时段时，延续当前画面的作品移到其他随机位置。
+  if (order.length > 1 && order[0] === lastId) {
+    const index = 1 + Math.floor(random() * (order.length - 1))
+    order[0] = order[index]
+    order[index] = lastId
+  }
+  return order
+}
+
+/**
+ * 从 ids 抽一件作品，可传入上次返回的 previousState、[0,1) 随机函数及按 id 取分类的 categoryOf。
+ * 返回 { id, state }。空池返回空编号；过期或损坏的存储会重新洗牌，单作品池允许重复。
+ */
+export function drawHomeGalleryWork(ids, previousState = null, random = Math.random, categoryOf = () => null) {
+  const pool = uniqueWorkIds(ids)
+  // 工作池按集合识别，后台只改变勾选顺序时继续当前一轮。
+  const poolKey = [...pool].sort().join('|')
+  const lastId = pool.includes(previousState?.lastId) ? previousState.lastId : ''
+  const saved = previousState?.remaining
+  const valid = previousState?.poolKey === poolKey && lastId && Array.isArray(saved) &&
+    saved.length < pool.length && saved.length === new Set(saved).size &&
+    saved.every((id) => id !== lastId && pool.includes(id))
+  const order = valid && saved.length ? [...saved] : shuffled(pool, lastId, random)
+  // 保持同一轮每件只出现一次；数量较多的分类优先安排，以免在轮末连续堆积。
+  const lastCategory = lastId ? categoryOf(lastId) : null
+  const counts = new Map()
+  for (const id of order) {
+    const category = categoryOf(id)
+    counts.set(category, (counts.get(category) || 0) + 1)
+  }
+  let pickedIndex = 0
+  let bestCount = 0
+  order.forEach((id, index) => {
+    const category = categoryOf(id)
+    if (!category || category === lastCategory || id === lastId) return
+    if (counts.get(category) > bestCount) {
+      pickedIndex = index
+      bestCount = counts.get(category)
+    }
+  })
+  const [id = ''] = order.splice(pickedIndex, 1)
+  const remaining = order
+  return { id, state: { poolKey, lastId: id, remaining } }
+}

@@ -181,6 +181,10 @@
                 <SiteEntranceEffectSettings v-model:value="form.siteEntranceEffect" />
               </div>
             </a-form>
+            <template v-if="authStore.isSuperAdmin">
+              <div class="section-divider"></div>
+              <HomeGallerySettings id="setting-homeGallery" />
+            </template>
           </section>
         </a-tab-pane>
 
@@ -222,10 +226,11 @@ import {
 } from '@ant-design/icons-vue'
 import { Sun, Moon } from '@lucide/vue'
 import { getAdminDashboardContext, getAdminSettings, updateAdminSettings } from '@/services/admin'
-import { setCachedSiteProfile } from '@/utils/siteProfile'
 import { formatReleaseInfo } from '@/utils/releaseInfo'
 import { useAdminActions, useUnsavedChanges } from '@/composables/useAdminUi'
 import { useSiteStore } from '@/stores/site'
+import { useAuthStore } from '@/stores/auth'
+import HomeGallerySettings from './components/HomeGallerySettings.vue'
 import SiteEntranceEffectSettings from './components/SiteEntranceEffectSettings.vue'
 import FestivalSettings from './components/FestivalSettings.vue'
 import AccountRecoverySettings from './components/AccountRecoverySettings.vue'
@@ -262,9 +267,10 @@ const settingHelp = {
 }
 
 function normalizeSettings(settings = {}) {
+  const { homeGalleryEnabled, homeGallery, ...generalSettings } = settings
   return {
     ...defaultForm,
-    ...settings,
+    ...generalSettings,
     commentEnabled: settings.commentEnabled !== false,
     accountRecovery: {
       ...defaultForm.accountRecovery,
@@ -287,6 +293,7 @@ const releaseInfo = ref(null)
 const releaseInfoText = computed(() => formatReleaseInfo(releaseInfo.value))
 const { runAction, toMessage } = useAdminActions()
 const siteStore = useSiteStore()
+const authStore = useAuthStore()
 
 const form = reactive(normalizeSettings())
 watch(() => [route.query.section, route.query.settingKey], async ([section, key]) => {
@@ -296,7 +303,8 @@ watch(() => [route.query.section, route.query.settingKey], async ([section, key]
     accountRecovery: 'recovery',
     commentEnabled: 'experience',
     defaultTheme: 'experience',
-    siteEntranceEffect: 'experience'
+    siteEntranceEffect: 'experience',
+    homeGallery: 'experience'
   }
   if (validSections.includes(settingSection)) {
     activeSection.value = settingSection
@@ -307,7 +315,7 @@ watch(() => [route.query.section, route.query.settingKey], async ([section, key]
   if (typeof key !== 'string' || !/^[\w.-]+$/.test(key)) return
   await nextTick()
   document.getElementById(`setting-${key}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-})
+}, { immediate: true })
 const { markClean } = useUnsavedChanges({
   getSnapshot: () => ({ ...form }),
   enabled: computed(() => !loading.value && !saving.value),
@@ -342,8 +350,7 @@ async function loadSettings() {
       : null
     const settings = settingsResult.value
     Object.assign(form, normalizeSettings(settings))
-    setCachedSiteProfile({ ...form })
-    siteStore.setProfile({ ...form })
+    siteStore.setProfile({ ...siteStore.profile, ...form })
     markClean()
   } catch (error) {
     loadError.value = toMessage(error, '加载失败')
@@ -361,8 +368,7 @@ async function saveSettings() {
       errorMessage: '保存失败'
     })
     Object.assign(form, payload)
-    setCachedSiteProfile(payload)
-    siteStore.setProfile(payload)
+    siteStore.setProfile({ ...siteStore.profile, ...payload })
     markClean()
   } finally {
     saving.value = false

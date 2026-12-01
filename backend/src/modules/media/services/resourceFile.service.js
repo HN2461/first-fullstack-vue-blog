@@ -23,7 +23,7 @@ export const RESOURCE_PENDING_TTL = 24 * 60 * 60 * 1000
 export async function createResource(file, actor, options = {}) {
   const { scene, targetId = '', retained = false, categoryId, category: categoryName, mediaId, accessScope, ...business } = options
   const policy = { ...getResourceScene(scene) }
-  if (scene.startsWith('article-') || scene === 'admin-library') {
+  if (scene.startsWith('article-') || scene === 'admin-library' || scene === 'home-gallery-image') {
     const settings = await getSettings()
     policy.maxBytes = Math.min(policy.maxBytes, (Number(settings.mediaMaxFileSizeMB) || 20) * 1024 * 1024)
     if (!isMediaExtensionAllowed(file?.originalname, settings.mediaAllowedExtensions)) {

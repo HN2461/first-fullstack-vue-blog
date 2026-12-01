@@ -35,9 +35,9 @@ resourceRouter.use(requireAuth)
 
 resourceRouter.get('/', asyncHandler(async (req, res) => {
   const scene = String(req.query.scene || 'article-resource')
-  if (!['article-cover', 'article-content', 'article-resource', 'admin-library'].includes(scene)) throw resourceError(403, 'RESOURCE_PICKER_FORBIDDEN', '此场景不允许从素材库复用文件')
+  if (!['home-gallery-image', 'article-cover', 'article-content', 'article-resource', 'admin-library'].includes(scene)) throw resourceError(403, 'RESOURCE_PICKER_FORBIDDEN', '此场景不允许从素材库复用文件')
   await authorizeResourceUpload(scene, '', req.user)
-  const result = await listMedia({ ...req.query, deleted: 'false', scope: 'all', actor: req.user, resourcePicker: true, kind: scene === 'article-cover' || scene === 'article-content' ? 'image' : undefined })
+  const result = await listMedia({ ...req.query, deleted: 'false', scope: 'all', actor: req.user, resourcePicker: true, kind: RESOURCE_SCENES[scene].imageFormats ? 'image' : undefined })
   res.json(ok({ ...result, items: result.items.map((item) => resourceDescriptor(item)) }))
 }))
 

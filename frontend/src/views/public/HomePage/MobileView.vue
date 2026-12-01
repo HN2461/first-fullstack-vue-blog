@@ -1,6 +1,6 @@
 <template>
   <main class="mobile-home">
-    <section class="mobile-home__intro">
+    <section v-if="showIntro" class="mobile-home__intro">
       <a-tag color="blue">知识库</a-tag>
       <h1>{{ siteStore.siteTitle }}</h1>
       <p>{{ siteStore.siteDescription }}</p>
@@ -16,6 +16,7 @@
           <span>LATEST</span>
           <h2>最近发布</h2>
         </div>
+        <a-button v-if="!showIntro" size="small" @click="filterVisible = true">分类与统计</a-button>
       </div>
 
       <div class="mobile-home__list">
@@ -35,7 +36,11 @@
         </article>
       </div>
 
-      <a-empty v-if="!loading && home.recentArticles.length === 0" description="后台发布文章后会展示在这里" />
+      <a-alert v-if="errorMessage" type="error" :message="errorMessage" show-icon>
+        <template #action><a-button size="small" @click="loadHome">重新加载</a-button></template>
+      </a-alert>
+      <a-spin v-else-if="loading" aria-label="正在加载文章" />
+      <a-empty v-else-if="home.recentArticles.length === 0" description="暂无公开文章" />
 
       <a-pagination
         v-if="home.recentArticles.length > pageSize"
@@ -99,6 +104,8 @@ import { getPublicHome } from '@/services/public'
 import { useSiteStore } from '@/stores/site'
 import { useAuthStore } from '@/stores/auth'
 
+defineProps({ showIntro: { type: Boolean, default: true } })
+
 const router = useRouter()
 const siteStore = useSiteStore()
 const authStore = useAuthStore()
@@ -137,7 +144,6 @@ async function loadHome() {
 }
 
 onMounted(() => {
-  siteStore.loadProfile()
   loadHome()
 })
 </script>

@@ -23,6 +23,8 @@ import { getMonitorOverview } from '#modules/operations/services/monitor.service
 import { batchDeleteAnnouncements, batchToggleAnnouncement, createAnnouncement, deleteAnnouncement, getAnnouncementById, listAnnouncements, updateAnnouncement } from '#modules/notification/services/notification.service.js'
 import { createProjectTimelineRecord, exportProjectTimelineRecords, importProjectTimelinePayloads, importProjectTimelineRecords, listProjectTimelineRecords, updateProjectTimelineRecord } from '#modules/projectTimeline/services/projectTimeline.service.js'
 import { getSettings, updateSettings } from '#modules/settings/services/setting.service.js'
+import { getHomeGallery, updateHomeGallery } from '#modules/settings/services/homeGallery.service.js'
+import { homeGallerySchema } from '#modules/settings/validators/homeGallery.validator.js'
 import { getAdminDashboardContext, getAdminStats } from '#modules/dashboard/services/stats.service.js'
 import { getMediaFileExtension, isMediaExtensionAllowed, normalizeAllowedMediaExtensions } from '#modules/media/constants/mediaUpload.constants.js'
 import { batchDeleteTags, batchUpdateTagStatus, createTag, deleteTag, listTags, updateTag } from '#modules/content/services/tag.service.js'
@@ -918,6 +920,15 @@ adminRouter.delete('/announcements/:id', asyncHandler(async (req, res) => {
 
 adminRouter.get('/settings', requireSuperAdmin, asyncHandler(async (req, res) => {
   res.json(ok(await getSettings()))
+}))
+
+adminRouter.get('/settings/home-gallery', requireSuperAdmin, asyncHandler(async (_req, res) => {
+  res.set('Cache-Control', 'no-store').json(ok(await getHomeGallery()))
+}))
+
+adminRouter.put('/settings/home-gallery', requireSuperAdmin, asyncHandler(async (req, res) => {
+  const input = parseBody(homeGallerySchema, req.body)
+  res.json(ok(await updateHomeGallery(input, req.user), '首页作品设置已保存'))
 }))
 
 const festivalSchema = z.object({

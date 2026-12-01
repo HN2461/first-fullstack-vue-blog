@@ -15,6 +15,7 @@ export const defaultSiteProfile = {
   authorName: 'Haonan',
   commentEnabled: true,
   defaultTheme: 'light',
+  homeGalleryEnabled: true,
   systemVersion: 'v1.0.0',
   accountRecovery: {
     enabled: true,

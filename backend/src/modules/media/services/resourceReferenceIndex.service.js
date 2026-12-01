@@ -1,6 +1,7 @@
 import { MediaReference } from '../models/MediaReference.js'
 
 const types = {
+  'home-gallery': ['setting', '首页作品', '/console/manage/settings'],
   user: ['userAvatar', '用户头像', '/console/manage/users'],
   resume: ['resumePhoto', '简历照片', '/console/resumes'],
   'discussion-message': ['discussionAttachment', '讨论附件', '/console/discussions'],
