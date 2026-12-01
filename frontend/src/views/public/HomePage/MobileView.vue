@@ -78,15 +78,15 @@
     <a-drawer v-model:open="filterVisible" placement="bottom" height="48vh" title="分类与站点统计">
       <div class="mobile-home__stats">
         <div>
-          <strong>{{ home.stats.articleCount }}</strong>
+          <strong>{{ home.overviewStats?.articleCount ?? '—' }}</strong>
           <span>文章</span>
         </div>
         <div>
-          <strong>{{ home.stats.categoryCount }}</strong>
+          <strong>{{ home.overviewStats?.categoryCount ?? '—' }}</strong>
           <span>分类</span>
         </div>
         <div>
-          <strong>{{ home.stats.tagCount }}</strong>
+          <strong>{{ home.overviewStats?.tagCount ?? '—' }}</strong>
           <span>标签</span>
         </div>
       </div>

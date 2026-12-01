@@ -12,15 +12,15 @@
     </div>
     <div class="portal-overview-card">
       <span>Knowledge Operations</span>
-      <strong>{{ home.stats.articleCount }}</strong>
+      <strong>{{ home.overviewStats?.articleCount ?? '—' }}</strong>
       <small>已沉淀文章</small>
       <div class="portal-metrics">
         <div>
-          <b>{{ home.stats.categoryCount }}</b>
+          <b>{{ home.overviewStats?.categoryCount ?? '—' }}</b>
           <em>分类</em>
         </div>
         <div>
-          <b>{{ home.stats.tagCount }}</b>
+          <b>{{ home.overviewStats?.tagCount ?? '—' }}</b>
           <em>标签</em>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { ARTICLE_STATUS } from '#constants/domain'
 import { readableArticleFilter } from '#modules/content/services/articleAudience.service.js'
 import { Article } from '#modules/content/models/Article.js'
 import { Category } from '#modules/content/models/Category.js'
@@ -246,7 +247,7 @@ export async function getPublicArticleBySlug(slug, currentUserId = null) {
 
 export async function getPublicHomeData(currentUserId = null) {
   const scope = readableArticleFilter(currentUserId)
-  const [articleCount, categories, tags, recentArticles, recommendedArticles, publicCounts] = await Promise.all([
+  const [articleCount, categories, tags, recentArticles, recommendedArticles, publicCounts, overviewArticleCount] = await Promise.all([
     Article.countDocuments(scope),
     Category.find({ status: 'active', isSystem: { $ne: true } }).sort({ sortOrder: 1, createdAt: -1 }),
     Tag.find().sort({ articleCount: -1, createdAt: -1 }),
@@ -273,7 +274,8 @@ export async function getPublicHomeData(currentUserId = null) {
         categories: [{ $group: { _id: '$category', count: { $sum: 1 } } }],
         tags: [{ $unwind: '$tags' }, { $group: { _id: '$tags', count: { $sum: 1 } } }]
       } }
-    ])
+    ]),
+    currentUserId ? null : Article.countDocuments({ status: ARTICLE_STATUS.PUBLISHED, deletedAt: null })
   ])
   function visibleTaxonomy(items, counts) {
     if (currentUserId) return items.map((item) => item.toSafeJSON())
@@ -289,6 +291,12 @@ export async function getPublicHomeData(currentUserId = null) {
       articleCount,
       categoryCount: visibleCategories.length,
       tagCount: visibleTags.length
+    },
+    // 经典首页沿用全站规模统计。文章和分类、标签明细仍按当前阅读权限返回。
+    overviewStats: {
+      articleCount: overviewArticleCount ?? articleCount,
+      categoryCount: categories.length,
+      tagCount: tags.length
     },
     categories: visibleCategories,
     tags: visibleTags,

@@ -6,6 +6,7 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import HomePage from './index.vue'
 import PublicLayout from '../PublicLayout/index.vue'
 import { getPublicHome, getPublicHomeGallery } from '@/services/public'
+import { useAppStore } from '@/stores/app'
 import { useSiteStore } from '@/stores/site'
 
 vi.mock('@/services/public', () => ({ getPublicHome: vi.fn(), getPublicHomeGallery: vi.fn(), getPublicSiteProfile: vi.fn() }))
@@ -21,9 +22,10 @@ vi.mock('./HomeGalleryPlayer.vue', () => ({
 
 let app
 let host
-async function mount({ count = 0, gallery = true } = {}) {
+async function mount({ count = 0, gallery = true, width = 1280 } = {}) {
   getPublicHome.mockResolvedValue({
     stats: { articleCount: count, categoryCount: 1, tagCount: 0 },
+    overviewStats: { articleCount: 573, categoryCount: 99, tagCount: 475 },
     recentArticles: count ? [{ id: 'one', title: '公开教程', slug: 'public-article' }] : [],
     recommendedArticles: []
   })
@@ -42,6 +44,7 @@ async function mount({ count = 0, gallery = true } = {}) {
   app = createApp({ render: () => h(RouterView) })
   app.use(pinia)
   app.use(router)
+  useAppStore(pinia).viewportWidth = width
   useSiteStore(pinia).setProfile({ homeGalleryEnabled: gallery, siteTitle: '测试站', defaultTheme: 'light' })
   const passthrough = defineComponent({ setup(_, { slots }) { return () => h('div', slots.default?.()) } })
   for (const name of ['a-button', 'a-alert', 'a-spin', 'a-tag', 'a-row', 'a-col', 'a-card', 'a-space', 'a-empty', 'a-pagination', 'a-drawer']) {
@@ -82,11 +85,22 @@ it('作品就绪时一次替换旧页头、页尾和栏目，离开首页后恢�
   expect(getPublicHome).toHaveBeenCalledTimes(1)
 })
 
-it('经典首页零篇公开文章时保留登录入口并隐藏搜索与空栏目', async () => {
+it('经典首页在零篇游客可读文章时仍显示站点概况和登录入口', async () => {
   await mount({ gallery: false })
-  await vi.waitFor(() => expect(host.textContent).toContain('进入知识库系统'))
+  const overview = host.querySelector('.portal-overview-card')
+  await vi.waitFor(() => expect(overview.querySelector('strong').textContent).toBe('573'))
+  expect(host.textContent).toContain('进入知识库系统')
+  expect([...overview.querySelectorAll('b')].map((value) => value.textContent)).toEqual(['99', '475'])
   expect(host.querySelector('.public-nav a[href="/login"]')).toBeTruthy()
   expect(host.querySelector('a[href="/search"]')).toBeNull()
   expect(host.textContent).not.toMatch(/最近发布|暂无公开文章|全部文章/)
   expect(getPublicHomeGallery).not.toHaveBeenCalled()
+})
+
+it('移动端经典首页用同一组站点概况', async () => {
+  await mount({ gallery: false, width: 390 })
+  const overview = host.querySelector('.mobile-home__stats')
+  await vi.waitFor(() => {
+    expect([...overview.querySelectorAll('strong')].map((value) => value.textContent)).toEqual(['573', '99', '475'])
+  })
 })

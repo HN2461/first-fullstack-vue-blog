@@ -7,6 +7,7 @@ import { saveArticleReview } from '#modules/content/services/articleReview.servi
 import { listArticles } from '#modules/content/services/article.service.js'
 import { User } from '#modules/user/models/User.js'
 import { Article } from '#modules/content/models/Article.js'
+import { Category } from '#modules/content/models/Category.js'
 import { createArticle } from '#modules/content/services/article.service.js'
 import { createCategory } from '#modules/content/services/category.service.js'
 import { createTag } from '#modules/content/services/tag.service.js'
@@ -80,6 +81,53 @@ describe('public reader routes', () => {
     expect(response.body.data.recentArticles[0].slug).toBe('published-post')
     expect(response.body.data.recentArticles[0]).not.toHaveProperty('contentMarkdown')
     expect(response.body.data.recentArticles[0]).not.toHaveProperty('resources')
+  })
+
+  it('returns classic homepage totals without exposing member articles and their taxonomy', async () => {
+    const app = createApp()
+    const memberCategory = await createCategory({ name: '成员分类', slug: 'member-category' })
+    const memberTag = await createTag({ name: '成员标签', slug: 'member-tag' })
+    await Promise.all([
+      createCategory({ name: '空分类', slug: 'empty-category' }),
+      createCategory({ name: '隐藏分类', slug: 'hidden-category', status: 'hidden' }),
+      Category.create({ name: '系统分类', slug: 'system-category', isSystem: true }),
+      createTag({ name: '隐藏标签', slug: 'hidden-tag', status: 'hidden' })
+    ])
+    const legacyArticle = await createArticle({
+      title: '成员文章',
+      slug: 'member-overview-post',
+      contentMarkdown: '# 成员文章',
+      category: memberCategory.id,
+      tags: [memberTag.id],
+      status: ARTICLE_STATUS.PUBLISHED,
+      isRecommended: true
+    }, admin)
+    const deletedArticle = await createArticle({
+      title: '已删除的文章',
+      slug: 'deleted-overview-post',
+      contentMarkdown: '# 已删除的文章',
+      audience: 'public',
+      status: ARTICLE_STATUS.PUBLISHED
+    }, admin)
+    await Promise.all([
+      Article.collection.updateOne({ slug: legacyArticle.slug }, { $unset: { audience: '' } }),
+      Article.updateOne({ _id: deletedArticle.id }, { deletedAt: new Date() })
+    ])
+
+    const guest = await request(app).get('/api/public/home').expect(200)
+    expect(guest.body.data.stats).toEqual({ articleCount: 1, categoryCount: 1, tagCount: 1 })
+    expect(guest.body.data.overviewStats).toEqual({ articleCount: 2, categoryCount: 3, tagCount: 3 })
+    expect(guest.body.data.categories.map((item) => item.slug)).toEqual([category.slug])
+    expect(guest.body.data.tags.map((item) => item.slug)).toEqual([tag.slug])
+    expect(guest.body.data.recentArticles.map((item) => item.slug)).toEqual(['published-post'])
+    expect(guest.body.data.recommendedArticles).toEqual([])
+
+    const member = await request(app)
+      .get('/api/public/home')
+      .set('Authorization', 'Bearer ' + signAccessToken(admin))
+      .expect(200)
+    expect(member.body.data.overviewStats).toEqual(guest.body.data.overviewStats)
+    expect(member.body.data.recommendedArticles.map((item) => item.slug)).toEqual([legacyArticle.slug])
   })
 
   it('keeps legacy articles member-only throughout discovery until explicitly opened', async () => {

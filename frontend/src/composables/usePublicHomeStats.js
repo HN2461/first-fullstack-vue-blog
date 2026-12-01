@@ -16,11 +16,11 @@ export function usePublicHomeStats() {
   async function loadStats() {
     loading.value = true
     try {
-      const home = await getPublicHome()
+      const { overviewStats } = await getPublicHome()
       Object.assign(stats, {
-        articleCount: Number.isFinite(home?.stats?.articleCount) ? home.stats.articleCount : null,
-        categoryCount: Number.isFinite(home?.stats?.categoryCount) ? home.stats.categoryCount : null,
-        tagCount: Number.isFinite(home?.stats?.tagCount) ? home.stats.tagCount : null
+        articleCount: Number.isFinite(overviewStats?.articleCount) ? overviewStats.articleCount : null,
+        categoryCount: Number.isFinite(overviewStats?.categoryCount) ? overviewStats.categoryCount : null,
+        tagCount: Number.isFinite(overviewStats?.tagCount) ? overviewStats.tagCount : null
       })
     } catch {
       // 认证流程不依赖统计接口，公开统计失败时继续正常登录或注册。
