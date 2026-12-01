@@ -28,6 +28,7 @@ describe('search routes', () => {
   let admin
   let category
   let tag
+  let authorization
 
   beforeAll(async () => {
     await connectTestDatabase()
@@ -36,6 +37,7 @@ describe('search routes', () => {
   beforeEach(async () => {
     await clearTestDatabase()
     admin = await createAdmin()
+    authorization = { Authorization: 'Bearer ' + signAccessToken(admin) }
     category = await createCategory({
       name: 'Node.js',
       slug: 'node-js'
@@ -107,11 +109,38 @@ describe('search routes', () => {
     await disconnectTestDatabase()
   })
 
+  it('全文搜索、搜索建议与列表关键词均要求登录，普通成员可以搜索', async () => {
+    const app = createApp()
+    const member = await User.create({
+      username: 'search-member',
+      email: 'search-member@example.com',
+      passwordHash: 'hashed-password',
+      role: USER_ROLES.USER
+    })
+    const auth = { Authorization: 'Bearer ' + signAccessToken(member) }
+
+    for (const [path, query] of [
+      ['/api/public/search', { q: 'Mongo' }],
+      ['/api/public/search/suggest', { q: 'Mongo' }],
+      ['/api/public/articles', { q: 'Mongo' }],
+      ['/api/public/articles', { search: 'Mongo' }]
+    ]) {
+      const guest = await request(app).get(path).query(query).expect(401)
+      expect(guest.body.code).toBe('UNAUTHORIZED')
+      const loggedIn = await request(app).get(path).query(query).set(auth).expect(200)
+      expect(loggedIn.body.data.items.map((item) => item.slug)).toContain('mongodb-index-guide')
+    }
+  })
+
   it('返回真实代码片段和同一原文行，在已有摘要时也能定位含符号的查询', async () => {
     const article = await Article.findOne({ slug: 'express-middleware' })
     article.contentMarkdown = ['# 示例', '', '## 配置', '```js', 'const cache_key = "<mark>"', '```'].join('\n')
     await article.save()
-    const { body } = await request(createApp()).get('/api/public/search').query({ q: 'cache_key <mark>' }).expect(200)
+    const { body } = await request(createApp())
+      .get('/api/public/search')
+      .set(authorization)
+      .query({ q: 'cache_key <mark>' })
+      .expect(200)
     expect(body.data.items[0]).toMatchObject({ slug: article.slug, matchLine: 5, matchSection: '配置' })
     expect(body.data.items[0].highlightedSnippet).toContain('<mark>&lt;mark&gt;</mark>')
     expect(body.data.items[0].snippet).toContain('const cache_key')
@@ -143,6 +172,7 @@ describe('search routes', () => {
 
     const response = await request(app)
       .get('/api/public/search')
+      .set(authorization)
       .query({ q: 'MongoDB' })
       .expect(200)
 
@@ -166,6 +196,7 @@ describe('search routes', () => {
 
     const response = await request(app)
       .get('/api/public/search')
+      .set(authorization)
       .query({ q: '草稿' })
       .expect(200)
 
@@ -177,6 +208,7 @@ describe('search routes', () => {
 
     const response = await request(app)
       .get('/api/public/search')
+      .set(authorization)
       .query({ q: 'Express' })
       .expect(200)
 
@@ -197,6 +229,7 @@ describe('search routes', () => {
 
     const response = await request(app)
       .get('/api/public/search')
+      .set(authorization)
       .query({ q: 'MongoDB', category: 'node-js' })
       .expect(200)
 
@@ -211,6 +244,7 @@ describe('search routes', () => {
 
     const response = await request(app)
       .get('/api/public/search')
+      .set(authorization)
       .query({ q: 'Express', tag: 'express' })
       .expect(200)
 
@@ -222,6 +256,7 @@ describe('search routes', () => {
 
     const response = await request(app)
       .get('/api/public/search')
+      .set(authorization)
       .query({ q: 'MongoDB', sort: 'date' })
       .expect(200)
 
@@ -233,6 +268,7 @@ describe('search routes', () => {
 
     const response = await request(app)
       .get('/api/public/search')
+      .set(authorization)
       .query({ q: 'MongoDB', sort: 'views' })
       .expect(200)
 
@@ -245,6 +281,7 @@ describe('search routes', () => {
 
     const response = await request(app)
       .get('/api/public/search')
+      .set(authorization)
       .query({ q: 'MongoDB', category: 'nonexistent' })
       .expect(200)
 
@@ -257,6 +294,7 @@ describe('search routes', () => {
 
     const response = await request(app)
       .get('/api/public/search')
+      .set(authorization)
       .expect(200)
 
     expect(response.body.data.items).toHaveLength(0)
@@ -268,6 +306,7 @@ describe('search routes', () => {
 
     const response = await request(app)
       .get('/api/public/search/suggest')
+      .set(authorization)
       .query({ q: 'Mongo' })
       .expect(200)
 
@@ -284,6 +323,7 @@ describe('search routes', () => {
 
     const response = await request(app)
       .get('/api/public/search/suggest')
+      .set(authorization)
       .expect(200)
 
     expect(response.body.data.items).toHaveLength(0)
@@ -294,6 +334,7 @@ describe('search routes', () => {
 
     const response = await request(app)
       .get('/api/public/search')
+      .set(authorization)
       .query({ q: 'MongoDB' })
       .expect(200)
 
@@ -309,6 +350,7 @@ describe('search routes', () => {
 
     const response = await request(app)
       .get('/api/public/search')
+      .set(authorization)
       .query({ q: 'MongoDB 索引' })
       .expect(200)
 
@@ -321,6 +363,7 @@ describe('search routes', () => {
 
     const response = await request(app)
       .get('/api/public/search')
+      .set(authorization)
       .query({ q: 'MongoDB Express', mode: 'AND' })
       .expect(200)
 
@@ -337,6 +380,7 @@ describe('search routes', () => {
 
     const response = await request(app)
       .get('/api/public/search')
+      .set(authorization)
       .query({ q: 'MongoDB Vue3', mode: 'OR' })
       .expect(200)
 
@@ -350,6 +394,7 @@ describe('search routes', () => {
 
     const response = await request(app)
       .get('/api/public/search')
+      .set(authorization)
       .query({ q: 'MongoDB', page: 1, pageSize: 1 })
       .expect(200)
 

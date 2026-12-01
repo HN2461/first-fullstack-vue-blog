@@ -10,7 +10,7 @@
       </router-link>
 
       <nav class="public-nav">
-        <router-link v-if="!isHome || authStore.isLoggedIn || hasArticles" to="/search">搜索文章</router-link>
+        <router-link v-if="authStore.isLoggedIn" to="/console/search">搜索文章</router-link>
         <router-link v-if="authStore.isLoggedIn" class="public-console-link" to="/console">进入知识库</router-link>
         <router-link v-else class="public-console-link" :to="{ path: '/login', query: route.path === '/' ? {} : { redirect: route.fullPath } }">登录 / 注册</router-link>
       </nav>
@@ -18,8 +18,7 @@
 
     <main class="public-main">
       <router-view v-slot="{ Component }">
-        <component :is="Component" v-if="isHome"
-          @exhibition="galleryReady = $event" @has-articles="hasArticles = $event" />
+        <component :is="Component" v-if="isHome" @exhibition="galleryReady = $event" />
         <component :is="Component" v-else />
       </router-view>
     </main>
@@ -46,12 +45,10 @@ const siteStore = useSiteStore()
 const route = useRoute()
 const isHome = computed(() => route.name === 'Home')
 const galleryReady = ref(false)
-const hasArticles = ref(false)
 const exhibition = computed(() => isHome.value && galleryReady.value && !authStore.isLoggedIn)
 
 watch(isHome, () => {
   galleryReady.value = false
-  hasArticles.value = false
 }, { flush: 'sync' })
 
 onMounted(async () => {

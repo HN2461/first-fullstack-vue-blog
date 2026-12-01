@@ -1,5 +1,5 @@
 <template>
-  <section :class="inConsole ? 'enterprise-page csdn-search' : 'section-panel csdn-search csdn-search--public'">
+  <section class="enterprise-page csdn-search">
     <div ref="searchInputWrapperRef" class="csdn-search__command">
       <a-input
         ref="searchInputRef"
@@ -176,7 +176,7 @@ let suggestionVersion = 0
 let searchVersion = 0
 
 const authStore = useAuthStore()
-// 访客搜索独立于成员账号，防止共享设备显示上一位成员的检索词。
+// 搜索历史按账号保存，防止共用浏览器展示上一位成员的检索词。
 const historyKey = computed(() => 'blog-search-history:' + (authStore.user?.id || 'guest'))
 const HISTORY_LIMIT = 10
 const searchHistory = ref([])
@@ -192,7 +192,6 @@ const result = ref({
   meta: {}
 })
 
-const inConsole = computed(() => route.path.startsWith('/console'))
 const total = computed(() => result.value.total || 0)
 const tookMs = computed(() => result.value.tookMs || 0)
 const totalPages = computed(() => Math.ceil(total.value / pageSize.value))
@@ -208,8 +207,10 @@ function resetDropdownIndex() {
 
 function articlePath(article) {
   const slug = encodeURIComponent(article.slug)
-  const path = inConsole.value ? `/console/article-directory/articles/${slug}` : `/articles/${slug}`
-  return { path, query: article.matchLine ? { line: String(article.matchLine) } : {} }
+  return {
+    path: `/console/article-directory/articles/${slug}`,
+    query: article.matchLine ? { line: String(article.matchLine) } : {}
+  }
 }
 
 function formatDate(value) {

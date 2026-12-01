@@ -81,9 +81,12 @@ export const router = createRouter({
         { path: 'articles', name: 'PublicArticles', component: ArticleListPage, meta: { title: '公开文章' } },
         { path: 'articles/:slug', name: 'PublicArticle', component: ArticleDetailPage, meta: { title: '文章详情' } },
         { path: 'categories/:category', component: ArticleListPage, meta: { title: '分类文章' } },
-        { path: 'tags/:tag', component: ArticleListPage, meta: { title: '标签文章' } },
-        { path: 'search', name: 'PublicSearch', component: SearchPage, meta: { title: '搜索公开文章' } }
+        { path: 'tags/:tag', component: ArticleListPage, meta: { title: '标签文章' } }
       ]
+    },
+    {
+      path: '/search',
+      redirect: (to) => ({ name: 'ConsoleSearch', query: to.query, hash: to.hash })
     },
     {
       path: '/login',
@@ -560,10 +563,6 @@ function getConsoleTargetForLegacyPath(to) {
       query: to.query,
       hash: to.hash
     }
-  }
-
-  if (to.path === '/search') {
-    return { name: 'ConsoleSearch', query: to.query, hash: to.hash }
   }
 
   return null

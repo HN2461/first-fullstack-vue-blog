@@ -11,10 +11,10 @@ import { useSiteStore } from '@/stores/site'
 vi.mock('@/services/public', () => ({ getPublicHome: vi.fn(), getPublicHomeGallery: vi.fn(), getPublicSiteProfile: vi.fn() }))
 vi.mock('./HomeGalleryPlayer.vue', () => ({
   default: {
-    props: ['config', 'siteTitle', 'authorName', 'showPublicSearch'],
+    props: ['config', 'siteTitle', 'authorName'],
     emits: ['ready', 'unavailable'],
     render() {
-      return h('button', { class: 'preview-load', onClick: () => this.$emit('ready') }, this.showPublicSearch ? '可检索' : '无公开文章')
+      return h('button', { class: 'preview-load', onClick: () => this.$emit('ready') }, '动效已就绪')
     }
   }
 }))
@@ -33,7 +33,7 @@ async function mount({ count = 0, gallery = true } = {}) {
     history: createMemoryHistory(),
     routes: [{ path: '/', component: PublicLayout, children: [
       { path: '', name: 'Home', component: HomePage },
-      { path: 'search', component: { render: () => h('div', '公开检索页') } },
+      { path: 'articles', component: { render: () => h('div', '公开文章页') } },
       { path: 'login', component: { render: () => h('div') } }
     ] }]
   })
@@ -64,19 +64,21 @@ afterEach(() => {
 
 it('作品就绪时一次替换旧页头、页尾和栏目，离开首页后恢复公开页面外壳', async () => {
   const router = await mount({ count: 2 })
-  await vi.waitFor(() => expect(host.querySelector('.preview-load')?.textContent).toBe('可检索'))
+  await vi.waitFor(() => expect(host.querySelector('.preview-load')).toBeTruthy())
   expect(host.querySelector('.public-header')).toBeTruthy()
   expect(host.textContent).toContain('最近发布')
+  expect(host.querySelector('a[href$="/search"]')).toBeNull()
   host.querySelector('.preview-load').click()
   await nextTick()
   expect(host.querySelector('.public-site--exhibition')).toBeTruthy()
   expect(host.querySelector('.public-header, .public-footer')).toBeNull()
   expect(host.textContent).not.toContain('最近发布')
   expect(host.querySelector('.preview-load')).toBeTruthy()
-  await router.push('/search')
+  await router.push('/articles')
   await nextTick()
   expect(host.querySelector('.public-header')).toBeTruthy()
-  expect(host.textContent).toContain('公开检索页')
+  expect(host.textContent).toContain('公开文章页')
+  expect(host.querySelector('a[href$="/search"]')).toBeNull()
   expect(getPublicHome).toHaveBeenCalledTimes(1)
 })
 

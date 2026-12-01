@@ -5,7 +5,6 @@
     :config="galleryConfig"
     :site-title="siteStore.siteTitle"
     :author-name="siteStore.profile.authorName"
-    :show-public-search="hasArticles"
     @ready="galleryVisible = true"
     @unavailable="galleryVisible = false"
   />
@@ -25,13 +24,12 @@ import PcView from './PcView.vue'
 const appStore = useAppStore()
 const siteStore = useSiteStore()
 const authStore = useAuthStore()
-const emit = defineEmits(['exhibition', 'has-articles'])
+const emit = defineEmits(['exhibition'])
 const emptyHome = { stats: { articleCount: 0, categoryCount: 0, tagCount: 0 }, recentArticles: [], recommendedArticles: [] }
 const home = shallowRef(emptyHome)
 const loading = ref(false)
 const errorMessage = ref('')
 let requestVersion = 0
-const hasArticles = computed(() => home.value.stats.articleCount > 0)
 const galleryView = shallowRef(null)
 const galleryConfig = shallowRef(null)
 const galleryVisible = ref(false)
@@ -39,7 +37,6 @@ const enabled = computed(() => siteStore.ready && siteStore.profile.homeGalleryE
 
 // 桌面、手机和展览共用按当前访问者过滤的结果；只在作品真正就绪时切换整页外壳。
 watch(galleryVisible, (ready) => emit('exhibition', ready), { flush: 'sync' })
-watch(hasArticles, (value) => emit('has-articles', value), { immediate: true, flush: 'sync' })
 watch(() => authStore.user?.id, loadHome, { immediate: true, flush: 'sync' })
 onBeforeUnmount(() => { requestVersion++ })
 

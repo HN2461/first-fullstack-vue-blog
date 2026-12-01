@@ -93,7 +93,7 @@ describe('public reader routes', () => {
     await request(app).get(path).expect(404)
     await request(app).get(path).set('Authorization', 'Bearer ' + token).expect(200)
     for (const path of ['/api/public/home', '/api/public/articles', '/api/public/knowledge-menu',
-      '/api/public/articles/published-post', '/api/public/search?q=membermanual', '/api/public/search/suggest?q=membermanual']) {
+      '/api/public/articles/published-post']) {
       const response = await request(app).get(path).expect(200)
       expect(JSON.stringify(response.body.data)).not.toContain('"slug":"membermanual"')
     }
@@ -246,6 +246,7 @@ describe('public reader routes', () => {
     const byQuery = await request(app)
       .get('/api/public/search')
       .query({ q: 'reader' })
+      .set('Authorization', 'Bearer ' + signAccessToken(admin))
       .expect(200)
 
     expect(byCategory.body.data.items).toHaveLength(1)

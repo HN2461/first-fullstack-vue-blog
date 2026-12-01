@@ -13,6 +13,23 @@ import { getFestivalCalendar, getFestivalYear } from '#modules/festival/services
 
 export const publicRouter = Router()
 
+// 保留控制台使用的接口路径，全文搜索和搜索建议由登录会话访问。
+publicRouter.get('/search/suggest', requireAuth, asyncHandler(async (req, res) => {
+  res.json(ok(await getSearchSuggestions(req.query, req.user._id)))
+}))
+
+publicRouter.get('/search', requireAuth, asyncHandler(async (req, res) => {
+  res.json(ok(await searchArticles(req.query, req.user._id)))
+}))
+
+publicRouter.get('/articles', (req, res, next) => {
+  // 分类或标签浏览可以公开，带关键词的旧调用遵循全文搜索的登录要求。
+  const authenticate = req.query.q || req.query.search ? requireAuth : optionalAuth
+  return authenticate(req, res, next)
+}, asyncHandler(async (req, res) => {
+  res.json(ok(await listPublicArticles(req.query, req.user?._id)))
+}))
+
 publicRouter.use(optionalAuth)
 
 publicRouter.get('/home-gallery', asyncHandler(async (_req, res) => {
@@ -87,18 +104,6 @@ publicRouter.post('/announcements/:id/read', requireAuth, asyncHandler(async (re
 publicRouter.post('/announcements/read-all', requireAuth, asyncHandler(async (req, res) => {
   const result = await markAllAsRead(req.user._id)
   res.json(ok(result, `已标记 ${result.modifiedCount} 条公告为已读`))
-}))
-
-publicRouter.get('/articles', asyncHandler(async (req, res) => {
-  res.json(ok(await listPublicArticles(req.query, req.user?._id)))
-}))
-
-publicRouter.get('/search/suggest', asyncHandler(async (req, res) => {
-  res.json(ok(await getSearchSuggestions(req.query, req.user?._id)))
-}))
-
-publicRouter.get('/search', asyncHandler(async (req, res) => {
-  res.json(ok(await searchArticles(req.query, req.user?._id)))
 }))
 
 publicRouter.get('/articles/:slug', asyncHandler(async (req, res) => {

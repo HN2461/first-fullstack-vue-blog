@@ -2,7 +2,6 @@
   <GalleryScene v-if="current" :work="current" :site-title="siteTitle" :author-name="authorName" :paused="paused">
     <template #actions>
       <router-link class="scene-primary" to="/login?redirect=/console">登录知识库</router-link>
-      <router-link v-if="showPublicSearch" class="scene-secondary" to="/search">搜索公开文章</router-link>
     </template>
     <template #controls>
       <button v-if="canAnimate || (canSwitch && intervalMs)" type="button" :aria-label="pauseLabel" :title="pauseLabel"
@@ -27,8 +26,7 @@ import SiteBeianLinks from '@/components/SiteBeianLinks.vue'
 const props = defineProps({
   config: { type: Object, required: true },
   siteTitle: { type: String, required: true },
-  authorName: { type: String, default: '' },
-  showPublicSearch: Boolean
+  authorName: { type: String, default: '' }
 })
 const emit = defineEmits(['ready', 'unavailable'])
 const current = shallowRef(null)
