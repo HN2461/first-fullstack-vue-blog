@@ -21,7 +21,34 @@ export const BUILTIN_HOME_WORKS = [
   landscape('rain', '雨巷霓虹', '城市'),
   landscape('balloon', '晨风热气球', '旅行'),
   landscape('bamboo', '竹间清风', '水墨'),
-  landscape('gear', '黄铜星轨仪', '机械')
+  landscape('gear', '黄铜星轨仪', '机械'),
+  landscape('murmuration', '椋鸟归湾', '候鸟'),
+  landscape('fox', '白桦林里的赤狐', '剪纸'),
+  landscape('lotus', '露下芙蓉', '工笔'),
+  landscape('firefly', '溪桥流萤', '森林'),
+  landscape('whale', '鲸尾归潮', '木刻'),
+  landscape('butterfly', '花田里的帝王蝶', '自然'),
+  landscape('reef', '珊瑚间的来客', '海洋'),
+  landscape('origami', '晚照纸鹤', '纸艺'),
+  landscape('loom', '梭间菱锦', '织物'),
+  landscape('typepress', '日纹活字机', '印刷'),
+  landscape('stainedglass', '午后的玫瑰窗', '建筑'),
+  landscape('prism', '偏转光谱', '光学'),
+  landscape('zoetrope', '奔兔走马灯', '早期动画'),
+  landscape('mobile', '风中的平衡', '雕塑'),
+  landscape('airship', '空港来信', '蒸汽幻想'),
+  landscape('eclipse', '日冕之眼', '天文'),
+  landscape('record', '唱针落下时', '音乐'),
+  landscape('sail', '逆风的三角帆', '航海'),
+  landscape('volcano', '火山的呼吸', '地质'),
+  landscape('book', '翻页的剧场', '纸艺'),
+  landscape('ribbon', '绸光独舞', '舞台'),
+  {
+    id: 'builtin-meadow', title: '草地上的紫蝶', category: '动画短片', layout: 'meadow', kind: 'image',
+    imageUrl: '/home-gallery/meadow.webp', videoUrl: '/home-gallery/meadow.webm',
+    credit: '《Big Buck Bunny》无声往返节选 · © 2008, Blender Foundation / www.bigbuckbunny.org',
+    sourceUrl: 'https://peach.blender.org/about/', licenseUrl: 'https://creativecommons.org/licenses/by/3.0/'
+  }
 ]
 
 // 灵感网站由管理员主动打开，收录链接不会自动下载或转载站内作品。

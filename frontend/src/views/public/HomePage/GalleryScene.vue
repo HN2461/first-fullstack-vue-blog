@@ -53,17 +53,23 @@
           <p v-if="work.credit" class="scene-credit">{{ work.credit }}</p>
         </div>
       </template>
-      <template v-else-if="showMotion">
+      <template v-else-if="showMotion || work.videoUrl">
         <div class="landscape-stage" aria-hidden="true">
           <img :src="work.imageUrl" alt="">
-          <div class="gallery-scene-motion">
+          <GalleryFilm v-if="work.videoUrl" :key="work.videoUrl" :url="work.videoUrl" :paused="paused" />
+          <div v-else class="gallery-scene-motion">
             <GalleryMotion :scene="work.sceneKey" :playing="!paused" />
           </div>
         </div>
         <div class="landscape-type scene-type">
           <p class="scene-category">{{ work.category }}</p>
           <h1>{{ work.title }}</h1>
-          <p v-if="work.credit" class="scene-credit">{{ work.credit }}</p>
+          <p v-if="work.credit" class="scene-credit">{{ work.credit }}
+            <template v-if="work.licenseUrl">
+              · <a :href="work.licenseUrl" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>
+              · <a :href="work.sourceUrl" target="_blank" rel="noopener noreferrer">影片出处</a>
+            </template>
+          </p>
         </div>
       </template>
       <template v-else>
@@ -91,6 +97,7 @@
 <script setup>
 import { computed } from 'vue'
 import GalleryMotion from './GalleryMotion.vue'
+import GalleryFilm from './GalleryFilm.vue'
 import './galleryScene.css'
 
 const props = defineProps({

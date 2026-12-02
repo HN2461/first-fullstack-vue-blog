@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-02",
+  "source": "collaboration_daily",
+  "records": [
+    {
+      "id": "home-gallery-animation-collection",
+      "title": "扩充访客首页动画作品库",
+      "category": "功能更新",
+      "detail": "1. 增加自然生态、工艺装置、叙事场景 21 件原创动画，生成与实际画面相符的本地封面。2. 收录 Blender Foundation 开放动画的静音节选，在作品中展示署名、许可及来源。3. 32 件动态作品统一采用现有排期与洗牌机制，按需加载，支持暂停、后台冻结和减少动态偏好。"
+    }
+  ]
+}

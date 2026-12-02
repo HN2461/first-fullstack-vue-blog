@@ -32,7 +32,7 @@ const emit = defineEmits(['ready', 'unavailable'])
 const current = shallowRef(null)
 const loading = ref(false)
 const paused = ref(false)
-const canAnimate = computed(() => Boolean(current.value?.sceneKey))
+const canAnimate = computed(() => Boolean(current.value?.sceneKey || current.value?.videoUrl))
 const pauseLabel = computed(() => paused.value ? '继续播放' : '暂停播放')
 const canSwitch = ref(false)
 const intervalMs = Number(props.config.intervalMinutes || 0) * 60000

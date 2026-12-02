@@ -1,13 +1,18 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { loadGalleryFrames } from '../views/public/HomePage/galleryMotionFrames.js'
 import { BUILTIN_HOME_WORKS, drawHomeGalleryWork, resolveHomeGalleryPool } from './homeGalleryCatalog.js'
 
 describe('首页作品目录与时段', () => {
-  it('十个动态场景与一幅可选馆藏画均使用本地封面', () => {
+  it('作品库中每件动画都有独立的绘制入口或本地视频，且封面存在', async () => {
     const animated = BUILTIN_HOME_WORKS.filter(work => work.sceneKey)
-    expect(new Set(animated.map(work => work.sceneKey)).size).toBe(10)
-    expect(BUILTIN_HOME_WORKS).toHaveLength(11)
+    expect(new Set(animated.map(work => work.sceneKey)).size).toBe(31)
+    for (const work of animated) expect(await loadGalleryFrames(work.sceneKey)).toBeTypeOf('function')
+    const films = BUILTIN_HOME_WORKS.filter(work => work.videoUrl)
+    expect(films).toHaveLength(1)
+    expect(existsSync(resolve('public', films[0].videoUrl.slice(1)))).toBe(true)
+    expect(BUILTIN_HOME_WORKS).toHaveLength(33)
     expect(BUILTIN_HOME_WORKS.find(work => work.id === 'builtin-wave').sceneKey).toBeUndefined()
     for (const work of BUILTIN_HOME_WORKS) {
       expect(work.imageUrl).toMatch(/^\/home-gallery\/[a-z]+\.webp$/)

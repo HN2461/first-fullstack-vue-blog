@@ -92,7 +92,7 @@
         <GalleryScene v-if="previewWork && previewOpen" :work="previewWork" :site-title="siteStore.siteTitle"
                       :author-name="siteStore.profile.authorName" :paused="previewPaused" preview>
           <template #actions><span class="scene-primary">登录知识库</span></template>
-          <template v-if="previewWork.sceneKey" #controls>
+          <template v-if="previewWork.sceneKey || previewWork.videoUrl" #controls>
             <button type="button" :aria-pressed="previewPaused" @click="previewPaused = !previewPaused">
               {{ previewPaused ? '继续播放' : '暂停播放' }}
             </button>

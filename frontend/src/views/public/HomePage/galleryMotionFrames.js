@@ -180,6 +180,18 @@ function drawTide(context, width, height, seconds) {
 const frames = { orbit: drawAurora, pixel: drawBeacon, tide: drawTide }
 
 const groups = {
+  living: {
+    scenes: ['murmuration', 'fox', 'lotus', 'firefly', 'whale', 'butterfly', 'reef'],
+    load: () => import('./motion/living/scenes.js').then(module => module.drawLiving)
+  },
+  kinetic: {
+    scenes: ['origami', 'loom', 'typepress', 'stainedglass', 'prism', 'zoetrope', 'mobile'],
+    load: () => import('./motion/kinetic/scenes.js').then(module => module.drawKinetic)
+  },
+  journeys: {
+    scenes: ['airship', 'eclipse', 'record', 'sail', 'volcano', 'book', 'ribbon'],
+    load: () => import('./motion/journeys/scenes.js').then(module => module.drawJourneys)
+  },
   wildlife: {
     scenes: ['koi', 'jelly', 'snow'],
     load: () => import('./galleryMotionWildlife.js').then(module => module.drawWildlife)

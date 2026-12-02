@@ -281,7 +281,54 @@
 .scene-sheet--gear .scene-category { color: #e5c78b; }
 .scene-sheet--gear .scene-actions .scene-primary { border-radius: 0; box-shadow: 3px 3px 0 #8d6d4d; }
 
+/* 深背景的展品使用暖白题签，局部遮光只覆盖排字区域，保留中部主体的色彩。 */
+.scene-sheet:is(.scene-sheet--murmuration,.scene-sheet--fox,.scene-sheet--lotus,.scene-sheet--firefly,
+  .scene-sheet--whale,.scene-sheet--butterfly,.scene-sheet--reef,.scene-sheet--origami,.scene-sheet--loom,
+  .scene-sheet--stainedglass,.scene-sheet--prism,.scene-sheet--zoetrope,.scene-sheet--airship,
+  .scene-sheet--eclipse,.scene-sheet--record,.scene-sheet--sail,.scene-sheet--volcano,.scene-sheet--book,
+  .scene-sheet--ribbon,.scene-sheet--meadow) {
+  --scene-paper: #1b292b; --scene-ink: #fff7e7; --scene-rule: #a9ae9b; --scene-accent: #f3cf96;
+  --landscape-shade: linear-gradient(0deg, rgb(11 21 25 / 83%), transparent 34%),
+    linear-gradient(90deg, rgb(16 24 28 / 41%), transparent 45%),
+    linear-gradient(180deg, rgb(13 20 24 / 31%), transparent 18%);
+}
+.scene-sheet:is(.scene-sheet--murmuration,.scene-sheet--fox,.scene-sheet--lotus,.scene-sheet--firefly,
+  .scene-sheet--whale,.scene-sheet--butterfly,.scene-sheet--reef,.scene-sheet--stainedglass,
+  .scene-sheet--sail,.scene-sheet--origami,.scene-sheet--airship,.scene-sheet--book) h1 {
+  font-family: var(--scene-serif); font-weight: 500;
+}
+.scene-sheet:is(.scene-sheet--prism,.scene-sheet--eclipse,.scene-sheet--record) h1 {
+  font-weight: 330; letter-spacing: .08em;
+}
+.scene-sheet:is(.scene-sheet--book,.scene-sheet--loom,.scene-sheet--typepress) .scene-primary {
+  box-shadow: 3px 3px 0 var(--scene-rule);
+}
+.scene-sheet:is(.scene-sheet--mobile,.scene-sheet--typepress) {
+  --scene-paper: #eae3cb; --scene-ink: #242e2c; --scene-rule: #797761; --scene-accent: #773f26;
+  --landscape-shade: linear-gradient(0deg, #ece4cad9, transparent 36%),
+    linear-gradient(90deg, #eae4ccbd, transparent 52%);
+}
+.scene-sheet--typepress h1 { font-family: var(--scene-serif); letter-spacing: .04em; }
+.scene-sheet--ribbon h1 { font-family: var(--scene-serif); font-weight: 450; }
+.scene-sheet--meadow .scene-credit a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.scene-sheet--meadow .landscape-stage :is(img, video) { object-position: 57% 50%; }
+.scene-sheet:is(.scene-sheet--origami,.scene-sheet--loom,.scene-sheet--typepress,.scene-sheet--stainedglass,
+  .scene-sheet--prism,.scene-sheet--zoetrope,.scene-sheet--mobile,.scene-sheet--airship,.scene-sheet--eclipse,
+  .scene-sheet--record,.scene-sheet--sail,.scene-sheet--volcano,.scene-sheet--book,.scene-sheet--ribbon)
+  .landscape-stage > img { object-position: 67% 50%; }
+
 @container (max-width: 700px) {
+  /* 短片保留摄影机的横向构图，让竖屏也能同时看清草地上的兔子和蝴蝶。 */
+  .scene-sheet.scene-sheet--meadow {
+    --scene-paper: #18281e; --scene-ink: #faf4df; --scene-rule: #758773;
+    grid-template: 'brand' auto '.' minmax(0,1fr) 'screen' auto 'type' auto 'actions' auto 'foot' auto / minmax(0,1fr);
+    gap: 16px;
+  }
+  .scene-sheet--meadow .landscape-stage {
+    position: relative; inset: auto; z-index: 0; grid-area: screen;
+    aspect-ratio: 16 / 9; width: calc(100% + 2 * var(--scene-edge)); margin-inline: calc(-1 * var(--scene-edge));
+  }
+  .scene-sheet--meadow::before { display: none; }
   .scene-sheet { --scene-edge: clamp(16px, 5cqw, 30px); row-gap: 16px; }
   .scene-foot { flex-wrap: wrap; align-items: start; }
   .scene-foot__legal { flex: 1 1 200px; }
