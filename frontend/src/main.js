@@ -48,7 +48,8 @@ setAuthExpiredHandler(() => {
 })
 
 Promise.allSettled([
-  authStore.restoreSession(),
+  // 首次导航守卫已经恢复会话，等它完成再挂载即可，同时保留站点配置的并行请求。
+  router.isReady(),
   siteStore.loadProfile()
 ]).then(() => {
   appStore.initializeTheme({

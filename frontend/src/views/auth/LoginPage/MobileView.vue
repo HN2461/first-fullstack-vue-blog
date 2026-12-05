@@ -19,22 +19,28 @@
         <p>{{ lang === 'zh' ? '登录您的账户以继续' : 'Sign in to your account' }}</p>
       </div>
 
-      <a-form :model="form" layout="vertical" class="mobile-auth__form" @finish="handleSubmit">
-        <a-form-item name="email" :rules="emailRules">
-          <a-input v-model:value.trim="form.email" :placeholder="lang === 'zh' ? '请输入邮箱地址' : 'Email address'" size="large" allow-clear>
+      <form class="mobile-auth__form" novalidate @submit.prevent="submitValidated">
+        <div class="mobile-auth__field">
+          <a-input v-model:value.trim="form.email" :placeholder="lang === 'zh' ? '请输入邮箱地址' : 'Email address'"
+                   name="email" autocomplete="username" :aria-label="lang === 'zh' ? '邮箱' : 'Email'" :status="fieldStatus('email')"
+                   :aria-describedby="fieldStatus('email') ? 'login-email-hint' : undefined" size="large" allow-clear>
             <template #prefix><MailOutlined /></template>
           </a-input>
-        </a-form-item>
+          <span v-if="fieldStatus('email')" id="login-email-hint" role="alert">{{ validation.email.help.flat()[0] }}</span>
+        </div>
 
-        <a-form-item name="password" :rules="passwordRules">
-          <a-input-password v-model:value="form.password" :placeholder="lang === 'zh' ? '请输入密码' : 'Password'" size="large" autocomplete="current-password" @keyup.enter="handleSubmit">
+        <div class="mobile-auth__field">
+          <a-input-password v-model:value="form.password" :placeholder="lang === 'zh' ? '请输入密码' : 'Password'"
+                            name="password" :aria-label="lang === 'zh' ? '密码' : 'Password'" :status="fieldStatus('password')"
+                            :aria-describedby="fieldStatus('password') ? 'login-password-hint' : undefined" size="large" autocomplete="current-password">
             <template #prefix><LockOutlined /></template>
           </a-input-password>
-        </a-form-item>
+          <span v-if="fieldStatus('password')" id="login-password-hint" role="alert">{{ validation.password.help.flat()[0] }}</span>
+        </div>
 
-        <a-form-item class="mobile-auth__captcha">
+        <div class="mobile-auth__field mobile-auth__captcha">
           <SlideCaptcha ref="slideCaptchaRef" @success="onCaptchaSuccess" />
-        </a-form-item>
+        </div>
 
         <div class="mobile-auth__options">
           <a-checkbox v-model:checked="form.remember">{{ lang === 'zh' ? '记住账号' : 'Remember me' }}</a-checkbox>
@@ -47,7 +53,7 @@
           {{ lang === 'zh' ? '登录' : 'Sign In' }}
         </a-button>
 
-      </a-form>
+      </form>
 
       <SocialLoginButtons :lang="lang" />
 
@@ -59,25 +65,26 @@
       <SiteBeianLinks tone="auth-card" show-copyright />
     </section>
 
-    <AccountRecoveryModal v-model:open="forgotPasswordVisible" :lang="lang" :theme="theme" />
+    <AccountRecoveryModal v-if="forgotPasswordVisible" v-model:open="forgotPasswordVisible" :lang="lang" :theme="theme" />
   </main>
 </template>
 
 <script setup>
 import { getReturnPath } from '@/utils/authRedirect'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { message } from 'ant-design-vue'
+import { Form, message } from 'ant-design-vue'
 import { LockOutlined, MailOutlined } from '@ant-design/icons-vue'
 import AuthSettings from '@/components/AuthSettings.vue'
 import SlideCaptcha from '@/components/SlideCaptcha.vue'
 import SiteBeianLinks from '@/components/SiteBeianLinks.vue'
-import AccountRecoveryModal from './AccountRecoveryModal.vue'
 import { useAuthPageSettings } from '@/composables/useAuthPageSettings'
 import SocialLoginButtons from './SocialLoginButtons.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useSiteStore } from '@/stores/site'
 
+// 找回账号由访客主动打开，首次进入登录表单时无需加载弹窗及二维码界面。
+const AccountRecoveryModal = defineAsyncComponent(() => import('./AccountRecoveryModal.vue'))
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
@@ -98,6 +105,23 @@ const passwordRules = computed(() => [
   { required: true, message: lang.value === 'zh' ? '请输入密码' : 'Password is required' },
   { min: 8, message: lang.value === 'zh' ? '密码至少8个字符' : 'At least 8 characters' }
 ])
+
+// 手机表单始终单列，复用组件库校验规则，省去每个字段挂载响应式栅格时的布局计算。
+const { validate, validateInfos: validation } = Form.useForm(form, computed(() => ({
+  email: emailRules.value, password: passwordRules.value
+})))
+function fieldStatus(key) {
+  return validation[key]?.validateStatus === 'error' ? 'error' : undefined
+}
+async function submitValidated() {
+  if (submitting.value) return
+  try {
+    await validate()
+  } catch {
+    return
+  }
+  if (!submitting.value) await handleSubmit()
+}
 
 function onCaptchaSuccess() {
   captchaVerified.value = true
@@ -230,6 +254,8 @@ onMounted(() => {
 .mobile-auth__form {
   display: grid;
 }
+.mobile-auth__field { min-width: 0; margin-bottom: 24px; }
+.mobile-auth__field [role='alert'] { color: var(--ant-color-error, #cf3434); font-size: 14px; }
 
 .mobile-auth__form :deep(.ant-input-affix-wrapper),
 .mobile-auth__form :deep(.ant-btn) {

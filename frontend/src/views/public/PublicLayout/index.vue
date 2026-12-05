@@ -18,7 +18,7 @@
 
     <main class="public-main">
       <router-view v-slot="{ Component }">
-        <component :is="Component" v-if="isHome" @exhibition="galleryReady = $event" />
+        <component :is="Component" v-if="isHome" @exhibition="galleryActive = $event" />
         <component :is="Component" v-else />
       </router-view>
     </main>
@@ -44,11 +44,13 @@ const appStore = useAppStore()
 const siteStore = useSiteStore()
 const route = useRoute()
 const isHome = computed(() => route.name === 'Home')
-const galleryReady = ref(false)
-const exhibition = computed(() => isHome.value && galleryReady.value && !authStore.isLoggedIn)
+const galleryActive = ref(null)
+// 在首页组件挂载前就按站点配置选择外壳，避免浏览器预先拉取经典首页的字体和图片。
+const exhibition = computed(() => isHome.value && !authStore.isLoggedIn &&
+  (galleryActive.value ?? siteStore.profile.homeGalleryEnabled))
 
 watch(isHome, () => {
-  galleryReady.value = false
+  galleryActive.value = null
 }, { flush: 'sync' })
 
 onMounted(async () => {
@@ -66,6 +68,9 @@ watch(
 </script>
 
 <style scoped>
+:global(body:has(.public-site--exhibition)) {
+  font-family: 'PingFang SC', 'Microsoft YaHei UI', system-ui, sans-serif;
+}
 .public-site--exhibition > .public-main {
   padding: 0;
 }

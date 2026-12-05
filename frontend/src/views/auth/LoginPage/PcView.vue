@@ -119,7 +119,7 @@
 
         </a-form>
 
-        <AccountRecoveryModal v-model:open="forgotPasswordVisible" :lang="lang" :theme="theme" />
+        <AccountRecoveryModal v-if="forgotPasswordVisible" v-model:open="forgotPasswordVisible" :lang="lang" :theme="theme" />
         <SocialLoginButtons :lang="lang" />
 
         <div class="form-footer">
@@ -140,7 +140,7 @@
 
 <script setup>
 import { getReturnPath } from '@/utils/authRedirect'
-import { reactive, ref, computed, onMounted } from 'vue'
+import { reactive, ref, computed, defineAsyncComponent, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
@@ -151,12 +151,13 @@ import { useAuthStore } from '@/stores/auth'
 import SlideCaptcha from '@/components/SlideCaptcha.vue'
 import AuthSettings from '@/components/AuthSettings.vue'
 import SiteBeianLinks from '@/components/SiteBeianLinks.vue'
-import AccountRecoveryModal from './AccountRecoveryModal.vue'
 import SocialLoginButtons from './SocialLoginButtons.vue'
 import { useAuthPageSettings } from '@/composables/useAuthPageSettings'
 import { usePublicHomeStats } from '@/composables/usePublicHomeStats'
 import { useSiteStore } from '@/stores/site'
 
+// 找回账号由访客主动打开，首次进入登录表单时无需加载弹窗及二维码界面。
+const AccountRecoveryModal = defineAsyncComponent(() => import('./AccountRecoveryModal.vue'))
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()

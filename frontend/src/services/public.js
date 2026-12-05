@@ -12,8 +12,13 @@ export function getPublicFestivalCalendar(date) {
   return http.get('/api/public/festivals', { params: date ? { date } : {} })
 }
 
-export function getPublicHome() {
-  return http.get('/api/public/home')
+/**
+ * 读取当前访问者可见的首页文章和站点统计。
+ * @param {AbortSignal} [signal] 在离开首页或切换身份时取消原请求。
+ * @returns {Promise<object>} 文章列表与统计；查询失败或取消时拒绝。
+ */
+export function getPublicHome(signal) {
+  return http.get('/api/public/home', { signal })
 }
 
 /**

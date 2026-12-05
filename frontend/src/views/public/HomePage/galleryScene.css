@@ -286,7 +286,7 @@
   .scene-sheet--whale,.scene-sheet--butterfly,.scene-sheet--reef,.scene-sheet--origami,.scene-sheet--loom,
   .scene-sheet--stainedglass,.scene-sheet--prism,.scene-sheet--zoetrope,.scene-sheet--airship,
   .scene-sheet--eclipse,.scene-sheet--record,.scene-sheet--sail,.scene-sheet--volcano,.scene-sheet--book,
-  .scene-sheet--ribbon,.scene-sheet--meadow) {
+  .scene-sheet--ribbon,.scene-sheet--meadow,.scene-sheet--cellist,.scene-sheet--dancer,.scene-sheet--skater) {
   --scene-paper: #1b292b; --scene-ink: #fff7e7; --scene-rule: #a9ae9b; --scene-accent: #f3cf96;
   --landscape-shade: linear-gradient(0deg, rgb(11 21 25 / 83%), transparent 34%),
     linear-gradient(90deg, rgb(16 24 28 / 41%), transparent 45%),
@@ -294,7 +294,7 @@
 }
 .scene-sheet:is(.scene-sheet--murmuration,.scene-sheet--fox,.scene-sheet--lotus,.scene-sheet--firefly,
   .scene-sheet--whale,.scene-sheet--butterfly,.scene-sheet--reef,.scene-sheet--stainedglass,
-  .scene-sheet--sail,.scene-sheet--origami,.scene-sheet--airship,.scene-sheet--book) h1 {
+  .scene-sheet--sail,.scene-sheet--origami,.scene-sheet--airship,.scene-sheet--book,.scene-sheet--cellist,.scene-sheet--dancer) h1 {
   font-family: var(--scene-serif); font-weight: 500;
 }
 .scene-sheet:is(.scene-sheet--prism,.scene-sheet--eclipse,.scene-sheet--record) h1 {
@@ -310,6 +310,15 @@
 }
 .scene-sheet--typepress h1 { font-family: var(--scene-serif); letter-spacing: .04em; }
 .scene-sheet--ribbon h1 { font-family: var(--scene-serif); font-weight: 450; }
+.scene-sheet.scene-sheet--skater {
+  --landscape-shade: linear-gradient(0deg, rgb(24 35 43 / 90%), transparent 43%),
+    linear-gradient(90deg, rgb(26 42 50 / 72%), transparent 54%),
+    linear-gradient(180deg, rgb(26 42 50 / 46%), transparent 22%);
+}
+.scene-sheet--skater .landscape-type h1 { font-weight: 800; }
+.scene-sheet:is(.scene-sheet--cellist,.scene-sheet--dancer,.scene-sheet--skater) .landscape-stage > img {
+  object-position: 70% 40%;
+}
 .scene-sheet--meadow .scene-credit a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .scene-sheet--meadow .landscape-stage :is(img, video) { object-position: 57% 50%; }
 .scene-sheet:is(.scene-sheet--origami,.scene-sheet--loom,.scene-sheet--typepress,.scene-sheet--stainedglass,

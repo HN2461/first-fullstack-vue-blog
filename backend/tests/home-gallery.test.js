@@ -34,13 +34,13 @@ describe('首页作品配置', () => {
   })
   afterAll(disconnectTestDatabase)
 
-  it('未配置时默认每十五分钟轮播全套 32 件动画，游客访问不会向站点设置写入默认值', async () => {
+  it('未配置时默认每十五分钟轮播全套 35 件动画，游客访问不会向站点设置写入默认值', async () => {
     expect((await request(app).get('/api/public/site/profile').expect(200)).body.data.homeGalleryEnabled).toBe(true)
     expect((await request(app).get(publicUrl).expect(200)).body.data).toMatchObject({
       mode: 'shuffle', intervalMinutes: 15, schedules: [], works: [],
       selectedIds: defaultHomeGallery().selectedIds
     })
-    expect(new Set(defaultHomeGallery().selectedIds).size).toBe(32)
+    expect(new Set(defaultHomeGallery().selectedIds).size).toBe(35)
     expect(defaultHomeGallery().selectedIds).not.toContain('builtin-wave')
     expect((await request(app).get(adminUrl).set(auth).expect(200)).body.data).toEqual(defaultHomeGallery())
     expect(await Setting.exists({ key: 'homeGallery' })).toBeNull()

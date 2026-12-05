@@ -28,7 +28,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onUnmounted } from 'vue'
 
 const emit = defineEmits(['success'])
 
@@ -44,15 +44,11 @@ const verified = ref(false)
 let startX = 0
 let startDragX = 0
 
-onMounted(() => {
-  // 动态获取轨道宽度
-  if (containerRef.value) {
-    trackWidth.value = containerRef.value.offsetWidth
-  }
-})
-
 function onDragStart(e) {
-  if (verified.value) return
+  if (verified.value || !containerRef.value) return
+  // 首次拖动时取实际宽度，避免挂载表单时强制布局，也适配设备旋转后的轨道。
+  trackWidth.value = containerRef.value.offsetWidth
+  if (trackWidth.value <= THUMB_SIZE) return
 
   isDragging.value = true
   startX = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX

@@ -1,10 +1,10 @@
 <template>
-  <canvas ref="surface" class="gallery-motion-canvas" aria-hidden="true"></canvas>
+  <canvas :key="canvasKey" ref="surface" class="gallery-motion-canvas" :style="{ opacity: ready ? 1 : 0 }"
+          aria-hidden="true"></canvas>
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { loadGalleryFrames } from './galleryMotionFrames'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const props = defineProps({
   scene: { type: String, required: true },
@@ -12,123 +12,157 @@ const props = defineProps({
 })
 
 const surface = ref(null)
-let graphics
-let draw
-let loadVersion = 0
+const canvasKey = ref(0)
+const ready = ref(false)
+let revision = 0
+let worker
+let painter
+let fallback = false
+let mounted = false
 let observer
 let preference
 let inView
-let intersects = true
-let previousTime = null
-let elapsed = 0
-let timeout
-let frame
+let intersects = false
+let bounds = { width: 0, height: 0 }
 
-function paint() {
-  const canvas = surface.value
-  if (draw && graphics && canvas?.width && canvas.height) {
-    draw(graphics, canvas.width, canvas.height, elapsed, props.scene, window.innerWidth <= 760)
+function playbackState() {
+  const { width, height } = bounds
+  const visible = intersects && !document.hidden && width > 0 && height > 0
+  // 作品封面仍按 CSS 尺寸显示；仅压缩需要逐帧填色的像素数量。
+  const ratio = Math.min(window.devicePixelRatio || 1, 1.35,
+    (fallback ? 800 : 1080) / (width || 1), (fallback ? 640 : 820) / (height || 1))
+  return {
+    scene: props.scene, revision, visible, running: visible && props.playing && !preference?.matches,
+    width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)),
+    narrow: window.innerWidth <= 760
   }
 }
 
-function canRun() {
-  return draw && graphics && props.playing && intersects && !document.hidden && !preference?.matches
+function markReady(version) {
+  if (mounted && version === revision) ready.value = true
 }
 
-function tick(time) {
-  frame = undefined
-  if (!canRun()) return
-  if (previousTime !== null) elapsed += Math.min(125, Math.max(0, time - previousTime)) / 1000
-  previousTime = time
-  paint()
-  // 风景慢速运动只需要至多 24 帧；低分辨率像素海岸使用 15 帧。
-  const interval = 1000 / (props.scene === 'pixel' ? 15 : 24)
-  timeout = window.setTimeout(() => {
-    timeout = undefined
-    if (canRun()) frame = window.requestAnimationFrame(tick)
-  }, Math.max(0, interval - (performance.now() - time)))
+function terminateWorker() {
+  worker?.terminate()
+  worker = undefined
 }
 
-function stop() {
-  if (timeout !== undefined) window.clearTimeout(timeout)
-  if (frame !== undefined) window.cancelAnimationFrame(frame)
-  timeout = undefined
-  frame = undefined
-  previousTime = null
+async function startFallback(replace = false) {
+  if (fallback || !mounted) return
+  fallback = true
+  terminateWorker()
+  ready.value = false
+  if (replace) {
+    // 已 transfer 的 DOM 元素永久失去 getContext 能力；由 Vue 更换节点并保留父层封面。
+    canvasKey.value++
+    await nextTick()
+    if (!mounted) return
+  }
+  try {
+    const { createGalleryPainter } = await import('./galleryPainter')
+    if (!mounted) return
+    painter = createGalleryPainter(surface.value, {
+      mainThread: true,
+      onReady: markReady,
+      onError: () => { ready.value = false }
+    })
+    sync()
+  } catch {
+    // 普通画布也不可用时，封面仍跟随作品切换，导航按钮独立可用。
+  }
+}
+
+function startWorker(state) {
+  const canvas = surface.value
+  if (typeof Worker === 'undefined' || typeof canvas.transferControlToOffscreen !== 'function') {
+    startFallback()
+    return
+  }
+  let transferred = false
+  try {
+    const current = new Worker(new URL('./galleryMotion.worker.js', import.meta.url), { type: 'module' })
+    worker = current
+    const buffer = canvas.transferControlToOffscreen()
+    transferred = true
+    current.onerror = event => {
+      if (worker !== current) return
+      event.preventDefault()
+      startFallback(true)
+    }
+    current.onmessageerror = () => { if (worker === current) startFallback(true) }
+    current.onmessage = ({ data }) => {
+      if (worker !== current) return
+      if (data.type === 'unavailable' || (data.type === 'error' && data.revision === revision)) startFallback(true)
+      if (data.type === 'ready') markReady(data.revision)
+    }
+    current.postMessage({ canvas: buffer, state }, [buffer])
+  } catch {
+    startFallback(transferred)
+  }
 }
 
 function sync() {
-  stop()
-  if (canRun()) frame = window.requestAnimationFrame(tick)
+  if (!mounted) return
+  const state = playbackState()
+  if (worker) {
+    try {
+      worker.postMessage({ state })
+    } catch {
+      startFallback(true)
+    }
+  } else if (painter) {
+    painter.update(state)
+  } else if (!fallback && state.visible) {
+    startWorker(state)
+  }
 }
 
 function resize() {
-  const canvas = surface.value
-  const { width, height } = canvas.getBoundingClientRect()
-  if (!width || !height) return
-  // 控制超宽屏和高分屏上的像素填充量，封面仍按原图全分辨率显示。
-  const ratio = Math.min(window.devicePixelRatio || 1, 1.35, 1080 / width, 820 / height)
-  const nextWidth = Math.max(1, Math.round(width * ratio))
-  const nextHeight = Math.max(1, Math.round(height * ratio))
-  if (canvas.width !== nextWidth || canvas.height !== nextHeight) {
-    canvas.width = nextWidth
-    canvas.height = nextHeight
-  }
-  paint()
+  if (!mounted) return
+  bounds = surface.value.getBoundingClientRect()
+  sync()
 }
 
 watch(() => props.playing, sync)
-async function prepare() {
-  const version = ++loadVersion
-  stop()
-  elapsed = 0
-  draw = null
-  const canvas = surface.value
-  if (!graphics || !canvas) return
-  graphics.clearRect(0, 0, canvas.width, canvas.height)
-  try {
-    const loaded = await loadGalleryFrames(props.scene)
-    // 管理端快速更换预览或访客手动换景时，迟到的分块不能绘到新场景。
-    if (version !== loadVersion || !graphics) return
-    draw = loaded
-    paint()
-    sync()
-  } catch {
-    // 网络或分块加载失败时，由画布下原有的本地封面接续展示。
-  }
-}
-watch(() => props.scene, prepare)
+watch(() => props.scene, () => {
+  revision++
+  ready.value = false
+  sync()
+})
+
 onMounted(() => {
-  const canvas = surface.value
-  graphics = canvas.getContext('2d')
-  if (!graphics) return
+  mounted = true
+  // 观察尺寸稳定的父层，线程回退换画布无需重建观察器。
+  const layer = surface.value.parentElement
   preference = window.matchMedia?.('(prefers-reduced-motion: reduce)')
   preference?.addEventListener?.('change', sync)
   if (typeof ResizeObserver !== 'undefined') {
     observer = new ResizeObserver(resize)
-    observer.observe(canvas)
+    observer.observe(layer)
   }
   if (typeof IntersectionObserver !== 'undefined') {
     inView = new IntersectionObserver(([entry]) => {
       intersects = entry.isIntersecting
       sync()
     })
-    inView.observe(canvas)
+    inView.observe(layer)
+  } else {
+    intersects = true
   }
   window.addEventListener('resize', resize)
   document.addEventListener('visibilitychange', sync)
   resize()
-  prepare()
 })
+
 onBeforeUnmount(() => {
-  stop()
-  loadVersion++
+  mounted = false
+  terminateWorker()
+  painter?.dispose()
   observer?.disconnect()
   inView?.disconnect()
   window.removeEventListener('resize', resize)
   document.removeEventListener('visibilitychange', sync)
   preference?.removeEventListener?.('change', sync)
-  graphics = null
 })
 </script>
 

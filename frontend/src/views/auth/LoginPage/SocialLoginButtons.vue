@@ -2,9 +2,9 @@
   <div class="social-login">
     <div class="social-login__divider"><span>{{ lang === 'zh' ? '其他登录方式' : 'Other ways' }}</span></div>
     <div class="social-login__buttons">
-      <a-tooltip title="QQ 登录"><button type="button" class="social-login__button social-login__button--qq" aria-label="QQ 登录" @click="unavailable('QQ')"><QqOutlined /></button></a-tooltip>
-      <a-tooltip title="微信登录"><button type="button" class="social-login__button social-login__button--wechat" aria-label="微信登录" @click="unavailable('微信')"><WechatOutlined /></button></a-tooltip>
-      <a-tooltip title="GitHub 登录"><button type="button" class="social-login__button social-login__button--github" aria-label="GitHub 登录" @click="unavailable('GitHub')"><GithubOutlined /></button></a-tooltip>
+      <button type="button" class="social-login__button social-login__button--qq" title="QQ 登录" aria-label="QQ 登录" @click="unavailable('QQ')"><QqOutlined /></button>
+      <button type="button" class="social-login__button social-login__button--wechat" title="微信登录" aria-label="微信登录" @click="unavailable('微信')"><WechatOutlined /></button>
+      <button type="button" class="social-login__button social-login__button--github" title="GitHub 登录" aria-label="GitHub 登录" @click="unavailable('GitHub')"><GithubOutlined /></button>
     </div>
   </div>
 </template>

@@ -7,12 +7,12 @@ import { BUILTIN_HOME_WORKS, drawHomeGalleryWork, resolveHomeGalleryPool } from 
 describe('首页作品目录与时段', () => {
   it('作品库中每件动画都有独立的绘制入口或本地视频，且封面存在', async () => {
     const animated = BUILTIN_HOME_WORKS.filter(work => work.sceneKey)
-    expect(new Set(animated.map(work => work.sceneKey)).size).toBe(31)
+    expect(new Set(animated.map(work => work.sceneKey)).size).toBe(34)
     for (const work of animated) expect(await loadGalleryFrames(work.sceneKey)).toBeTypeOf('function')
     const films = BUILTIN_HOME_WORKS.filter(work => work.videoUrl)
     expect(films).toHaveLength(1)
     expect(existsSync(resolve('public', films[0].videoUrl.slice(1)))).toBe(true)
-    expect(BUILTIN_HOME_WORKS).toHaveLength(33)
+    expect(BUILTIN_HOME_WORKS).toHaveLength(36)
     expect(BUILTIN_HOME_WORKS.find(work => work.id === 'builtin-wave').sceneKey).toBeUndefined()
     for (const work of BUILTIN_HOME_WORKS) {
       expect(work.imageUrl).toMatch(/^\/home-gallery\/[a-z]+\.webp$/)

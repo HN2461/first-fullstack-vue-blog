@@ -43,6 +43,9 @@ export const BUILTIN_HOME_WORKS = [
   landscape('volcano', '火山的呼吸', '地质'),
   landscape('book', '翻页的剧场', '纸艺'),
   landscape('ribbon', '绸光独舞', '舞台'),
+  landscape('cellist', '弓弦之间', '室内乐'),
+  landscape('dancer', '月下水袖', '戏曲'),
+  landscape('skater', '街角的滑板手', '街头运动'),
   {
     id: 'builtin-meadow', title: '草地上的紫蝶', category: '动画短片', layout: 'meadow', kind: 'image',
     imageUrl: '/home-gallery/meadow.webp', videoUrl: '/home-gallery/meadow.webm',

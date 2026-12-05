@@ -180,6 +180,10 @@ function drawTide(context, width, height, seconds) {
 const frames = { orbit: drawAurora, pixel: drawBeacon, tide: drawTide }
 
 const groups = {
+  people: {
+    scenes: ['cellist', 'dancer', 'skater'],
+    load: () => import('./motion/people/scenes.js').then(module => module.drawPeople)
+  },
   living: {
     scenes: ['murmuration', 'fox', 'lotus', 'firefly', 'whale', 'butterfly', 'reef'],
     load: () => import('./motion/living/scenes.js').then(module => module.drawLiving)

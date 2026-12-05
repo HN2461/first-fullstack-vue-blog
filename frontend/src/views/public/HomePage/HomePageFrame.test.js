@@ -7,6 +7,7 @@ import HomePage from './index.vue'
 import PublicLayout from '../PublicLayout/index.vue'
 import { getPublicHome, getPublicHomeGallery } from '@/services/public'
 import { useAppStore } from '@/stores/app'
+import { useAuthStore } from '@/stores/auth'
 import { useSiteStore } from '@/stores/site'
 
 vi.mock('@/services/public', () => ({ getPublicHome: vi.fn(), getPublicHomeGallery: vi.fn(), getPublicSiteProfile: vi.fn() }))
@@ -15,7 +16,10 @@ vi.mock('./HomeGalleryPlayer.vue', () => ({
     props: ['config', 'siteTitle', 'authorName'],
     emits: ['ready', 'unavailable'],
     render() {
-      return h('button', { class: 'preview-load', onClick: () => this.$emit('ready') }, '动效已就绪')
+      return h('div', [
+        h('button', { class: 'preview-load', onClick: () => this.$emit('ready') }, '动效已就绪'),
+        h('button', { class: 'preview-error', onClick: () => this.$emit('unavailable') }, '无可用作品')
+      ])
     }
   }
 }))
@@ -65,15 +69,18 @@ afterEach(() => {
   host?.remove()
 })
 
-it('作品就绪时一次替换旧页头、页尾和栏目，离开首页后恢复公开页面外壳', async () => {
+it('展览从轻量等待页直接切入首件作品，离开首页后恢复公开页面外壳', async () => {
   const router = await mount({ count: 2 })
   await vi.waitFor(() => expect(host.querySelector('.preview-load')).toBeTruthy())
-  expect(host.querySelector('.public-header')).toBeTruthy()
-  expect(host.textContent).toContain('最近发布')
+  expect(host.querySelector('.public-header, .public-footer, .portal-hero')).toBeNull()
+  expect(host.querySelector('.gallery-wait [role="status"]').textContent).toContain('正在加载作品')
+  expect(host.querySelector('.gallery-wait a').getAttribute('href')).toBe('/login?redirect=/console')
+  expect(getPublicHome).not.toHaveBeenCalled()
   expect(host.querySelector('a[href$="/search"]')).toBeNull()
   host.querySelector('.preview-load').click()
   await nextTick()
   expect(host.querySelector('.public-site--exhibition')).toBeTruthy()
+  expect(host.querySelector('.gallery-wait')).toBeNull()
   expect(host.querySelector('.public-header, .public-footer')).toBeNull()
   expect(host.textContent).not.toContain('最近发布')
   expect(host.querySelector('.preview-load')).toBeTruthy()
@@ -82,7 +89,54 @@ it('作品就绪时一次替换旧页头、页尾和栏目，离开首页后恢�
   expect(host.querySelector('.public-header')).toBeTruthy()
   expect(host.textContent).toContain('公开文章页')
   expect(host.querySelector('a[href$="/search"]')).toBeNull()
+  expect(getPublicHome).not.toHaveBeenCalled()
+})
+
+it.each(['目录请求失败', '服务器已切回经典', '全部作品不可用'])('%s时恢复完整经典首页，只补查一次文章', async (reason) => {
+  if (reason === '目录请求失败') getPublicHomeGallery.mockRejectedValueOnce(new Error('网络错误'))
+  if (reason === '服务器已切回经典') getPublicHomeGallery.mockResolvedValueOnce({ mode: 'classic' })
+  await mount({ count: 2 })
+  if (reason === '全部作品不可用') {
+    await vi.waitFor(() => expect(host.querySelector('.preview-error')).toBeTruthy())
+    host.querySelector('.preview-error').click()
+  }
+  await vi.waitFor(() => expect(host.textContent).toContain('公开教程'))
+  expect(host.querySelector('.portal-overview-card strong').textContent).toBe('573')
+  expect(host.querySelector('.public-nav a[href="/login"]')).toBeTruthy()
   expect(getPublicHome).toHaveBeenCalledTimes(1)
+})
+
+it('登录时取消未完成的访客展览请求并加载当前账号的经典内容', async () => {
+  let resolveGallery
+  getPublicHomeGallery.mockImplementationOnce(() => new Promise(resolve => { resolveGallery = resolve }))
+  await mount({ count: 2 })
+  const [signal] = getPublicHomeGallery.mock.calls[0]
+  useAuthStore().user = { id: 'member' }
+  await vi.waitFor(() => expect(host.textContent).toContain('公开教程'))
+  expect(signal.aborted).toBe(true)
+  resolveGallery({ mode: 'shuffle' })
+  await nextTick()
+  expect(host.querySelector('.preview-load')).toBeNull()
+  expect(host.querySelector('.public-nav a[href="/console/search"]')).toBeTruthy()
+  expect(getPublicHome).toHaveBeenCalledTimes(1)
+})
+
+it('离开经典首页时取消文章请求', async () => {
+  getPublicHome.mockImplementationOnce(() => new Promise(() => {}))
+  const router = await mount({ gallery: false })
+  const [signal] = getPublicHome.mock.calls[0]
+  await router.push('/login')
+  expect(signal.aborted).toBe(true)
+})
+
+it('目录还在加载时就可以点击登录，跳转后取消目录请求', async () => {
+  getPublicHomeGallery.mockImplementationOnce(() => new Promise(() => {}))
+  const router = await mount()
+  const [signal] = getPublicHomeGallery.mock.calls[0]
+  host.querySelector('.gallery-wait a').click()
+  await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/login?redirect=/console'))
+  expect(signal.aborted).toBe(true)
+  expect(getPublicHome).not.toHaveBeenCalled()
 })
 
 it('经典首页在零篇游客可读文章时仍显示站点概况和登录入口', async () => {

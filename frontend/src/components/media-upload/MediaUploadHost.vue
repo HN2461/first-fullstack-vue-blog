@@ -3,12 +3,12 @@
 </template>
 
 <script setup>
-import { watch } from 'vue'
+import { defineAsyncComponent, watch } from 'vue'
 import { notification } from 'ant-design-vue'
 import { useAuthStore } from '@/stores/auth'
 import { useMediaUploadStore } from '@/stores/mediaUpload'
-import MediaUploadModal from '@/views/admin/AdminMedia/MediaUploadModal.vue'
 
+const MediaUploadModal = defineAsyncComponent(() => import('@/views/admin/AdminMedia/MediaUploadModal.vue'))
 const authStore = useAuthStore()
 const store = useMediaUploadStore()
 

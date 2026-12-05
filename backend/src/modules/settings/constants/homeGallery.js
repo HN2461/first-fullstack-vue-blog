@@ -3,7 +3,8 @@ const defaultLandscapes = [
   'orbit', 'pixel', 'tide', 'koi', 'jelly', 'snow', 'rain', 'balloon', 'bamboo', 'gear',
   'murmuration', 'fox', 'lotus', 'firefly', 'whale', 'butterfly', 'reef',
   'origami', 'loom', 'typepress', 'stainedglass', 'prism', 'zoetrope', 'mobile',
-  'airship', 'eclipse', 'record', 'sail', 'volcano', 'book', 'ribbon', 'meadow'
+  'airship', 'eclipse', 'record', 'sail', 'volcano', 'book', 'ribbon', 'meadow',
+  'cellist', 'dancer', 'skater'
 ].map(name => 'builtin-' + name)
 export const HOME_GALLERY_BUILTINS = ['builtin-wave', ...defaultLandscapes]
 export const HOME_GALLERY_BINDING = { targetType: 'home-gallery', targetId: HOME_GALLERY_KEY, field: 'works' }

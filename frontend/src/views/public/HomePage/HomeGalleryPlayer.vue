@@ -1,15 +1,16 @@
 <template>
   <GalleryScene v-if="current" :work="current" :site-title="siteTitle" :author-name="authorName" :paused="paused">
     <template #actions>
-      <router-link class="scene-primary" to="/login?redirect=/console">登录知识库</router-link>
+      <router-link class="scene-primary" to="/login?redirect=/console" @pointerenter="prepareLogin"
+                   @pointerdown="prepareLogin" @focus="prepareLogin">登录知识库</router-link>
     </template>
     <template #controls>
       <button v-if="canAnimate || (canSwitch && intervalMs)" type="button" :aria-label="pauseLabel" :title="pauseLabel"
               :aria-pressed="paused" @click="paused = !paused">
         <component :is="paused ? Play : Pause" :size="16" aria-hidden="true" />
       </button>
-      <button v-if="canSwitch" type="button" :disabled="loading" aria-label="换个风景" title="换个风景" @click="advance(true)">
-        <Shuffle :size="16" aria-hidden="true" /> <span>换个风景</span>
+      <button v-if="canSwitch" type="button" :disabled="loading" :aria-busy="loading" aria-label="换个风景" title="换个风景" @click="advance(true)">
+        <Shuffle :size="16" aria-hidden="true" /> <span>{{ loading ? '切换中…' : '换个风景' }}</span>
       </button>
     </template>
     <template #footer><SiteBeianLinks tone="auth" /></template>
@@ -48,6 +49,14 @@ let remaining = intervalMs
 let pendingImage = null
 let prepared = null
 let disposed = false
+let loginRequested = false
+
+function prepareLogin() {
+  if (loginRequested) return
+  loginRequested = true
+  // 鼠标、键盘或触摸明确指向登录时才预热路由，首次看作品无需加载认证页。
+  import('@/views/auth/LoginPage/index.vue').catch(() => { loginRequested = false })
+}
 
 function readState() {
   try {

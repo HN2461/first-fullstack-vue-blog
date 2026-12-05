@@ -1,35 +1,54 @@
 <template>
   <a-config-provider :locale="zhCN" :theme="antThemeConfig">
     <router-view />
-    <DiscussionRealtimeBridge />
-    <EntranceEffectHost v-if="!visitorExhibition" />
-    <PublicFestivalHost v-if="!visitorExhibition" />
-    <MediaUploadHost />
-    <MediaDownloadHost />
+    <template v-if="accountHostsNeeded">
+      <DiscussionRealtimeBridge />
+      <MediaUploadHost />
+      <MediaDownloadHost />
+    </template>
+    <EntranceEffectHost v-if="showEffects" />
+    <PublicFestivalHost v-if="showEffects" />
   </a-config-provider>
 </template>
 
 <script setup>
-import { computed, onMounted, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { theme as antTheme } from 'ant-design-vue'
 import zhCN from 'ant-design-vue/es/locale/zh_CN'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useSiteStore } from '@/stores/site'
-import EntranceEffectHost from '@/components/entrance/EntranceEffectHost.vue'
-import DiscussionRealtimeBridge from '@/components/notification/DiscussionRealtimeBridge.vue'
-import PublicFestivalHost from '@/components/festival/PublicFestivalHost.vue'
 import MediaUploadHost from '@/components/media-upload/MediaUploadHost.vue'
 import MediaDownloadHost from '@/components/media-upload/MediaDownloadHost.vue'
 import '@/styles/festival.css'
 
+const EntranceEffectHost = defineAsyncComponent(() => import('@/components/entrance/EntranceEffectHost.vue'))
+const PublicFestivalHost = defineAsyncComponent(() => import('@/components/festival/PublicFestivalHost.vue'))
+const DiscussionRealtimeBridge = defineAsyncComponent(() => import('@/components/notification/DiscussionRealtimeBridge.vue'))
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const siteStore = useSiteStore()
 const route = useRoute()
+// 首次登录即同步挂载传输监听器并保留它们，退出清理不需要等待异步界面下载。
+const accountHostsNeeded = ref(false)
+watch(() => authStore.isLoggedIn, (active) => {
+  if (active) accountHostsNeeded.value = true
+}, { immediate: true })
 // 展览页自带动态背景，首次取图时也要避免全屏欢迎或节日彩纸盖住作品。
 const visitorExhibition = computed(() => route.name === 'Home' && !authStore.isLoggedIn && siteStore.profile.homeGalleryEnabled)
+const showEffects = ref(false)
+watch([visitorExhibition, () => route.path], ([exhibition, path], _, onCleanup) => {
+  if (exhibition || path !== '/login' || showEffects.value) {
+    showEffects.value = !exhibition
+    return
+  }
+  // 从展览进入认证页时，先让表单完成一帧布局，再启动欢迎与节日组件。
+  let frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(() => { showEffects.value = true })
+  })
+  onCleanup(() => cancelAnimationFrame(frame))
+}, { immediate: true })
 const antThemeConfig = computed(() => {
   const isDark = appStore.isDark
   const primary = isDark ? '#8ab4ff' : '#409eff'

@@ -118,7 +118,10 @@ const hasContacts = computed(() => Boolean(recovery.value.qq?.enabled || recover
 const contactCount = computed(() => [recovery.value.qq, recovery.value.wechat, recovery.value.email].filter(item => item?.enabled).length)
 const bodyStyle = { maxHeight: 'min(calc(100vh - 140px), 700px)', overflow: 'hidden', padding: '0' }
 
-watch(() => props.open, (value) => { if (value) siteStore.loadProfile(true) })
+watch(() => props.open, (open) => {
+  // 按需加载时第一次挂载就已经打开，需要同步管理员最新的联系渠道。
+  if (open) siteStore.loadProfile(true)
+}, { immediate: true })
 
 async function copyText(value, label) {
   try {
