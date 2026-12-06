@@ -34,7 +34,8 @@ function playbackState() {
   return {
     scene: props.scene, revision, visible, running: visible && props.playing && !preference?.matches,
     width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)),
-    narrow: window.innerWidth <= 760
+    // 管理员可在宽屏内打开窄画框，主体取景应与实际展示面积一致。
+    narrow: width <= 760
   }
 }
 

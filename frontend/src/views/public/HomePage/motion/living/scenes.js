@@ -20,6 +20,6 @@ export function drawLiving(ctx, width, height, seconds, scene, narrow) {
   ctx.save()
   ctx.translate((width - 1000 * scale) / 2, (height - 625 * scale) / 2)
   ctx.scale(scale, scale)
-  scenes[scene](ctx, seconds, narrow)
+  scenes[scene](ctx, seconds, narrow, width / scale)
   ctx.restore()
 }

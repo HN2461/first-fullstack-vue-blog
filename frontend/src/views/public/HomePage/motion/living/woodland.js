@@ -1,4 +1,5 @@
 import { TAU, ellipse, line, seed, shape, wash } from './illustration.js'
+import { foxPose, paintFox } from './fox.js'
 
 const birds = Array.from({ length: 880 }, (_, i) => ({
   u: seed(i + 0.2),
@@ -62,10 +63,10 @@ export function murmuration(ctx, t) {
   ctx.stroke()
 }
 
-function birches(ctx, t, depth, color, bark) {
+function birches(ctx, camera, depth, color, bark) {
   const gap = [71,137,570][depth]
-  const speed = [2,9,42][depth]
-  const offset = t * speed + (depth === 2 ? 206 : 28)
+  const parallax = [0.06, 0.27, 1.18][depth]
+  const offset = camera * parallax + (depth === 2 ? 206 : 28)
   const first = Math.floor(offset / gap)
   for (let i = first; i < first + Math.ceil(1100 / gap) + 2; i++) {
     const x = i * gap - offset
@@ -84,60 +85,31 @@ function birches(ctx, t, depth, color, bark) {
   }
 }
 
-function foxBody(ctx, t) {
-  ctx.save()
-  ctx.translate(508 + 29 * Math.sin(t * 0.42), 335 - 6 * Math.cos(t * 6.4))
-  ctx.scale(1.02, 1.02)
-  // 远、近侧足错半拍，着地时降低肩胛，跃起时后腿收回。
-  const leg = (x, front, phase, color) => {
-    const swing = Math.sin(t * 3.2 + phase)
-    const lift = (1 - Math.cos(t * 3.2 + phase)) * 7
-    const knee = front ? -5 : -23
-    const paw = x + swing * 32
-    shape(ctx, color, [[x - 9,-2],[x + 11,0],[x + 10 + swing * 13,22,x + knee + swing * 21,34 - lift / 3],
-      [paw - 1,58 - lift],[paw + 9,59 - lift],[paw + 12,63 - lift],[paw - 7,64 - lift],
-      [x + knee + swing * 17 - 7,36 - lift / 3],[x - 13,18,x - 9,-2]])
-  }
-  leg(-48, false, 0, '#623e34')
-  leg(42, true, 3.6, '#744034')
-  ctx.save()
-  ctx.translate(-57,-13)
-  ctx.rotate(-0.09 + Math.sin(t * 3.2 - 0.8) * 0.13)
-  shape(ctx, '#af492c', [[11,0],[-12,-29,-34,-34,-64,-20],[-87,-10,-105,2,-138,-6],[-125,19,-101,35,-74,28],[-40,25,-8,9,11,0]])
-  shape(ctx, '#f8dca8', [[-89,-8],[-110,2,-121,-1,-138,-6],[-130,10,-117,24,-100,28],[-104,20,-98,21],[-98,16,-84,18],[-90,7,-78,4]])
-  ctx.restore()
-  shape(ctx, '#c9562e', [[-74,-6],[-81,-29,-48,-47,-12,-40],[25,-35,40,-48,58,-57],[70,-48,77,-35,70,-15],[53,7,27,15,5,8],[-17,4,-39,12,-57,13],[-66,13,-69,4,-74,-6]])
-  shape(ctx, '#de7842', [[-66,-23],[-39,-47,-13,-36,11,-38],[43,-41,49,-55,61,-54],[53,-37,33,-28,6,-30],[-15,-33,-45,-28,-66,-23]])
-  leg(-45, false, Math.PI, '#ab482c')
-  leg(40, true, 0.45, '#b74b29')
-  shape(ctx, '#f6d8a7', [[33,3],[47,-6,43,-28,56,-38],[68,-47,76,-32,74,-18],[65,-6,51,6,38,11],[43,5,42,4],[34,9]])
-  ctx.save()
-  ctx.translate(57,-50)
-  ctx.rotate(Math.sin(t * 3.2 + 1.2) * 0.035)
-  shape(ctx, '#b6492c', [[-15,4],[-16,-25],[-2,-16],[6,-38],[19,-19],[26,-7],[54,4],[39,14],[15,14],[-1,22],[-10,13]])
-  shape(ctx, '#432d30', [[6,-38],[12,-28],[8,-23]])
-  shape(ctx, '#532f2d', [[-16,-25],[-9,-21],[-14,-14]])
-  shape(ctx, '#ffe2b1', [[-4,0],[8,3,18,7,25,4],[36,2,44,4,50,5],[34,17,20,15,10,16],[-1,22],[-8,19],[-2,10]])
-  ellipse(ctx, '#332826', 23,-5,2.2,1.7)
-  shape(ctx, '#342629', [[46,1],[55,4],[50,8],[45,5]])
-  ctx.restore()
-  ctx.restore()
-}
-
-export function fox(ctx, t) {
+export function fox(ctx, t, narrow, visibleWidth) {
+  const pose = foxPose(t, narrow, visibleWidth)
   ctx.fillStyle = wash(ctx, 0, 625, '#ddaa77', '#e8c395', '#b57651')
   ctx.fillRect(0,0,1000,625)
   ellipse(ctx, '#f3d39e', 545,157,76)
-  birches(ctx, t, 0, '#cb966e','#bd8766')
+  birches(ctx, pose.camera, 0, '#cb966e','#bd8766')
   shape(ctx, '#af7253', [[0,300],[180,268,365,365,537,343],[721,321,885,263,1000,275],[1000,625],[0,625]])
-  birches(ctx, t, 1, '#ebc996','#a4775f')
+  birches(ctx, pose.camera, 1, '#ebc996','#a4775f')
   shape(ctx, '#a06750', [[0,363],[289,320,406,431,591,394],[751,359,902,374,1000,353],[1000,625],[0,625]])
-  shape(ctx, '#efd5aa', [[0,421],[215,376,521,396,707,368],[824,355,943,349,1000,355],[1000,441],[719,395,431,445,0,449]])
-  foxBody(ctx, t)
+  shape(ctx, '#efd5aa', [[0,386],[205,365,347,381,530,375],[716,369,886,351,1000,355],[1000,441],[719,395,431,445,0,449]])
+  // 狐狸的跑道上放几片树叶，便于读出支撑足与地面的相对运动。
+  const spacing = 76
+  const first = Math.floor(pose.camera / spacing)
+  for (let i = first; i <= first + 15; i++) {
+    const x = i * spacing + seed(i + 2) * 28 - pose.camera
+    const y = 394 + seed(i + 41) * 10
+    line(ctx, '#ceac7f', 1.1, [[x,y],[x + 9,y + 1,x + 18,y - 1]])
+    shape(ctx, '#b38159', [[x + 2,y],[x + 5,y - 5,x + 9,y - 4],[x + 8,y - 1,x + 2,y]])
+  }
+  ellipse(ctx, 'rgba(127,83,55,0.19)', pose.x,400,64 * pose.scale,3 + 0.55 * Math.cos(pose.phase * TAU * 2))
+  paintFox(ctx, pose, 398)
   shape(ctx, '#795244', [[0,448],[251,438,406,455,608,427],[805,403,925,422,1000,431],[1000,625],[0,625]])
-  birches(ctx,t,2,'#64463d','#483940')
+  birches(ctx,pose.camera,2,'#64463d','#483940')
   for (let i = 0; i < 57; i++) {
-    const x = ((i * 81 + 3000 - (t * 28 % 1040)) % 1040) - 20
+    const x = ((i * 81 + 3000 - (pose.camera * 1.3 % 1040)) % 1040) - 20
     const y = 454 + seed(i + 38) * 191
     const r = 3 + seed(i) * 4
     shape(ctx, i % 3 ? '#aa7252' : '#c8915a', [[x-r,y],[x,y-r,x+r*1.7,y-r*0.6],[x+r,y+2,x-r,y]])

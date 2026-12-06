@@ -1,20 +1,11 @@
-import { gradient, grain, oval, path, pool, rect, subject, TAU } from './drawing.js'
+import { gradient, grain, oval, path, pool, rect, stamp, subject } from './drawing.js'
+import { drumExposure, harePose, paintHare } from './hare.js'
 
-function hare(c, phase) {
-  const stride = Math.sin(phase)
-  c.save()
-  c.translate(0, -4 * Math.max(0, Math.cos(phase)))
-  c.rotate(stride * 0.11)
-  const ink = '#37343a'
-  oval(c, -3, 0, 14, 8, ink, -0.12)
-  oval(c, 10, -5, 8, 6, ink, -0.26)
-  oval(c, 8, -12, 2.2, 9, ink, -0.7 + 0.1 * stride)
-  oval(c, 13, -12, 2, 8, ink, -0.35 + 0.13 * stride)
-  oval(c, -16, -2, 4, 4, ink)
-  path(c, [-9, 0, -14, 7, -14 - 8 * stride, 12 - 2 * stride, -11 - 9 * stride, 12], ink, 3.8)
-  path(c, [4, 0, 8 + 2 * stride, 5, 14 + 9 * stride, 7 + 3 * stride], ink, 2.6)
-  c.restore()
-}
+// 每一格都是印在鼓上的固定图像。八个剪影可复用，仿真的连续动作只绘在固定的观片窗内。
+const plates = Array.from({ length: 8 }, (_, i) => {
+  const pose = harePose(drumExposure(0, i).platePhase)
+  return stamp(c => paintHare(c, pose), -33, -65, 72, 68)
+})
 
 function drumWall(c, y, height, fill) {
   c.beginPath()
@@ -45,10 +36,9 @@ export function zoetrope(c, w, t) {
   oval(c, 0, -101, 129, 19, '#4c3940')
   drumWall(c, -102, 124, drum)
   drumWall(c, -56, 63, '#c8a16f')
-  const turn = t * 0.53
-  // 沿椭圆透视放置逐帧剪影；走到一侧的图案变窄并转到筒背。
+  // 圆筒正面始终向右经过镜头，每一格的墨画都和该格一起旋转。
   for (let i = 0; i < 16; i++) {
-    const angle = i * TAU / 16 + turn
+    const { angle } = drumExposure(t, i)
     const z = Math.cos(angle)
     if (z <= 0.025) continue
     c.save()
@@ -57,16 +47,40 @@ export function zoetrope(c, w, t) {
     path(c, [-22, -55, -22, 6], '#754d40', 2.2)
     rect(c, -1.8, -98, 3.6, 33, '#30272e')
     for (let j = 0; j < 4; j++) oval(c, -15 + 8 * j, -48, 1.4, 1.4, '#765943')
-    c.translate(0, -23)
-    c.scale(0.96, 0.96)
-    hare(c, i * TAU / 8 + t * 2.9)
-    path(c, [-20, 21, 22, 21], '#916743', 1.1)
+    path(c, [-20, 0, 22, 0], '#916743', 1.1)
+    c.translate(-1, -2)
+    c.scale(0.69, 0.69)
+    plates[i % plates.length](c)
     c.restore()
   }
   drumWall(c, -104, 3, brass)
   drumWall(c, -61, 5, brass)
   drumWall(c, 8, 4, brass)
   drumWall(c, 21, 8, brass)
+  // 固定在底座上的观片窗把经过的兔子放大，窗外保留可以直接辨认格序的原画带。
+  path(c, [-6, 61, -6, 24, 6, 24, 6, 61], brass)
+  path(c, [-68,-61,-60,-68,60,-68,68,-61,68,22,60,29,-60,29,-68,22], '#4c3534')
+  path(c, [-66,-63,-59,-70,59,-70,66,-63,66,19,59,26,-59,26,-66,19], brass)
+  rect(c,-59,-63,118,81,'#563f45')
+  c.save()
+  c.beginPath()
+  c.rect(-56, -60, 112, 75)
+  c.clip()
+  rect(c,-56,-60,112,75,gradient(c,0,-60,0,15,[[0,'#d7ae8a'],[0.6,'#f5dfad'],[1,'#d9b27e']]))
+  oval(c,26,-39,11,11,'#f8e6b8')
+  const pose = harePose(drumExposure(t).phase)
+  c.translate(-1,6)
+  c.scale(1.08,1.08)
+  path(c, [-62,1,62,1], '#af8e6f', 0.7)
+  for (let j = -3; j <= 4; j++) {
+    const x = j * 25 - pose.travel % 25
+    path(c,[x,2,x+5,2,x+7,1],'#9f7a60',0.9)
+  }
+  paintHare(c, pose)
+  c.restore()
+  for (const x of [-62,62]) {
+    for (const y of [-61,17]) oval(c,x,y,1.6,1.6,'#785237')
+  }
 }
 
 function leaf(c, x, y, radius, length, angle, color) {

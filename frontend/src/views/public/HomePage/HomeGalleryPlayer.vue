@@ -20,7 +20,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { Pause, Play, Shuffle } from '@lucide/vue'
-import { BUILTIN_HOME_WORKS, drawHomeGalleryWork, resolveHomeGalleryPool } from '@/utils/homeGalleryCatalog'
+import { BUILTIN_HOME_WORKS, GALLERY_PORTRAIT_MEDIA, drawHomeGalleryWork, resolveHomeGalleryPool } from '@/utils/homeGalleryCatalog'
 import GalleryScene from './GalleryScene.vue'
 import SiteBeianLinks from '@/components/SiteBeianLinks.vue'
 
@@ -130,10 +130,17 @@ function advance(manual = false) {
   loading.value = true
   if (work.id === current.value?.id) return ready(current.value)
   if (!work.imageUrl) return ready(work)
+  let portrait = work.portraitImageUrl && window.matchMedia?.(GALLERY_PORTRAIT_MEDIA).matches
   pendingImage = new Image()
   pendingImage.onload = () => ready(work)
   pendingImage.onerror = () => {
     if (disposed) return
+    if (portrait) {
+      portrait = false
+      pendingImage.onload = () => ready({ ...work, portraitImageUrl: '' })
+      pendingImage.src = work.imageUrl
+      return
+    }
     // 链接作品的封面可选，图片故障时仍保留可访问的原作入口。
     if (work.kind === 'link') return ready({ ...work, imageUrl: '' })
     failed.add(work.id)
@@ -141,7 +148,7 @@ function advance(manual = false) {
     loading.value = false
     advance(manual)
   }
-  pendingImage.src = work.imageUrl
+  pendingImage.src = portrait ? work.portraitImageUrl : work.imageUrl
 }
 
 watch(paused, syncPlayback, { flush: 'sync' })

@@ -222,7 +222,8 @@
   gap: clamp(14px, 2.3vh, 28px);
 }
 .landscape-stage { position: absolute; inset: 0; z-index: -2; overflow: clip; }
-.landscape-stage > img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: center; }
+.landscape-cover { display: contents; }
+.landscape-stage img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: center; }
 .scene-sheet--rain .landscape-stage > img, .scene-sheet--balloon .landscape-stage > img { object-position: 64% 50%; }
 .scene-sheet:has(> .landscape-stage)::before {
   content: ''; position: absolute; inset: 0; z-index: -1;
@@ -316,7 +317,7 @@
     linear-gradient(180deg, rgb(26 42 50 / 46%), transparent 22%);
 }
 .scene-sheet--skater .landscape-type h1 { font-weight: 800; }
-.scene-sheet:is(.scene-sheet--cellist,.scene-sheet--dancer,.scene-sheet--skater) .landscape-stage > img {
+.scene-sheet:is(.scene-sheet--cellist,.scene-sheet--dancer,.scene-sheet--skater) .landscape-stage img {
   object-position: 70% 40%;
 }
 .scene-sheet--meadow .scene-credit a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
@@ -324,7 +325,7 @@
 .scene-sheet:is(.scene-sheet--origami,.scene-sheet--loom,.scene-sheet--typepress,.scene-sheet--stainedglass,
   .scene-sheet--prism,.scene-sheet--zoetrope,.scene-sheet--mobile,.scene-sheet--airship,.scene-sheet--eclipse,
   .scene-sheet--record,.scene-sheet--sail,.scene-sheet--volcano,.scene-sheet--book,.scene-sheet--ribbon)
-  .landscape-stage > img { object-position: 67% 50%; }
+  .landscape-stage img { object-position: 67% 50%; }
 
 @container (max-width: 700px) {
   /* 短片保留摄影机的横向构图，让竖屏也能同时看清草地上的兔子和蝴蝶。 */

@@ -55,7 +55,11 @@
       </template>
       <template v-else-if="showMotion || work.videoUrl">
         <div class="landscape-stage" aria-hidden="true">
-          <img :src="work.imageUrl" alt="">
+          <picture v-if="work.portraitImageUrl && !preview" class="landscape-cover">
+            <source :media="GALLERY_PORTRAIT_MEDIA" :srcset="work.portraitImageUrl">
+            <img :src="work.imageUrl" alt="">
+          </picture>
+          <img v-else :src="work.imageUrl" alt="">
           <GalleryFilm v-if="work.videoUrl" :key="work.videoUrl" :url="work.videoUrl" :paused="paused" />
           <div v-else class="gallery-scene-motion">
             <GalleryMotion :scene="work.sceneKey" :playing="!paused" />
@@ -96,6 +100,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { GALLERY_PORTRAIT_MEDIA } from '@/utils/homeGalleryCatalog'
 import GalleryMotion from './GalleryMotion.vue'
 import GalleryFilm from './GalleryFilm.vue'
 import './galleryScene.css'

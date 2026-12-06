@@ -11,12 +11,16 @@ describe('首页作品目录与时段', () => {
     for (const work of animated) expect(await loadGalleryFrames(work.sceneKey)).toBeTypeOf('function')
     const films = BUILTIN_HOME_WORKS.filter(work => work.videoUrl)
     expect(films).toHaveLength(1)
-    expect(existsSync(resolve('public', films[0].videoUrl.slice(1)))).toBe(true)
+    const video = new URL(films[0].videoUrl, 'https://gallery.test')
+    expect(existsSync(resolve('public', video.pathname.slice(1)))).toBe(true)
     expect(BUILTIN_HOME_WORKS).toHaveLength(36)
     expect(BUILTIN_HOME_WORKS.find(work => work.id === 'builtin-wave').sceneKey).toBeUndefined()
     for (const work of BUILTIN_HOME_WORKS) {
-      expect(work.imageUrl).toMatch(/^\/home-gallery\/[a-z]+\.webp$/)
-      expect(existsSync(resolve('public', work.imageUrl.slice(1)))).toBe(true)
+      const cover = new URL(work.imageUrl, 'https://gallery.test')
+      expect(cover.origin).toBe('https://gallery.test')
+      expect(cover.pathname).toMatch(/^\/home-gallery\/[a-z]+\.webp$/)
+      expect(existsSync(resolve('public', cover.pathname.slice(1)))).toBe(true)
+      if (work.portraitImageUrl) expect(existsSync(resolve('public', work.portraitImageUrl.slice(1)))).toBe(true)
     }
   })
 

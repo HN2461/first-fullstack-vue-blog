@@ -57,6 +57,17 @@ afterEach(() => {
 })
 
 describe('首页风景动效与静态降级', () => {
+  it('桌面窗口内的窄幅预览按画框尺寸取景，放大后恢复宽幅', async () => {
+    supportWorkers()
+    const bounds = vi.mocked(HTMLCanvasElement.prototype.getBoundingClientRect)
+    bounds.mockReturnValue({ width: 390, height: 650 })
+    mount()
+    expect(workers[0].postMessage.mock.lastCall[0].state.narrow).toBe(true)
+    bounds.mockReturnValue({ width: 1056, height: 400 })
+    window.dispatchEvent(new Event('resize'))
+    expect(workers[0].postMessage.mock.lastCall[0].state.narrow).toBe(false)
+  })
+
   it('旧场景分块晚到，继续显示当前绘制器', async () => {
     let finishOld
     const old = vi.fn()

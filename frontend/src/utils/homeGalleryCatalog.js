@@ -1,8 +1,16 @@
+// 竖幅单独取景，避免将宽幅放大后裁掉演员的手或狐狸的头尾。
+const portraitCovers = new Set(['skater', 'cellist', 'dancer', 'fox', 'zoetrope'])
+export const GALLERY_PORTRAIT_MEDIA = '(max-width: 760px) and (orientation: portrait)'
+
 // 作品定义集中维护版式、封面与动态能力。仅返回静态地址，选中的作品才加载图像和渲染模块。
 function landscape(sceneKey, title, category, layout = sceneKey) {
+  const cover = '/home-gallery/' + sceneKey
+  const hasPortrait = portraitCovers.has(sceneKey)
   return {
     id: 'builtin-' + sceneKey, title, category, layout, sceneKey,
-    kind: 'image', imageUrl: '/home-gallery/' + sceneKey + '.webp', credit: '本站原创'
+    kind: 'image', credit: '本站原创',
+    imageUrl: cover + (hasPortrait ? '.webp?v=2' : '.webp'),
+    portraitImageUrl: hasPortrait ? cover + '-portrait.webp' : undefined
   }
 }
 
@@ -48,8 +56,8 @@ export const BUILTIN_HOME_WORKS = [
   landscape('skater', '街角的滑板手', '街头运动'),
   {
     id: 'builtin-meadow', title: '草地上的紫蝶', category: '动画短片', layout: 'meadow', kind: 'image',
-    imageUrl: '/home-gallery/meadow.webp', videoUrl: '/home-gallery/meadow.webm',
-    credit: '《Big Buck Bunny》无声往返节选 · © 2008, Blender Foundation / www.bigbuckbunny.org',
+    imageUrl: '/home-gallery/meadow.webp', videoUrl: '/home-gallery/meadow.webm?v=2',
+    credit: '《Big Buck Bunny》无声节选 · © 2008, Blender Foundation / www.bigbuckbunny.org',
     sourceUrl: 'https://peach.blender.org/about/', licenseUrl: 'https://creativecommons.org/licenses/by/3.0/'
   }
 ]

@@ -49,6 +49,29 @@ afterEach(() => {
 })
 
 describe('访客首页作品播放', () => {
+  it.each([true, false])('进入首页只预取当前画幅的封面，竖屏 %s', async portrait => {
+    vi.stubGlobal('matchMedia', () => ({ matches: portrait }))
+    const host = mount({ mode: 'fixed', fixedId: 'builtin-fox' })
+    expect(images).toHaveLength(1)
+    images[0].onload()
+    await nextTick()
+    const poster = host.querySelector('picture')
+    expect(images[0].src).toBe(portrait ? poster.querySelector('source').getAttribute('srcset') : poster.querySelector('img').getAttribute('src'))
+  })
+
+  it('手机预取竖版封面，加载失败时同一件作品改用横版封面', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const host = mount({ mode: 'fixed', fixedId: 'builtin-skater' })
+    expect(images).toHaveLength(1)
+    expect(images[0].src).toBe('/home-gallery/skater-portrait.webp')
+    images[0].onerror()
+    expect(images[0].src).toBe('/home-gallery/skater.webp?v=2')
+    images[0].onload()
+    await nextTick()
+    expect(host.querySelector('.scene-type h1').textContent).toBe('街角的滑板手')
+    expect(host.querySelector('.landscape-stage source')).toBeNull()
+  })
+
   it('只预取选中图片，就绪后换画面，页面隐藏及手动暂停均保留剩余时间', async () => {
     const host = mount()
     expect(images).toHaveLength(1)
