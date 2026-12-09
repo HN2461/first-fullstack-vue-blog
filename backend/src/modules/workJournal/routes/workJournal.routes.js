@@ -26,6 +26,7 @@ import {
   getAttendanceSummary,
   listWorkReports,
   listWorkLogs,
+  searchWorkMaterials,
   permanentlyDeleteWorkLog,
   restoreWorkLog,
   revealWorkMaterialPassword,
@@ -125,6 +126,10 @@ workJournalRouter.post('/employments/:employmentId/migrate-departure-contact', r
 workJournalRouter.post('/employments/:employmentId/materials', requireEmploymentAccess, asyncHandler(async (req, res) => {
   const input = parseWorkJournalPayload(workMaterialCreateSchema, req.body)
   res.status(201).json(ok(await createWorkMaterial(req.user._id, req.params.employmentId, input), '补充资料已创建'))
+}))
+
+workJournalRouter.get('/materials/search', requireEmploymentAccess, asyncHandler(async (req, res) => {
+  res.json(ok(await searchWorkMaterials(req.user._id, req.query)))
 }))
 
 workJournalRouter.get('/materials/:id', requireEmploymentAccess, asyncHandler(async (req, res) => {

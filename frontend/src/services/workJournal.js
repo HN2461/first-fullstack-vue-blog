@@ -20,6 +20,10 @@ export function listWorkMaterials(employmentId, params = {}) {
   return http.get(`/api/work-journal/employments/${employmentId}/materials`, { params })
 }
 
+export function searchWorkMaterials(params = {}) {
+  return http.get('/api/work-journal/materials/search', { params })
+}
+
 export function migrateLegacyDepartureContact(employmentId) {
   return http.post(`/api/work-journal/employments/${employmentId}/migrate-departure-contact`)
 }

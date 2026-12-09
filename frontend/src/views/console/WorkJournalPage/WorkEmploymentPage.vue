@@ -7,7 +7,7 @@
       :height="'100%'"
       :page-size="20"
       :show-column-setting="true"
-      :scroll="{ x: 1560 }"
+      :scroll="{ x: 1840 }"
     >
       <template #emptyText>
         <WorkJournalEmptyState
@@ -24,7 +24,7 @@
       <template #toolbar>
         <span class="work-employment-page__title">工作经历</span>
         <WorkJournalHelpButton :title="'工作经历'" :intro="'工作经历用于区分不同公司和岗位下的日报及周期汇总。'" :sections="helpSections" />
-        <a-input-search v-model:value="keyword" placeholder="搜索公司、部门、岗位或地址" allow-clear @change="handleKeywordChange" @search="reload" />
+        <a-input-search v-model:value="keyword" placeholder="搜索公司、岗位、联系人、电话或资料" allow-clear @change="handleKeywordChange" @search="reload" />
         <a-button v-if="keyword.trim()" @click="clearSearch">清空关键词</a-button>
         <a-button type="primary" @click="openCreate">
           <template #icon><Plus :size="15" /></template>
@@ -45,16 +45,27 @@
         </template>
         <template v-else-if="column.key === 'address'">{{ record.companyAddress || '—' }}</template>
         <template v-else-if="column.key === 'materials'">
-          <a-button type="link" size="small" class="work-employment-page__materials" @click="openMaterials(record)">
-            <FolderOpen :size="14" />
-            {{ record.materialCount || 0 }} 条
-          </a-button>
+          <div class="work-employment-page__material-links">
+            <a-button type="link" size="small" class="work-employment-page__materials" @click="openMaterials(record)">
+              <FolderOpen :size="14" />
+              {{ record.materialCount || 0 }} 条资料
+            </a-button>
+            <a-button v-if="record.contactCount" type="link" size="small" class="work-employment-page__materials" @click="openMaterials(record, { type: 'contact' })">
+              {{ record.contactCount }} 位联系人
+            </a-button>
+            <a-button v-if="record.searchMatchCount" type="link" size="small" class="work-employment-page__materials" @click="openMatchedMaterial(record)">
+              {{ record.searchMatchCount }} 条匹配资料
+            </a-button>
+          </div>
         </template>
         <template v-else-if="column.key === 'note'">{{ record.note || '—' }}</template>
         <template v-else-if="column.key === 'action'">
           <a-space size="small">
             <a-tooltip title="查看工作经历">
               <a-button type="text" size="small" aria-label="查看工作经历" @click="openDetail(record)"><template #icon><Eye :size="15" /></template></a-button>
+            </a-tooltip>
+            <a-tooltip title="整理并复制背调信息">
+              <a-button type="text" size="small" :aria-label="`整理 ${record.company} 背调信息`" @click="openReferenceSummary(record)"><template #icon><ClipboardList :size="15" /></template></a-button>
             </a-tooltip>
             <a-tooltip title="管理补充资料">
               <a-button type="text" size="small" :aria-label="`管理 ${record.company} 补充资料`" @click="openMaterials(record)"><template #icon><FolderOpen :size="15" /></template></a-button>
@@ -106,24 +117,33 @@
         <div class="work-employment-page__detail-full"><dt>具体工作内容</dt><dd>{{ detailEmployment.workContent || '未填写' }}</dd></div>
         <div class="work-employment-page__detail-full"><dt>公司地址</dt><dd>{{ detailEmployment.companyAddress || '未填写' }}</dd></div>
         <div class="work-employment-page__detail-note"><dt>备注</dt><dd>{{ detailEmployment.note || '暂无备注' }}</dd></div>
-        <div class="work-employment-page__detail-full"><dt>补充资料</dt><dd><a-button size="small" @click="openMaterials(detailEmployment)"><template #icon><FolderOpen :size="14" /></template>管理补充资料（{{ detailEmployment.materialCount || 0 }}）</a-button></dd></div>
+        <div class="work-employment-page__detail-full"><dt>背调联系人</dt><dd><a-button size="small" @click="openMaterials(detailEmployment, { type: 'contact' })"><template #icon><FolderOpen :size="14" /></template>查看联系人（{{ detailEmployment.contactCount || 0 }}）</a-button></dd></div>
+        <div class="work-employment-page__detail-full"><dt>补充资料</dt><dd><a-space><a-button size="small" @click="openMaterials(detailEmployment)"><template #icon><FolderOpen :size="14" /></template>管理补充资料（{{ detailEmployment.materialCount || 0 }}）</a-button><a-button size="small" type="primary" @click="openReferenceSummary(detailEmployment)"><template #icon><ClipboardList :size="14" /></template>整理背调信息</a-button></a-space></dd></div>
       </dl>
     </a-modal>
-    <WorkMaterialDrawer v-model:open="materialDrawerOpen" :employment="activeEmployment" @changed="handleMaterialsChanged" />
+    <WorkMaterialDrawer
+      v-model:open="materialDrawerOpen"
+      :employment="activeEmployment"
+      :initial-type="materialDrawerType"
+      :initial-material-id="initialMaterialId"
+      @changed="handleMaterialsChanged"
+    />
+    <EmploymentReferenceSummaryModal v-model:open="referenceSummaryOpen" :employment="summaryEmployment" />
   </section>
 </template>
 
 <script setup>
 import { onMounted, ref } from 'vue'
 import { message } from 'ant-design-vue'
-import { Eye, FolderOpen, PencilLine, Plus, Trash2 } from '@lucide/vue'
+import { ClipboardList, Eye, FolderOpen, PencilLine, Plus, Trash2 } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import BlogTable from '@/components/BlogTable.vue'
-import { deleteEmployment, listEmployments } from '@/services/workJournal'
+import { deleteEmployment, listEmployments, searchWorkMaterials } from '@/services/workJournal'
 import WorkJournalEmptyState from './WorkJournalEmptyState.vue'
 import EmploymentManagerModal from './EmploymentManagerModal.vue'
 import WorkJournalHelpButton from './WorkJournalHelpButton.vue'
 import WorkMaterialDrawer from './WorkMaterialDrawer.vue'
+import EmploymentReferenceSummaryModal from './EmploymentReferenceSummaryModal.vue'
 
 const tableRef = ref(null)
 const route = useRoute()
@@ -135,8 +155,13 @@ const deletingId = ref('')
 const detailEmployment = ref(null)
 const materialDrawerOpen = ref(false)
 const activeEmployment = ref(null)
+const materialDrawerType = ref('')
+const initialMaterialId = ref('')
+const referenceSummaryOpen = ref(false)
+const summaryEmployment = ref(null)
 const helpSections = [
   { heading: '关联范围', items: ['每段经历代表一家公司的一个任职阶段，日报和周报/月报都会关联到对应经历。', '公司、岗位和工作条件可以编辑；修正经历信息不会改写日报内容。'] },
+  { heading: '搜索和背调', items: ['搜索支持跨工作经历查找公司、岗位、联系人姓名、电话、邮箱、账号名称及补充资料内容；命中后可以直接打开对应资料。', '“整理背调信息”会汇总任职事实和联系人，预览后可复制到表单。薪资默认不包含，账号密码不会进入汇总。'] },
   { heading: '补充资料', items: ['补充资料用于保存官网、账号凭证、联系人和交接说明。联系人支持职位或关系、姓名、电话和邮箱，可复制单条或全部联系人信息。', '历史单联系人会保留展示，可在资料抽屉迁入联系人列表；迁入后通过列表统一管理。密码默认隐藏，只有明确点击查看才会读取。'] },
   { heading: '删除影响', items: ['删除经历会永久删除该经历下的日报、历史版本、周期汇总、图片资源文件及补充资料，无法恢复。', '删除前请先通过日报、汇总和补充资料查看关联记录，确认确实需要整组清理。'] }
 ]
@@ -148,18 +173,37 @@ const columns = [
   { title: '工作制度', key: 'schedule', width: 150 },
   { title: '考勤规则', key: 'attendance', width: 140 },
   { title: '公司地址', key: 'address', dataIndex: 'companyAddress', width: 220, ellipsis: true },
-  { title: '补充资料', key: 'materials', width: 110 },
+  { title: '补充资料', key: 'materials', width: 160 },
   { title: '备注', key: 'note', dataIndex: 'note', ellipsis: true },
-  { title: '操作', key: 'action', width: 128, fixed: 'right' }
+  { title: '操作', key: 'action', width: 184, fixed: 'right' }
 ]
 
 async function loadRows(params = {}) {
   const items = await listEmployments()
   employments.value = items
   const normalizedKeyword = keyword.value.trim().toLowerCase()
-  const filtered = normalizedKeyword
-    ? items.filter((item) => [item.company, item.department, item.position, item.companyAddress, item.workContent, item.note].some((value) => value?.toLowerCase().includes(normalizedKeyword)))
-    : items
+  let materialMatches = new Map()
+  if (normalizedKeyword) {
+    const result = await searchWorkMaterials({ keyword: keyword.value.trim() })
+    materialMatches = (result.employmentMatches || []).reduce((matches, match) => {
+      const employmentId = match.employment?.id
+      if (!employmentId) return matches
+      matches.set(employmentId, match)
+      return matches
+    }, new Map())
+  }
+  const filtered = items
+    .filter((item) => {
+      if (!normalizedKeyword) return true
+      const employmentMatches = [item.company, item.department, item.position, item.companyAddress, item.workContent, item.note]
+        .some((value) => value?.toLowerCase().includes(normalizedKeyword))
+      return employmentMatches || materialMatches.has(item.id)
+    })
+    .map((item) => ({
+      ...item,
+      searchMatchCount: materialMatches.get(item.id)?.matchedCount || 0,
+      searchMatch: materialMatches.get(item.id)?.material || null
+    }))
   const page = Math.max(1, Number(params.page) || 1)
   const pageSize = Math.max(1, Number(params.pageSize) || 20)
   return { items: filtered.slice((page - 1) * pageSize, page * pageSize), total: filtered.length }
@@ -244,9 +288,21 @@ function openDetail(record) {
   detailEmployment.value = record
 }
 
-function openMaterials(record) {
+function openMaterials(record, options = {}) {
   activeEmployment.value = record
+  materialDrawerType.value = options.type || ''
+  initialMaterialId.value = options.materialId || ''
   materialDrawerOpen.value = true
+}
+
+function openMatchedMaterial(record) {
+  const material = record.searchMatch
+  openMaterials(record, { materialId: material?.id, type: material?.type })
+}
+
+function openReferenceSummary(record) {
+  summaryEmployment.value = record
+  referenceSummaryOpen.value = true
 }
 
 async function handleSaved() {
@@ -362,6 +418,12 @@ onMounted(async () => {
   align-items: center;
   gap: 4px;
   padding-inline: 0;
+}
+
+.work-employment-page__material-links {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
 }
 
 @media (max-width: 900px) {

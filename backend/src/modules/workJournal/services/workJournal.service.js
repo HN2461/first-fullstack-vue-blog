@@ -88,10 +88,21 @@ export async function listEmployments(userId) {
   const items = await Employment.find({ createdBy: userId }).sort({ startedOn: -1, createdAt: -1 })
   const materialCounts = await WorkMaterial.aggregate([
     { $match: { createdBy: userId, employment: { $in: items.map((item) => item._id) } } },
-    { $group: { _id: '$employment', count: { $sum: 1 } } }
+    {
+      $group: {
+        _id: '$employment',
+        count: { $sum: 1 },
+        contactCount: { $sum: { $cond: [{ $eq: ['$type', 'contact'] }, 1, 0] } }
+      }
+    }
   ])
   const countMap = new Map(materialCounts.map((item) => [item._id.toString(), item.count]))
-  return items.map((item) => ({ ...item.toSafeJSON(), materialCount: countMap.get(item._id.toString()) || 0 }))
+  const contactCountMap = new Map(materialCounts.map((item) => [item._id.toString(), item.contactCount]))
+  return items.map((item) => ({
+    ...item.toSafeJSON(),
+    materialCount: countMap.get(item._id.toString()) || 0,
+    contactCount: contactCountMap.get(item._id.toString()) || 0
+  }))
 }
 
 export async function createEmployment(userId, input) {
@@ -178,6 +189,138 @@ export async function listWorkMaterials(userId, employmentId, filters = {}) {
     WorkMaterial.countDocuments(query)
   ])
   return { employment: employment.toSafeJSON(), items: items.map((item) => item.toSafeJSON()), total, page, pageSize }
+}
+
+export async function searchWorkMaterials(userId, filters = {}) {
+  const keyword = String(filters.keyword || '').trim()
+  const page = Math.max(1, parseInt(filters.page, 10) || 1)
+  const pageSize = Math.min(100, Math.max(1, parseInt(filters.pageSize, 10) || 20))
+  if (!keyword) return { items: [], total: 0, page, pageSize }
+
+  const ownerId = new mongoose.Types.ObjectId(toId(userId))
+  const regex = new RegExp(escapeRegExp(keyword), 'i')
+  const materialFields = ['title', 'url', 'username', 'contactRole', 'contactName', 'contactPhone', 'contactEmail', 'content', 'note']
+  const employmentFields = ['employmentRecord.company', 'employmentRecord.department', 'employmentRecord.position', 'employmentRecord.companyAddress', 'employmentRecord.workContent', 'employmentRecord.note']
+
+  const [result] = await WorkMaterial.aggregate([
+    { $match: { createdBy: ownerId } },
+    {
+      $lookup: {
+        from: Employment.collection.name,
+        localField: 'employment',
+        foreignField: '_id',
+        as: 'employmentRecord'
+      }
+    },
+    { $unwind: '$employmentRecord' },
+    { $match: { 'employmentRecord.createdBy': ownerId } },
+    {
+      $match: {
+        $or: [...materialFields, ...employmentFields].map((field) => ({ [field]: regex }))
+      }
+    },
+    { $sort: { isPinned: -1, updatedAt: -1, _id: 1 } },
+    {
+      $facet: {
+        items: [
+          { $skip: (page - 1) * pageSize },
+          { $limit: pageSize },
+          {
+            $project: {
+              _id: 1,
+              employment: {
+                id: '$employmentRecord._id',
+                company: '$employmentRecord.company',
+                department: '$employmentRecord.department',
+                position: '$employmentRecord.position',
+                startedOn: '$employmentRecord.startedOn',
+                endedOn: '$employmentRecord.endedOn'
+              },
+              title: 1,
+              type: 1,
+              url: 1,
+              username: 1,
+              passwordConfigured: 1,
+              contactRole: 1,
+              contactName: 1,
+              contactPhone: 1,
+              contactEmail: 1,
+              content: 1,
+              note: 1,
+              isPinned: 1,
+              updatedAt: 1
+            }
+          }
+        ],
+        total: [{ $count: 'value' }],
+        employmentMatches: [
+          {
+            $group: {
+              _id: '$employmentRecord._id',
+              company: { $first: '$employmentRecord.company' },
+              department: { $first: '$employmentRecord.department' },
+              position: { $first: '$employmentRecord.position' },
+              startedOn: { $first: '$employmentRecord.startedOn' },
+              endedOn: { $first: '$employmentRecord.endedOn' },
+              matchedCount: { $sum: 1 },
+              material: {
+                $first: {
+                  id: '$_id',
+                  title: '$title',
+                  type: '$type',
+                  contactName: '$contactName'
+                }
+              }
+            }
+          },
+          { $sort: { startedOn: -1, company: 1 } },
+          {
+            $project: {
+              _id: 0,
+              employment: {
+                id: '$_id',
+                company: '$company',
+                department: '$department',
+                position: '$position',
+                startedOn: '$startedOn',
+                endedOn: '$endedOn'
+              },
+              matchedCount: 1,
+              material: 1
+            }
+          }
+        ]
+      }
+    }
+  ])
+
+  return {
+    items: (result?.items || []).map((item) => ({
+      id: item._id.toString(),
+      employment: { ...item.employment, id: item.employment.id.toString() },
+      title: item.title,
+      type: item.type,
+      url: item.url || '',
+      username: item.username || '',
+      passwordConfigured: Boolean(item.passwordConfigured),
+      contactRole: item.contactRole || '',
+      contactName: item.contactName || '',
+      contactPhone: item.contactPhone || '',
+      contactEmail: item.contactEmail || '',
+      content: item.content || '',
+      note: item.note || '',
+      isPinned: Boolean(item.isPinned),
+      updatedAt: item.updatedAt
+    })),
+    total: Number(result?.total?.[0]?.value || 0),
+    employmentMatches: (result?.employmentMatches || []).map((match) => ({
+      employment: { ...match.employment, id: match.employment.id.toString() },
+      matchedCount: match.matchedCount,
+      material: { ...match.material, id: match.material.id.toString() }
+    })),
+    page,
+    pageSize
+  }
 }
 
 export async function migrateLegacyDepartureContact(userId, employmentId) {

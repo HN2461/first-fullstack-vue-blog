@@ -214,6 +214,12 @@ describe('work journal routes', () => {
       .expect(200)
     expect(contactSearch.body.data.items.map((item) => item.id)).toEqual([contact.body.data.id])
 
+    const employmentList = await request(app)
+      .get('/api/work-journal/employments')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+    expect(employmentList.body.data[0]).toMatchObject({ materialCount: 2, contactCount: 1 })
+
     await request(app)
       .get(`/api/work-journal/materials/${created.body.data.id}`)
       .set('Authorization', `Bearer ${otherToken}`)
@@ -235,6 +241,118 @@ describe('work journal routes', () => {
       .post(`/api/work-journal/materials/${created.body.data.id}/reveal`)
       .set('Authorization', `Bearer ${token}`)
       .expect(200)).body.data.password).toBe('')
+  })
+
+  it('searches materials across owned employments without exposing credentials', async () => {
+    const secondEmployment = await request(app)
+      .post('/api/work-journal/employments')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ company: '星河软件', position: '测试工程师', startedOn: '2024-03-01' })
+      .expect(201)
+
+    const contact = await request(app)
+      .post(`/api/work-journal/employments/${secondEmployment.body.data.id}/materials`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        title: '离职背调联系人',
+        type: 'contact',
+        contactRole: '人事经理',
+        contactName: '王女士',
+        contactPhone: '13900002222',
+        contactEmail: 'wang.hr@example.com'
+      })
+      .expect(201)
+
+    await request(app)
+      .post(`/api/work-journal/employments/${secondEmployment.body.data.id}/materials`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: '测试环境账号', type: 'credential', username: 'release-operator', password: 'private-secret' })
+      .expect(201)
+    await request(app)
+      .post(`/api/work-journal/employments/${secondEmployment.body.data.id}/materials`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: '备用环境账号', type: 'credential', username: 'release-operator-backup', password: 'private-secret-backup' })
+      .expect(201)
+    await request(app)
+      .post(`/api/work-journal/employments/${secondEmployment.body.data.id}/materials`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: '预发布账号', type: 'credential', username: 'release-operator-staging', password: 'private-secret-staging' })
+      .expect(201)
+
+    const otherEmployment = await request(app)
+      .post('/api/work-journal/employments')
+      .set('Authorization', `Bearer ${otherToken}`)
+      .send({ company: '外部公司', position: 'HR', startedOn: '2023-01-01' })
+      .expect(201)
+    await request(app)
+      .post(`/api/work-journal/employments/${otherEmployment.body.data.id}/materials`)
+      .set('Authorization', `Bearer ${otherToken}`)
+      .send({ title: '同名联系人', type: 'contact', contactName: '王女士', contactPhone: '13800009999' })
+      .expect(201)
+
+    const byContact = await request(app)
+      .get('/api/work-journal/materials/search')
+      .query({ keyword: 'wang.hr@example.com' })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+    expect(byContact.body.data).toMatchObject({ total: 1, page: 1 })
+    expect(byContact.body.data.items[0]).toMatchObject({
+      id: contact.body.data.id,
+      type: 'contact',
+      contactName: '王女士',
+      employment: {
+        id: secondEmployment.body.data.id,
+        company: '星河软件',
+        position: '测试工程师'
+      }
+    })
+
+    const byCompany = await request(app)
+      .get('/api/work-journal/materials/search')
+      .query({ keyword: '星河软件' })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+    expect(byCompany.body.data.items.map((item) => item.employment.company)).toEqual([
+      '星河软件',
+      '星河软件',
+      '星河软件',
+      '星河软件'
+    ])
+    expect(byCompany.body.data.employmentMatches).toMatchObject([
+      {
+        employment: { id: secondEmployment.body.data.id, company: '星河软件' },
+        matchedCount: 4
+      }
+    ])
+    expect(byCompany.body.data.employmentMatches[0].material.id).toBeTruthy()
+
+    const byCredential = await request(app)
+      .get('/api/work-journal/materials/search')
+      .query({ keyword: 'release-operator', page: 1, pageSize: 10 })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+    expect(byCredential.body.data).toMatchObject({ total: 3, page: 1, pageSize: 10 })
+    expect(byCredential.body.data.items.map((item) => item.username)).toContain('release-operator')
+    byCredential.body.data.items.forEach((item) => {
+      expect(item.passwordConfigured).toBe(true)
+      expect(item.password).toBeUndefined()
+      expect(item.passwordCiphertext).toBeUndefined()
+    })
+    const secondCredentialPage = await request(app)
+      .get('/api/work-journal/materials/search')
+      .query({ keyword: 'release-operator', page: 2, pageSize: 1 })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+    expect(secondCredentialPage.body.data).toMatchObject({ total: 3, page: 2, pageSize: 1 })
+    expect(secondCredentialPage.body.data.items).toHaveLength(1)
+
+    const otherUserSearch = await request(app)
+      .get('/api/work-journal/materials/search')
+      .query({ keyword: '13800009999' })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+    expect(otherUserSearch.body.data.items).toEqual([])
+    expect(otherUserSearch.body.data.total).toBe(0)
   })
 
   it('creates one daily log per employment and rejects duplicate dates', async () => {
@@ -536,6 +654,7 @@ describe('work journal routes', () => {
     const permissions = await hydrateUserPermissions(user)
     expect(permissions.permissions.menuPaths).not.toContain('/console/work-journal/daily')
     await request(app).get('/api/work-journal/employments').set('Authorization', `Bearer ${token}`).expect(403)
+    await request(app).get('/api/work-journal/materials/search').query({ keyword: '联系人' }).set('Authorization', `Bearer ${token}`).expect(403)
   })
 
   it('exports work logs and evidence as a private zip', async () => {
@@ -848,6 +967,7 @@ describe('work journal routes', () => {
 
   it('requires authentication and the work journal menu', async () => {
     await request(app).get('/api/work-journal/employments').expect(401)
+    await request(app).get('/api/work-journal/materials/search').query({ keyword: '联系人' }).expect(401)
     await Employment.updateOne({ _id: employment.id }, { $set: { note: '仍归属当前用户' } })
     expect(await Employment.countDocuments({ createdBy: user._id })).toBe(1)
   })

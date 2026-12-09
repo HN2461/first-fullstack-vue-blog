@@ -13,10 +13,10 @@
         <span>{{ employment?.position || '' }}<template v-if="employment?.department"> · {{ employment.department }}</template></span>
       </div>
       <div class="work-material__toolbar">
-        <a-input-search v-model:value="keyword" allow-clear placeholder="搜索资料名称、地址或内容" @search="loadMaterials" @change="handleKeywordChange" />
-        <a-select v-model:value="type" class="work-material__type" :options="typeOptions" show-search option-filter-prop="label" allow-clear placeholder="全部类型" @change="loadMaterials" />
+        <a-input-search v-model:value="keyword" allow-clear placeholder="搜索资料名称、地址或内容" @search="changeFilters" @change="handleKeywordChange" />
+        <a-select v-model:value="type" class="work-material__type" :options="typeOptions" show-search option-filter-prop="label" allow-clear placeholder="全部类型" @change="changeFilters" />
         <a-button v-if="hasLegacyDepartureContact" :loading="migratingLegacyContact" @click="migrateLegacyContact">迁入历史联系人</a-button>
-        <a-button v-if="contactMaterials.length" @click="copyAllContacts">
+        <a-button v-if="employment?.contactCount" @click="copyAllContacts">
           <template #icon><Copy :size="14" /></template>
           复制全部联系人
         </a-button>
@@ -28,7 +28,7 @@
 
       <div class="work-material__body">
         <a-spin :spinning="loading">
-          <a-empty v-if="!loading && !materials.length" description="暂无补充资料" />
+          <a-empty v-if="!loading && !materials.length" :description="keyword || type ? '没有匹配的补充资料' : '暂无补充资料'" />
           <div v-else class="work-material__list">
             <div v-for="item in materials" :key="item.id" class="work-material__item">
               <div class="work-material__item-main">
@@ -60,6 +60,15 @@
           </div>
         </a-spin>
       </div>
+      <a-pagination
+        v-if="total > pageSize"
+        size="small"
+        show-less-items
+        :current="page"
+        :total="total"
+        :page-size="pageSize"
+        @change="changePage"
+      />
     </div>
   </a-drawer>
 
@@ -152,14 +161,15 @@ import { createWorkMaterial, deleteWorkMaterial, getWorkMaterial, listWorkMateri
 
 const props = defineProps({
   open: { type: Boolean, default: false },
-  employment: { type: Object, default: null }
+  employment: { type: Object, default: null },
+  initialType: { type: String, default: '' },
+  initialMaterialId: { type: String, default: '' }
 })
 const emit = defineEmits(['update:open', 'changed'])
 const typeLabels = { website: '网站链接', credential: '账号凭证', contact: '联系人', note: '普通记录' }
 const typeColors = { website: 'blue', credential: 'orange', contact: 'green', note: 'default' }
 const typeOptions = Object.entries(typeLabels).map(([value, label]) => ({ value, label }))
 const materials = ref([])
-const contactMaterials = computed(() => materials.value.filter((item) => item.type === 'contact'))
 const hasLegacyDepartureContact = computed(() => Boolean(
   props.employment?.departureContactName ||
   props.employment?.departureContactPhone ||
@@ -169,6 +179,9 @@ const loading = ref(false)
 const migratingLegacyContact = ref(false)
 const keyword = ref('')
 const type = ref(undefined)
+const page = ref(1)
+const total = ref(0)
+const pageSize = 30
 const editorOpen = ref(false)
 const viewOpen = ref(false)
 const saving = ref(false)
@@ -177,6 +190,7 @@ const editingId = ref('')
 const viewMaterial = ref(null)
 const revealedPassword = ref('')
 const form = reactive(createEmptyForm())
+let materialRequestId = 0
 
 function createEmptyForm() {
   return { title: '', type: 'note', url: '', username: '', password: '', contactRole: '', contactName: '', contactPhone: '', contactEmail: '', content: '', note: '', isPinned: false }
@@ -184,19 +198,38 @@ function createEmptyForm() {
 
 async function loadMaterials() {
   if (!props.open || !props.employment?.id) return
+  const requestId = ++materialRequestId
   loading.value = true
   try {
-    const result = await listWorkMaterials(props.employment.id, { keyword: keyword.value.trim() || undefined, type: type.value || undefined, pageSize: 100 })
+    const result = await listWorkMaterials(props.employment.id, {
+      keyword: keyword.value.trim() || undefined,
+      type: type.value || undefined,
+      page: page.value,
+      pageSize
+    })
+    if (requestId !== materialRequestId) return
     materials.value = result.items || []
+    total.value = result.total || 0
   } catch (error) {
+    if (requestId !== materialRequestId) return
     message.error(error.message || '加载补充资料失败')
   } finally {
-    loading.value = false
+    if (requestId === materialRequestId) loading.value = false
   }
 }
 
 function handleKeywordChange() {
-  if (!keyword.value.trim()) loadMaterials()
+  if (!keyword.value.trim()) changeFilters()
+}
+
+function changeFilters() {
+  page.value = 1
+  loadMaterials()
+}
+
+function changePage(nextPage) {
+  page.value = nextPage
+  loadMaterials()
 }
 
 function close() {
@@ -260,6 +293,11 @@ async function openView(item) {
   } catch (error) {
     message.error(error.message || '加载资料详情失败')
   }
+}
+
+async function openViewById(id) {
+  if (!id) return
+  await openView({ id })
 }
 
 async function revealPassword() {
@@ -363,6 +401,7 @@ async function remove(item) {
     await deleteWorkMaterial(item.id)
     message.success('补充资料已删除')
     emit('changed')
+    if (materials.value.length === 1 && page.value > 1) page.value -= 1
     await loadMaterials()
   } catch (error) {
     message.error(error.message || '删除补充资料失败')
@@ -378,9 +417,26 @@ function materialSummary(item) {
   return item.content ? item.content.slice(0, 90) : '普通记录'
 }
 
-watch(() => props.open, (visible) => {
-  if (visible) loadMaterials()
+watch(() => [props.open, props.employment?.id], async ([visible]) => {
+  if (visible) {
+    materials.value = []
+    total.value = 0
+    viewOpen.value = false
+    viewMaterial.value = null
+    revealedPassword.value = ''
+    keyword.value = ''
+    type.value = props.initialType || undefined
+    page.value = 1
+    await loadMaterials()
+    if (props.initialMaterialId) await openViewById(props.initialMaterialId)
+  }
   else {
+    materialRequestId += 1
+    materials.value = []
+    total.value = 0
+    keyword.value = ''
+    type.value = undefined
+    page.value = 1
     editorOpen.value = false
     viewOpen.value = false
     viewMaterial.value = null
