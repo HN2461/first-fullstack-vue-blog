@@ -120,18 +120,6 @@
               <a-checkbox-group v-model:value="form.attendanceRule.workdays" :options="workdayOptions" />
             </a-form-item>
           </div>
-          <div class="employment-manager__section-title">离职联系人</div>
-          <div class="employment-manager__grid">
-            <a-form-item label="联系人姓名">
-              <a-input v-model:value.trim="form.departureContactName" :maxlength="80" placeholder="离职后仍可联系的同事或 HR" />
-            </a-form-item>
-            <a-form-item label="联系电话">
-              <a-input v-model:value.trim="form.departureContactPhone" :maxlength="40" placeholder="手机号或座机" />
-            </a-form-item>
-            <a-form-item label="联系邮箱">
-              <a-input v-model:value.trim="form.departureContactEmail" :maxlength="160" placeholder="选填" />
-            </a-form-item>
-          </div>
           <div class="employment-manager__section-title">工作内容与公司地址</div>
           <a-form-item label="具体工作内容">
             <a-textarea v-model:value="form.workContent" :maxlength="5000" :auto-size="{ minRows: 3, maxRows: 7 }" placeholder="记录主要负责的项目、职责、技术栈或交付内容" />
@@ -250,8 +238,7 @@ function createEmptyForm() {
   return {
     company: '', department: '', position: '', startedOn: '', endedOn: '',
     probationSalary: '', regularSalary: '', salaryUnit: '', workSchedule: '',
-    workStartTime: '', workEndTime: '', attendanceRule: createDefaultAttendanceRule(), departureContactName: '',
-    departureContactPhone: '', departureContactEmail: '', workContent: '',
+    workStartTime: '', workEndTime: '', attendanceRule: createDefaultAttendanceRule(), workContent: '',
     companyAddress: '', note: ''
   }
 }
@@ -281,9 +268,6 @@ function edit(item) {
       morningStartTime: item.attendanceRule?.morningStartTime || item.workStartTime || '',
       afternoonEndTime: item.attendanceRule?.afternoonEndTime || item.workEndTime || ''
     },
-    departureContactName: item.departureContactName || '',
-    departureContactPhone: item.departureContactPhone || '',
-    departureContactEmail: item.departureContactEmail || '',
     workContent: item.workContent || '',
     companyAddress: item.companyAddress || '',
     note: item.note || ''

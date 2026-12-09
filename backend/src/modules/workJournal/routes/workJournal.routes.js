@@ -19,6 +19,7 @@ import {
   getWorkJournalExport,
   getWorkReport,
   listEmployments,
+  migrateLegacyDepartureContact,
   listWorkMaterials,
   getWorkLog,
   getWorkJournalMediaContent,
@@ -28,6 +29,7 @@ import {
   permanentlyDeleteWorkLog,
   restoreWorkLog,
   revealWorkMaterialPassword,
+  refreshWorkReportSources,
   updateEmployment,
   updateWorkMaterial,
   updateWorkReport,
@@ -116,6 +118,10 @@ workJournalRouter.get('/employments/:employmentId/materials', requireEmploymentA
   res.json(ok(await listWorkMaterials(req.user._id, req.params.employmentId, req.query)))
 }))
 
+workJournalRouter.post('/employments/:employmentId/migrate-departure-contact', requireEmploymentAccess, asyncHandler(async (req, res) => {
+  res.json(ok(await migrateLegacyDepartureContact(req.user._id, req.params.employmentId), '历史离职联系人已迁入联系人列表'))
+}))
+
 workJournalRouter.post('/employments/:employmentId/materials', requireEmploymentAccess, asyncHandler(async (req, res) => {
   const input = parseWorkJournalPayload(workMaterialCreateSchema, req.body)
   res.status(201).json(ok(await createWorkMaterial(req.user._id, req.params.employmentId, input), '补充资料已创建'))
@@ -175,7 +181,12 @@ workJournalRouter.get('/saved-reports', requireReportAccess, asyncHandler(async 
 
 workJournalRouter.post('/saved-reports', requireReportAccess, asyncHandler(async (req, res) => {
   const input = parseWorkJournalPayload(workReportCreateSchema, req.body)
-  res.status(201).json(ok(await createWorkReport(req.user._id, input), '周期汇总已保存'))
+  const report = await createWorkReport(req.user._id, input)
+  res.status(report.reusedExisting ? 200 : 201).json(ok(report, report.reusedExisting ? '该周期已有汇总，已返回现有报告' : '周期汇总已保存'))
+}))
+
+workJournalRouter.post('/saved-reports/:id/refresh-sources', requireReportAccess, asyncHandler(async (req, res) => {
+  res.json(ok(await refreshWorkReportSources(req.params.id, req.user._id), '日报来源已更新，手动补充内容已保留'))
 }))
 
 workJournalRouter.patch('/saved-reports/:id', requireReportAccess, asyncHandler(async (req, res) => {

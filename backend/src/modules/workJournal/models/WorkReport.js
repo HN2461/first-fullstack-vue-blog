@@ -1,5 +1,11 @@
 import mongoose from 'mongoose'
 
+const sourceLogSnapshotSchema = new mongoose.Schema({
+  logId: { type: mongoose.Schema.Types.ObjectId, required: true },
+  version: { type: Number, default: 1, min: 1 },
+  updatedAt: { type: Date, required: true }
+}, { _id: false })
+
 const workReportSchema = new mongoose.Schema(
   {
     employment: { type: mongoose.Schema.Types.ObjectId, ref: 'Employment', required: true },
@@ -8,7 +14,10 @@ const workReportSchema = new mongoose.Schema(
     toDate: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
     title: { type: String, required: true, trim: true, maxlength: 160 },
     contentMarkdown: { type: String, default: '', maxlength: 60000 },
+    sourceContentMarkdown: { type: String, default: '', maxlength: 60000 },
     sourceLogIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'WorkLog' }],
+    sourceLogSnapshots: { type: [sourceLogSnapshotSchema], default: [] },
+    includesDrafts: { type: Boolean, default: true },
     status: { type: String, enum: ['draft', 'final'], default: 'draft' },
     finalizedAt: { type: Date, default: null },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }
@@ -38,6 +47,8 @@ workReportSchema.methods.toSafeJSON = function toSafeJSON() {
     title: this.title,
     contentMarkdown: this.contentMarkdown || '',
     sourceLogIds: (this.sourceLogIds || []).map((id) => id.toString()),
+    sourceTracked: Boolean(this.sourceContentMarkdown),
+    includesDrafts: this.includesDrafts !== false,
     status: this.status,
     finalizedAt: this.finalizedAt,
     createdAt: this.createdAt,

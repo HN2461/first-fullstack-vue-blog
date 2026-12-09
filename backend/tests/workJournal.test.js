@@ -139,6 +139,34 @@ describe('work journal routes', () => {
     expect(await Employment.findById(employment.id)).toMatchObject({ regularSalary: '11K', workSchedule: '双休' })
   })
 
+  it('moves a legacy departure contact into the contact list without losing its details', async () => {
+    const migrated = await request(app)
+      .post(`/api/work-journal/employments/${employment.id}/migrate-departure-contact`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+
+    expect(migrated.body.data).toMatchObject({ migrated: true })
+    expect(migrated.body.data.material).toMatchObject({
+      type: 'contact',
+      title: '历史离职联系人',
+      contactName: '李 HR',
+      contactPhone: '13800001234',
+      contactEmail: 'hr@example.com'
+    })
+    expect(await Employment.findById(employment.id)).toMatchObject({
+      departureContactName: '',
+      departureContactPhone: '',
+      departureContactEmail: ''
+    })
+
+    const repeated = await request(app)
+      .post(`/api/work-journal/employments/${employment.id}/migrate-departure-contact`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+    expect(repeated.body.data).toMatchObject({ migrated: false, material: null })
+    expect(await WorkMaterial.countDocuments({ employment: employment.id, isLegacyDepartureContact: true })).toBe(1)
+  })
+
   it('manages employment materials and protects credential passwords', async () => {
     const created = await request(app)
       .post(`/api/work-journal/employments/${employment.id}/materials`)
@@ -166,6 +194,25 @@ describe('work journal routes', () => {
     expect(listed.body.data.total).toBe(1)
     expect(listed.body.data.items[0]).toMatchObject({ title: '公司后台账号', passwordConfigured: true })
     expect(listed.body.data.items[0].password).toBeUndefined()
+
+    const contact = await request(app)
+      .post(`/api/work-journal/employments/${employment.id}/materials`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: '离职 HR', type: 'contact', contactRole: '人事专员', contactName: '王女士', contactPhone: '13900001111' })
+      .expect(201)
+    expect(contact.body.data).toMatchObject({
+      type: 'contact',
+      contactRole: '人事专员',
+      contactName: '王女士',
+      contactPhone: '13900001111'
+    })
+
+    const contactSearch = await request(app)
+      .get(`/api/work-journal/employments/${employment.id}/materials`)
+      .query({ type: 'contact', keyword: '人事专员' })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+    expect(contactSearch.body.data.items.map((item) => item.id)).toEqual([contact.body.data.id])
 
     await request(app)
       .get(`/api/work-journal/materials/${created.body.data.id}`)
@@ -597,19 +644,66 @@ describe('work journal routes', () => {
     expect(weekly.body.data.contentMarkdown).toContain('工作记录 2026-06-01')
     expect(weekly.body.data.contentMarkdown).toContain('## 工时统计')
     expect(weekly.body.data.contentMarkdown).toContain('加班时长：')
+    expect(weekly.body.data.contentMarkdown).toContain('## 本期成果')
+    expect(weekly.body.data.contentMarkdown).toContain('## 阻塞与风险')
+    expect(weekly.body.data.contentMarkdown).toContain('## 下期计划')
+    expect(weekly.body.data.contentMarkdown).toContain('## 手动补充')
+    expect(weekly.body.data).toMatchObject({ sourceStatus: 'current', includesDrafts: true })
+
+    const reused = await request(app)
+      .post('/api/work-journal/saved-reports')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ employmentId: employment.id, period: 'week', date: '2026-06-05' })
+      .expect(200)
+    expect(reused.body.data).toMatchObject({ id: weekly.body.data.id, reusedExisting: true })
 
     await request(app)
       .post('/api/work-journal/saved-reports')
       .set('Authorization', `Bearer ${token}`)
-      .send({ employmentId: employment.id, period: 'week', date: '2026-06-05' })
-      .expect(409)
+      .send({ employmentId: employment.id, period: 'week', date: '2026-06-14', includeDrafts: false })
+      .expect(400)
 
     const edited = await request(app)
       .patch(`/api/work-journal/saved-reports/${weekly.body.data.id}`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ title: '六月第一周进展', contentMarkdown: '# 第一周\n\n完成三项交付。' })
+      .send({ title: '六月第一周进展', contentMarkdown: '# 第一周\n\n完成三项交付。\n\n## 手动补充\n\n保留这段手动备注。' })
       .expect(200)
     expect(edited.body.data).toMatchObject({ title: '六月第一周进展', status: 'draft' })
+
+    await request(app)
+      .post('/api/work-journal/logs')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ employmentId: employment.id, workDate: '2026-06-06', title: '补充的周六记录', accomplishments: '完成接口联调' })
+      .expect(201)
+
+    const originalLog = await WorkLog.findOne({ employment: employment.id, workDate: '2026-06-01' })
+    await request(app)
+      .patch(`/api/work-journal/logs/${originalLog.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ accomplishments: '完成计划事项并补充回归记录' })
+      .expect(200)
+
+    const changedList = await request(app)
+      .get('/api/work-journal/saved-reports')
+      .query({ employmentId: employment.id, period: 'week' })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+    expect(changedList.body.data.items[0]).toMatchObject({
+      sourceStatus: 'changed',
+      sourceChanges: { added: 1, changed: 1, removed: 0 }
+    })
+
+    const refreshed = await request(app)
+      .post(`/api/work-journal/saved-reports/${weekly.body.data.id}/refresh-sources`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+    expect(refreshed.body.data).toMatchObject({
+      sourceStatus: 'current',
+      sourceChanges: { added: 0, changed: 0, removed: 0 }
+    })
+    expect(refreshed.body.data.contentMarkdown).toContain('补充的周六记录')
+    expect(refreshed.body.data.contentMarkdown).toContain('完成计划事项并补充回归记录')
+    expect(refreshed.body.data.contentMarkdown).toContain('保留这段手动备注。')
 
     const finalized = await request(app)
       .patch(`/api/work-journal/saved-reports/${weekly.body.data.id}`)
@@ -617,6 +711,11 @@ describe('work journal routes', () => {
       .send({ status: 'final' })
       .expect(200)
     expect(finalized.body.data.finalizedAt).toBeTruthy()
+
+    await request(app)
+      .post(`/api/work-journal/saved-reports/${weekly.body.data.id}/refresh-sources`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(409)
 
     const monthly = await request(app)
       .post('/api/work-journal/saved-reports')
@@ -688,6 +787,40 @@ describe('work journal routes', () => {
       .set('Authorization', `Bearer ${token}`)
       .expect(200)
     expect(reports.body.data.total).toBe(0)
+  })
+
+  it('detects legacy reports without source snapshots and preserves their content during refresh', async () => {
+    const log = await request(app)
+      .post('/api/work-journal/logs')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ employmentId: employment.id, workDate: '2026-06-08', title: '旧报告来源', accomplishments: '完成兼容整理' })
+      .expect(201)
+
+    const legacyReport = await WorkReport.create({
+      employment: employment.id,
+      period: 'week',
+      fromDate: '2026-06-08',
+      toDate: '2026-06-14',
+      title: '旧版周报',
+      contentMarkdown: '# 旧版周报\n\n保留人工编辑内容。',
+      sourceLogIds: [log.body.data.id],
+      createdBy: user._id
+    })
+
+    const listed = await request(app)
+      .get('/api/work-journal/saved-reports')
+      .query({ employmentId: employment.id, period: 'week' })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+    expect(listed.body.data.items[0]).toMatchObject({ sourceStatus: 'untracked', sourceTracked: false })
+
+    const refreshed = await request(app)
+      .post(`/api/work-journal/saved-reports/${legacyReport.id}/refresh-sources`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+    expect(refreshed.body.data).toMatchObject({ sourceStatus: 'current', sourceTracked: true })
+    expect(refreshed.body.data.contentMarkdown).toContain('## 本期成果')
+    expect(refreshed.body.data.contentMarkdown).toContain('保留人工编辑内容。')
   })
 
   it('enforces report-menu access separately from daily journal access', async () => {

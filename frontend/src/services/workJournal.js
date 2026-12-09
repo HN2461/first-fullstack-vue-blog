@@ -20,6 +20,10 @@ export function listWorkMaterials(employmentId, params = {}) {
   return http.get(`/api/work-journal/employments/${employmentId}/materials`, { params })
 }
 
+export function migrateLegacyDepartureContact(employmentId) {
+  return http.post(`/api/work-journal/employments/${employmentId}/migrate-departure-contact`)
+}
+
 export function createWorkMaterial(employmentId, data) {
   return http.post(`/api/work-journal/employments/${employmentId}/materials`, data)
 }
@@ -104,6 +108,10 @@ export function listWorkReports(params = {}) {
 
 export function createWorkReport(data) {
   return http.post('/api/work-journal/saved-reports', data)
+}
+
+export function refreshWorkReportSources(id) {
+  return http.post(`/api/work-journal/saved-reports/${id}/refresh-sources`)
 }
 
 export function updateWorkReport(id, data) {

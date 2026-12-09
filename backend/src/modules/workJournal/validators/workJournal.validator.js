@@ -54,6 +54,7 @@ export const workMaterialCreateSchema = z.object({
   url: materialUrlSchema.optional(),
   username: optionalText(240),
   password: optionalText(500),
+  contactRole: optionalText(120),
   contactName: optionalText(120),
   contactPhone: optionalText(80),
   contactEmail: z.string().trim().email('请输入正确的资料邮箱').max(160).optional().or(z.literal('')),
@@ -87,6 +88,7 @@ export const workReportCreateSchema = z.object({
   employmentId: z.string().min(1),
   period: z.enum(['week', 'month']),
   date: dateSchema,
+  includeDrafts: z.boolean().optional(),
   title: z.string().trim().max(160).optional(),
   contentMarkdown: z.string().max(60000).optional()
 }).strict()

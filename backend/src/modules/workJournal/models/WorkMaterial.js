@@ -10,9 +10,11 @@ const workMaterialSchema = new mongoose.Schema(
     username: { type: String, default: '', trim: true, maxlength: 240 },
     passwordCiphertext: { type: String, default: '', select: false },
     passwordConfigured: { type: Boolean, default: false },
+    contactRole: { type: String, default: '', trim: true, maxlength: 120 },
     contactName: { type: String, default: '', trim: true, maxlength: 120 },
     contactPhone: { type: String, default: '', trim: true, maxlength: 80 },
     contactEmail: { type: String, default: '', trim: true, maxlength: 160 },
+    isLegacyDepartureContact: { type: Boolean, default: false },
     content: { type: String, default: '', trim: true, maxlength: 10000 },
     note: { type: String, default: '', trim: true, maxlength: 2000 },
     isPinned: { type: Boolean, default: false, index: true }
@@ -21,6 +23,14 @@ const workMaterialSchema = new mongoose.Schema(
 )
 
 workMaterialSchema.index({ createdBy: 1, employment: 1, isPinned: -1, updatedAt: -1 })
+workMaterialSchema.index(
+  { createdBy: 1, employment: 1 },
+  {
+    name: 'unique_legacy_departure_contact',
+    unique: true,
+    partialFilterExpression: { isLegacyDepartureContact: true }
+  }
+)
 
 workMaterialSchema.methods.toSafeJSON = function toSafeJSON() {
   return {
@@ -31,6 +41,7 @@ workMaterialSchema.methods.toSafeJSON = function toSafeJSON() {
     url: this.url || '',
     username: this.username || '',
     passwordConfigured: Boolean(this.passwordConfigured || this.passwordCiphertext),
+    contactRole: this.contactRole || '',
     contactName: this.contactName || '',
     contactPhone: this.contactPhone || '',
     contactEmail: this.contactEmail || '',

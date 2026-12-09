@@ -162,7 +162,7 @@ function materialSearchQuery(userId, employmentId, filters = {}) {
   const keyword = String(filters.keyword || '').trim()
   if (keyword) {
     const regex = new RegExp(escapeRegExp(keyword), 'i')
-    query.$or = ['title', 'url', 'username', 'contactName', 'contactPhone', 'contactEmail', 'content', 'note']
+    query.$or = ['title', 'url', 'username', 'contactRole', 'contactName', 'contactPhone', 'contactEmail', 'content', 'note']
       .map((field) => ({ [field]: regex }))
   }
   return query
@@ -178,6 +178,52 @@ export async function listWorkMaterials(userId, employmentId, filters = {}) {
     WorkMaterial.countDocuments(query)
   ])
   return { employment: employment.toSafeJSON(), items: items.map((item) => item.toSafeJSON()), total, page, pageSize }
+}
+
+export async function migrateLegacyDepartureContact(userId, employmentId) {
+  const employment = await findOwnedEmployment(employmentId, userId)
+  const contact = {
+    name: employment.departureContactName || '',
+    phone: employment.departureContactPhone || '',
+    email: employment.departureContactEmail || ''
+  }
+  if (!contact.name && !contact.phone && !contact.email) return { migrated: false, material: null }
+
+  let material = await WorkMaterial.findOne({
+    employment: employment._id,
+    createdBy: userId,
+    type: 'contact',
+    isLegacyDepartureContact: true
+  })
+  if (!material) {
+    try {
+      material = await WorkMaterial.create({
+        employment: employment._id,
+        createdBy: userId,
+        title: '历史离职联系人',
+        type: 'contact',
+        contactName: contact.name,
+        contactPhone: contact.phone,
+        contactEmail: contact.email,
+        isLegacyDepartureContact: true
+      })
+    } catch (error) {
+      if (error?.code !== 11000) throw error
+      material = await WorkMaterial.findOne({
+        employment: employment._id,
+        createdBy: userId,
+        type: 'contact',
+        isLegacyDepartureContact: true
+      })
+      if (!material) throw error
+    }
+  }
+
+  employment.departureContactName = ''
+  employment.departureContactPhone = ''
+  employment.departureContactEmail = ''
+  await employment.save()
+  return { migrated: true, material: material.toSafeJSON() }
 }
 
 export async function createWorkMaterial(userId, employmentId, input) {
@@ -621,16 +667,46 @@ function renderWorkReport(period, range, logs, employment) {
     ''
   ]
 
+  const groupedSections = [
+    { heading: '本期成果', field: 'accomplishments', emptyText: '暂无成果记录' },
+    { heading: '阻塞与风险', field: 'blockers', emptyText: '暂无阻塞或风险记录' },
+    { heading: '下期计划', field: 'nextPlan', emptyText: '暂无后续计划' }
+  ]
+
+  for (const section of groupedSections) {
+    const entries = logs.filter((log) => log[section.field]?.trim())
+    lines.push(`## ${section.heading}`, '')
+    if (!entries.length) {
+      lines.push(section.emptyText, '')
+      continue
+    }
+    for (const log of entries) {
+      const draftLabel = log.status === 'final' ? '' : '（草稿）'
+      lines.push(`### ${log.workDate} · ${log.title}${draftLabel}`, '', log[section.field].trim(), '')
+    }
+  }
+
+  lines.push('## 每日记录', '')
   logs.forEach((log) => {
-    lines.push(`## ${log.workDate} · ${log.title}`, '')
+    const statusLabel = log.status === 'final' ? '已定稿' : '草稿'
+    lines.push(`### ${log.workDate} · ${log.title}（${statusLabel}）`, '')
     if (log.summary) lines.push(`> ${log.summary}`, '')
-    if (log.accomplishments) lines.push('### 今日完成', '', log.accomplishments, '')
-    if (log.blockers) lines.push('### 阻塞与风险', '', log.blockers, '')
-    if (log.nextPlan) lines.push('### 后续计划', '', log.nextPlan, '')
     if (log.contentMarkdown) lines.push('### 补充记录', '', log.contentMarkdown, '')
   })
 
   return lines.join('\n')
+}
+
+function composeWorkReportContent(sourceContentMarkdown, manualSupplement = '') {
+  return [sourceContentMarkdown.trim(), '## 手动补充', '', manualSupplement.trim()].filter(Boolean).join('\n\n')
+}
+
+function extractManualSupplement(report) {
+  const content = String(report.contentMarkdown || '')
+  const marker = /(?:^|\n)## 手动补充\s*\n/i.exec(content)
+  if (marker) return content.slice(marker.index + marker[0].length).trim()
+  // 用户移除了模板分隔标题或正在编辑旧报告时，保留整篇原文供刷新后核对。
+  return content.trim()
 }
 
 function workReportTitle(period, range) {
@@ -665,40 +741,140 @@ export async function listWorkReports(userId, filters = {}) {
       .limit(pageSize),
     WorkReport.countDocuments(query)
   ])
-  return { items: items.map((item) => item.toSafeJSON()), total, page, pageSize }
+  return { items: await attachReportSourceStatus(userId, items), total, page, pageSize }
+}
+
+async function findReportSourceLogs(userId, employmentId, range, includeDrafts = true) {
+  const query = {
+    createdBy: userId,
+    employment: employmentId,
+    deletedAt: null,
+    workDate: { $gte: range.from, $lte: range.to }
+  }
+  if (!includeDrafts) query.status = 'final'
+  return WorkLog.find(query).sort({ workDate: 1 })
+}
+
+function createSourceLogSnapshots(logs) {
+  return logs.map((log) => ({ logId: log._id, version: log.version || 1, updatedAt: log.updatedAt }))
+}
+
+function compareReportSources(report, logs) {
+  const sourceIds = new Set((report.sourceLogIds || []).map(toId))
+  const currentLogs = logs.filter((log) => (
+    toId(log.employment) === toId(report.employment) &&
+    log.workDate >= report.fromDate &&
+    log.workDate <= report.toDate &&
+    (report.includesDrafts !== false || log.status === 'final')
+  ))
+  const currentIds = new Set(currentLogs.map((log) => toId(log._id)))
+  const snapshots = new Map((report.sourceLogSnapshots || []).map((item) => [toId(item.logId), item]))
+  const added = currentLogs.filter((log) => !sourceIds.has(toId(log._id))).length
+  const removed = [...sourceIds].filter((id) => !currentIds.has(id)).length
+  const changed = currentLogs.filter((log) => {
+    const snapshot = snapshots.get(toId(log._id))
+    if (!sourceIds.has(toId(log._id)) || !snapshot) return false
+    return (snapshot.version || 1) !== (log.version || 1) || new Date(snapshot.updatedAt).getTime() !== new Date(log.updatedAt).getTime()
+  }).length
+  const missingSnapshots = !report.sourceContentMarkdown || [...sourceIds].some((id) => !snapshots.has(id))
+  const hasChanges = added > 0 || removed > 0 || changed > 0
+  return {
+    sourceStatus: hasChanges ? 'changed' : missingSnapshots ? 'untracked' : 'current',
+    sourceChanges: { added, changed, removed }
+  }
+}
+
+async function attachReportSourceStatus(userId, reports) {
+  if (!reports.length) return []
+  const sourceRanges = reports.map((report) => ({
+    employment: toId(report.employment),
+    workDate: { $gte: report.fromDate, $lte: report.toDate }
+  }))
+  const logs = await WorkLog.find({
+    createdBy: userId,
+    deletedAt: null,
+    $or: sourceRanges
+  }).select('_id employment workDate status version updatedAt')
+
+  return reports.map((report) => ({
+    ...report.toSafeJSON(),
+    ...compareReportSources(report, logs)
+  }))
+}
+
+async function reportWithSourceStatus(userId, report, extra = {}) {
+  const [data] = await attachReportSourceStatus(userId, [report])
+  return { ...data, ...extra }
 }
 
 export async function createWorkReport(userId, input) {
   const employment = await findOwnedEmployment(input.employmentId, userId)
   const range = getReportRange(input.period, input.date)
-  const logs = await WorkLog.find({
+  const existing = await WorkReport.findOne({
     createdBy: userId,
     employment: input.employmentId,
-    deletedAt: null,
-    workDate: { $gte: range.from, $lte: range.to }
-  }).sort({ workDate: 1 })
+    period: input.period,
+    fromDate: range.from,
+    toDate: range.to
+  }).populate('employment', 'company position')
+  if (existing) return reportWithSourceStatus(userId, existing, { reusedExisting: true })
+
+  const includeDrafts = input.includeDrafts !== false
+  const logs = await findReportSourceLogs(userId, input.employmentId, range, includeDrafts)
   if (!logs.length && !input.contentMarkdown?.trim()) {
     throw createError(400, 'WORK_REPORT_SOURCE_REQUIRED', '所选周期没有日报记录，请添加日报后再生成汇总')
   }
 
   try {
+    const sourceContentMarkdown = renderWorkReport(input.period, range, logs, employment)
     const report = await WorkReport.create({
       employment: input.employmentId,
       period: input.period,
       fromDate: range.from,
       toDate: range.to,
       title: input.title?.trim() || workReportTitle(input.period, range),
-      contentMarkdown: input.contentMarkdown ?? renderWorkReport(input.period, range, logs, employment),
+      contentMarkdown: input.contentMarkdown ?? composeWorkReportContent(sourceContentMarkdown),
+      sourceContentMarkdown,
       sourceLogIds: logs.map((log) => log._id),
+      sourceLogSnapshots: createSourceLogSnapshots(logs),
+      includesDrafts: includeDrafts,
       status: 'draft',
       createdBy: userId
     })
     await report.populate('employment', 'company position')
-    return report.toSafeJSON()
+    return reportWithSourceStatus(userId, report)
   } catch (error) {
-    if (error?.code === 11000) throw createError(409, 'WORK_REPORT_EXISTS', '该周期已有汇总记录，请从列表中编辑现有报告')
+    if (error?.code === 11000) {
+      const racedReport = await WorkReport.findOne({
+        createdBy: userId,
+        employment: input.employmentId,
+        period: input.period,
+        fromDate: range.from,
+        toDate: range.to
+      }).populate('employment', 'company position')
+      if (racedReport) return reportWithSourceStatus(userId, racedReport, { reusedExisting: true })
+    }
     throw error
   }
+}
+
+export async function refreshWorkReportSources(id, userId) {
+  const report = await findOwnedWorkReport(id, userId)
+  if (report.status === 'final') {
+    throw createError(409, 'WORK_REPORT_FINALIZED', '请先将已定稿报告重新打开为草稿，再更新日报来源')
+  }
+  const employment = await findOwnedEmployment(toId(report.employment), userId)
+  const range = { from: report.fromDate, to: report.toDate }
+  const logs = await findReportSourceLogs(userId, toId(report.employment), range, report.includesDrafts !== false)
+  const sourceContentMarkdown = renderWorkReport(report.period, range, logs, employment)
+  const manualSupplement = extractManualSupplement(report)
+
+  report.sourceContentMarkdown = sourceContentMarkdown
+  report.contentMarkdown = composeWorkReportContent(sourceContentMarkdown, manualSupplement)
+  report.sourceLogIds = logs.map((log) => log._id)
+  report.sourceLogSnapshots = createSourceLogSnapshots(logs)
+  await report.save()
+  return reportWithSourceStatus(userId, report)
 }
 
 export async function updateWorkReport(id, userId, input) {
@@ -713,7 +889,7 @@ export async function updateWorkReport(id, userId, input) {
     report.finalizedAt = input.status === 'final' ? new Date() : null
   }
   await report.save()
-  return report.toSafeJSON()
+  return reportWithSourceStatus(userId, report)
 }
 
 export async function deleteWorkReport(id, userId) {

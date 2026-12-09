@@ -12,8 +12,10 @@
       <div class="work-report-detail__meta">
         <span>{{ report.company }} · {{ report.position }}</span>
         <span>{{ report.fromDate }} 至 {{ report.toDate }}</span>
-        <span>{{ report.sourceLogIds?.length || 0 }} 篇日报纳入生成</span>
+        <span>{{ report.sourceLogIds?.length || 0 }} 篇日报纳入生成 · {{ report.includesDrafts ? '含草稿' : '仅定稿' }}</span>
         <a-tag :color="report.status === 'final' ? 'green' : 'default'" :bordered="false">{{ report.status === 'final' ? '已定稿' : '草稿' }}</a-tag>
+        <a-tag v-if="report.sourceStatus !== 'current' && !report.sourceTracked" :bordered="false">旧报告来源待核对</a-tag>
+        <a-tag v-else-if="report.sourceStatus === 'changed'" color="orange" :bordered="false">日报来源有变化</a-tag>
       </div>
       <div class="work-report-detail__content">
         <MdPreview

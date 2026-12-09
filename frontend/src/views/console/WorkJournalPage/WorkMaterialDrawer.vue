@@ -15,6 +15,11 @@
       <div class="work-material__toolbar">
         <a-input-search v-model:value="keyword" allow-clear placeholder="搜索资料名称、地址或内容" @search="loadMaterials" @change="handleKeywordChange" />
         <a-select v-model:value="type" class="work-material__type" :options="typeOptions" show-search option-filter-prop="label" allow-clear placeholder="全部类型" @change="loadMaterials" />
+        <a-button v-if="hasLegacyDepartureContact" :loading="migratingLegacyContact" @click="migrateLegacyContact">迁入历史联系人</a-button>
+        <a-button v-if="contactMaterials.length" @click="copyAllContacts">
+          <template #icon><Copy :size="14" /></template>
+          复制全部联系人
+        </a-button>
         <a-button type="primary" @click="openCreate">
           <template #icon><Plus :size="15" /></template>
           新增资料
@@ -38,6 +43,9 @@
                 <p v-if="item.note" class="work-material__item-note">{{ item.note }}</p>
               </div>
               <a-space size="small" class="work-material__actions">
+                <a-tooltip v-if="item.type === 'contact'" title="复制联系人信息">
+                  <a-button type="text" size="small" aria-label="复制联系人信息" @click="copyContact(item)"><template #icon><Copy :size="15" /></template></a-button>
+                </a-tooltip>
                 <a-tooltip title="查看资料">
                   <a-button type="text" size="small" aria-label="查看资料" @click="openView(item)"><template #icon><Eye :size="15" /></template></a-button>
                 </a-tooltip>
@@ -88,6 +96,9 @@
         </a-form-item>
       </div>
       <div v-if="form.type === 'contact'" class="work-material__form-grid">
+        <a-form-item label="职位 / 关系">
+          <a-input v-model:value.trim="form.contactRole" :maxlength="120" placeholder="例如：人事专员、直属主管" />
+        </a-form-item>
         <a-form-item label="联系人姓名">
           <a-input v-model:value.trim="form.contactName" :maxlength="120" />
         </a-form-item>
@@ -121,30 +132,41 @@
       <div v-if="viewMaterial.url" class="work-material__detail-row"><span>网站地址</span><a :href="viewMaterial.url" target="_blank" rel="noreferrer">{{ viewMaterial.url }}</a></div>
       <div v-if="viewMaterial.username" class="work-material__detail-row"><span>登录账号</span><strong>{{ viewMaterial.username }}</strong></div>
       <div v-if="viewMaterial.passwordConfigured" class="work-material__detail-row"><span>密码</span><span class="work-material__secret">{{ revealedPassword ? revealedPassword : '••••••••' }}<a-button size="small" @click="revealPassword"><template #icon><Eye :size="14" /></template>{{ revealedPassword ? '隐藏' : '查看' }}</a-button><a-tooltip v-if="revealedPassword" title="复制密码"><a-button size="small" aria-label="复制密码" @click="copyPassword"><template #icon><Copy :size="14" /></template></a-button></a-tooltip></span></div>
+      <div v-if="viewMaterial.contactRole" class="work-material__detail-row"><span>职位 / 关系</span><strong>{{ viewMaterial.contactRole }}</strong></div>
       <div v-if="viewMaterial.contactName || viewMaterial.contactPhone || viewMaterial.contactEmail" class="work-material__detail-row"><span>联系人</span><strong>{{ [viewMaterial.contactName, viewMaterial.contactPhone, viewMaterial.contactEmail].filter(Boolean).join(' · ') }}</strong></div>
       <div class="work-material__detail-content"><span>详细内容</span><p>{{ viewMaterial.content || '未填写' }}</p></div>
       <div class="work-material__detail-content"><span>备注</span><p>{{ viewMaterial.note || '未填写' }}</p></div>
-      <div class="work-material__detail-actions"><a-button @click="openEdit(viewMaterial); viewOpen = false"><template #icon><PencilLine :size="14" /></template>编辑资料</a-button></div>
+      <div class="work-material__detail-actions">
+        <a-button v-if="viewMaterial.type === 'contact'" @click="copyContact(viewMaterial)"><template #icon><Copy :size="14" /></template>复制联系人信息</a-button>
+        <a-button @click="openEdit(viewMaterial); viewOpen = false"><template #icon><PencilLine :size="14" /></template>编辑资料</a-button>
+      </div>
     </div>
   </a-modal>
 </template>
 
 <script setup>
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { Copy, Eye, PencilLine, Pin as PinIcon, Plus, Trash2 } from '@lucide/vue'
-import { createWorkMaterial, deleteWorkMaterial, getWorkMaterial, listWorkMaterials, revealWorkMaterialPassword, updateWorkMaterial } from '@/services/workJournal'
+import { createWorkMaterial, deleteWorkMaterial, getWorkMaterial, listWorkMaterials, migrateLegacyDepartureContact, revealWorkMaterialPassword, updateWorkMaterial } from '@/services/workJournal'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
   employment: { type: Object, default: null }
 })
 const emit = defineEmits(['update:open', 'changed'])
-const typeLabels = { website: '网站链接', credential: '账号凭证', contact: '联系方式', note: '普通记录' }
+const typeLabels = { website: '网站链接', credential: '账号凭证', contact: '联系人', note: '普通记录' }
 const typeColors = { website: 'blue', credential: 'orange', contact: 'green', note: 'default' }
 const typeOptions = Object.entries(typeLabels).map(([value, label]) => ({ value, label }))
 const materials = ref([])
+const contactMaterials = computed(() => materials.value.filter((item) => item.type === 'contact'))
+const hasLegacyDepartureContact = computed(() => Boolean(
+  props.employment?.departureContactName ||
+  props.employment?.departureContactPhone ||
+  props.employment?.departureContactEmail
+))
 const loading = ref(false)
+const migratingLegacyContact = ref(false)
 const keyword = ref('')
 const type = ref(undefined)
 const editorOpen = ref(false)
@@ -157,7 +179,7 @@ const revealedPassword = ref('')
 const form = reactive(createEmptyForm())
 
 function createEmptyForm() {
-  return { title: '', type: 'note', url: '', username: '', password: '', contactName: '', contactPhone: '', contactEmail: '', content: '', note: '', isPinned: false }
+  return { title: '', type: 'note', url: '', username: '', password: '', contactRole: '', contactName: '', contactPhone: '', contactEmail: '', content: '', note: '', isPinned: false }
 }
 
 async function loadMaterials() {
@@ -199,6 +221,7 @@ function openEdit(item) {
     url: item.url || '',
     username: item.username || '',
     password: '',
+    contactRole: item.contactRole || '',
     contactName: item.contactName || '',
     contactPhone: item.contactPhone || '',
     contactEmail: item.contactEmail || '',
@@ -263,6 +286,77 @@ async function copyPassword() {
   }
 }
 
+function formatContact(item) {
+  return [
+    item.title && `联系人记录：${item.title}`,
+    item.contactRole && `职位 / 关系：${item.contactRole}`,
+    item.contactName && `姓名：${item.contactName}`,
+    item.contactPhone && `电话：${item.contactPhone}`,
+    item.contactEmail && `邮箱：${item.contactEmail}`,
+    item.content && `说明：${item.content}`,
+    item.note && `备注：${item.note}`
+  ].filter(Boolean).join('\n')
+}
+
+async function copyContact(item) {
+  const text = formatContact(item)
+  if (!text) {
+    message.warning('该联系人没有可复制的信息')
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(text)
+    message.success('联系人信息已复制')
+  } catch (error) {
+    message.error('复制失败，请检查浏览器剪贴板权限')
+  }
+}
+
+async function copyAllContacts() {
+  if (!props.employment?.id) return
+  const contacts = []
+  let total = 0
+  let page = 1
+  try {
+    do {
+      const result = await listWorkMaterials(props.employment.id, { type: 'contact', page, pageSize: 100 })
+      contacts.push(...(result.items || []))
+      total = result.total || 0
+      page += 1
+    } while (contacts.length < total)
+  } catch (error) {
+    message.error(error.message || '加载联系人失败')
+    return
+  }
+
+  const text = contacts.map(formatContact).filter(Boolean).join('\n\n')
+  if (!text) {
+    message.warning('没有可复制的联系人信息')
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(text)
+    message.success(`已复制 ${contacts.length} 位联系人信息`)
+  } catch (error) {
+    message.error('复制失败，请检查浏览器剪贴板权限')
+  }
+}
+
+async function migrateLegacyContact() {
+  if (!props.employment?.id || !hasLegacyDepartureContact.value) return
+  migratingLegacyContact.value = true
+  try {
+    const result = await migrateLegacyDepartureContact(props.employment.id)
+    if (result.material) message.success('历史联系人已加入联系人列表')
+    emit('changed')
+    await loadMaterials()
+  } catch (error) {
+    message.error(error.message || '迁入历史联系人失败')
+  } finally {
+    migratingLegacyContact.value = false
+  }
+}
+
 async function remove(item) {
   deletingId.value = item.id
   try {
@@ -280,7 +374,7 @@ async function remove(item) {
 function materialSummary(item) {
   if (item.type === 'credential') return [item.username && `账号：${item.username}`, item.passwordConfigured && '密码已保存'].filter(Boolean).join(' · ') || '未填写账号信息'
   if (item.type === 'website') return item.url || '未填写网址'
-  if (item.type === 'contact') return [item.contactName, item.contactPhone, item.contactEmail].filter(Boolean).join(' · ') || '未填写联系方式'
+  if (item.type === 'contact') return [item.contactRole, item.contactName, item.contactPhone, item.contactEmail].filter(Boolean).join(' · ') || '未填写联系方式'
   return item.content ? item.content.slice(0, 90) : '普通记录'
 }
 

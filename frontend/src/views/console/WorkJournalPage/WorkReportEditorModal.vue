@@ -16,8 +16,27 @@
           <span>{{ report?.company }}</span>
           <span>{{ report?.fromDate }} 至 {{ report?.toDate }}</span>
           <a-tag :color="form.status === 'final' ? 'green' : 'default'" :bordered="false">{{ form.status === 'final' ? '已定稿' : '草稿' }}</a-tag>
+          <a-tag v-if="report?.sourceStatus !== 'current' && !report?.sourceTracked" :bordered="false">旧报告来源待核对</a-tag>
+          <a-tag v-else-if="report?.sourceStatus === 'changed'" color="orange" :bordered="false">日报来源有变化</a-tag>
+          <a-popconfirm
+            v-if="form.status === 'draft' && report?.sourceStatus !== 'current'"
+            title="按最新日报更新这篇草稿？"
+            :description="report?.sourceTracked ? '系统会重建自动整理内容，并保留“手动补充”章节。' : '旧报告没有来源正文快照。更新后会把当前正文保留在“手动补充”章节，请检查是否有重复内容。'"
+            ok-text="更新并检查"
+            cancel-text="取消"
+            @confirm="emit('refresh-sources')"
+          >
+            <a-button size="small" :loading="refreshing">更新日报来源</a-button>
+          </a-popconfirm>
         </div>
       </div>
+      <a-alert
+        v-if="report?.sourceStatus === 'changed' || report?.sourceStatus === 'untracked'"
+        type="warning"
+        show-icon
+        :message="form.status === 'final' ? '这篇报告已经定稿。重新打开为草稿后，才可以更新来源并保留手动补充内容。' : !report?.sourceTracked ? '这篇旧报告没有日报来源快照，无法识别已修改的日报。更新时会将当前正文保留在“手动补充”章节。' : sourceChangeMessage"
+        class="work-report-editor__source-alert"
+      />
       <MdEditor
         v-model="form.contentMarkdown"
         class="work-report-editor__markdown"
@@ -53,13 +72,18 @@ const toolbars = ['bold', 'italic', '-', 'title', 'quote', 'unorderedList', 'ord
 const props = defineProps({
   open: { type: Boolean, default: false },
   report: { type: Object, default: null },
-  period: { type: String, default: 'week' }
+  period: { type: String, default: 'week' },
+  refreshing: { type: Boolean, default: false }
 })
-const emit = defineEmits(['update:open', 'saved'])
+const emit = defineEmits(['update:open', 'saved', 'refresh-sources'])
 const appStore = useAppStore()
 const saving = ref(false)
 const form = reactive({ title: '', contentMarkdown: '', status: 'draft' })
 const reportLabel = computed(() => props.period === 'week' ? '周报' : '月报')
+const sourceChangeMessage = computed(() => {
+  const changes = props.report?.sourceChanges || {}
+  return `日报来源有变化，新增 ${changes.added || 0} 篇、修改 ${changes.changed || 0} 篇、移除 ${changes.removed || 0} 篇。`
+})
 
 watch(() => [props.open, props.report], ([visible, report]) => {
   if (!visible || !report) return
@@ -109,6 +133,10 @@ async function save(status) {
   gap: 10px;
   color: var(--console-text-secondary, #606266);
   font-size: 12px;
+}
+
+.work-report-editor__source-alert {
+  margin-bottom: 2px;
 }
 
 .work-report-editor__markdown {

@@ -102,9 +102,7 @@
         <div><dt>休息制度</dt><dd>{{ detailEmployment.workSchedule || '未填写' }}</dd></div>
         <div><dt>上班时间</dt><dd>{{ workTimeSummary(detailEmployment) }}</dd></div>
         <div><dt>考勤规则</dt><dd>{{ attendanceRuleSummary(detailEmployment) }}</dd></div>
-        <div><dt>离职联系人</dt><dd>{{ detailEmployment.departureContactName || '未填写' }}</dd></div>
-        <div><dt>联系电话</dt><dd>{{ detailEmployment.departureContactPhone || '未填写' }}</dd></div>
-        <div><dt>联系邮箱</dt><dd>{{ detailEmployment.departureContactEmail || '未填写' }}</dd></div>
+        <div v-if="detailEmployment.departureContactName || detailEmployment.departureContactPhone || detailEmployment.departureContactEmail" class="work-employment-page__detail-full"><dt>历史联系人</dt><dd>{{ [detailEmployment.departureContactName, detailEmployment.departureContactPhone, detailEmployment.departureContactEmail].filter(Boolean).join(' · ') }}</dd></div>
         <div class="work-employment-page__detail-full"><dt>具体工作内容</dt><dd>{{ detailEmployment.workContent || '未填写' }}</dd></div>
         <div class="work-employment-page__detail-full"><dt>公司地址</dt><dd>{{ detailEmployment.companyAddress || '未填写' }}</dd></div>
         <div class="work-employment-page__detail-note"><dt>备注</dt><dd>{{ detailEmployment.note || '暂无备注' }}</dd></div>
@@ -138,8 +136,8 @@ const detailEmployment = ref(null)
 const materialDrawerOpen = ref(false)
 const activeEmployment = ref(null)
 const helpSections = [
-  { heading: '关联范围', items: ['每段经历代表一家公司的一个任职阶段，日报和周报/月报都会关联到对应经历。', '公司、岗位、工作条件和联系人可以编辑；修正经历信息不会改写日报内容。'] },
-  { heading: '补充资料', items: ['补充资料用于保存官网、账号凭证、联系人和交接说明等独立信息；密码默认隐藏，只有明确点击查看才会读取。', '资料通过工作经历关联，列表会显示资料数量；搜索和筛选只作用于当前经历。'] },
+  { heading: '关联范围', items: ['每段经历代表一家公司的一个任职阶段，日报和周报/月报都会关联到对应经历。', '公司、岗位和工作条件可以编辑；修正经历信息不会改写日报内容。'] },
+  { heading: '补充资料', items: ['补充资料用于保存官网、账号凭证、联系人和交接说明。联系人支持职位或关系、姓名、电话和邮箱，可复制单条或全部联系人信息。', '历史单联系人会保留展示，可在资料抽屉迁入联系人列表；迁入后通过列表统一管理。密码默认隐藏，只有明确点击查看才会读取。'] },
   { heading: '删除影响', items: ['删除经历会永久删除该经历下的日报、历史版本、周期汇总、图片资源文件及补充资料，无法恢复。', '删除前请先通过日报、汇总和补充资料查看关联记录，确认确实需要整组清理。'] }
 ]
 const columns = [

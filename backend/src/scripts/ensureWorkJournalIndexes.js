@@ -44,6 +44,14 @@ const INDEX_PLANS = [
       { key: { type: 1 }, options: { name: 'type_1' } },
       { key: { isPinned: 1 }, options: { name: 'isPinned_1' } },
       {
+        key: { createdBy: 1, employment: 1 },
+        options: {
+          name: 'unique_legacy_departure_contact',
+          unique: true,
+          partialFilterExpression: { isLegacyDepartureContact: true }
+        }
+      },
+      {
         key: { createdBy: 1, employment: 1, isPinned: -1, updatedAt: -1 },
         options: { name: 'createdBy_1_employment_1_isPinned_-1_updatedAt_-1' }
       }
@@ -70,7 +78,8 @@ function normalizeIndexKey(key) {
 }
 
 function hasMatchingOptions(existing, expected) {
-  return Boolean(existing.unique) === Boolean(expected.options.unique)
+  return Boolean(existing.unique) === Boolean(expected.options.unique) &&
+    JSON.stringify(existing.partialFilterExpression || null) === JSON.stringify(expected.options.partialFilterExpression || null)
 }
 
 async function listExistingIndexes(collection) {
