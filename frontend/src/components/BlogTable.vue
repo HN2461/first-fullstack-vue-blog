@@ -43,6 +43,15 @@
       </div>
     </div>
 
+    <RequestErrorState
+      v-if="loadError && tableData.length"
+      class="blog-table__load-error"
+      title="列表加载失败，当前仍显示上次成功的数据"
+      :message="loadError"
+      :loading="loading"
+      @retry="retryLoad"
+    />
+
     <!-- 表格区域 -->
     <div
       ref="bodyRef"
@@ -50,7 +59,15 @@
       :class="bodyClass"
       :style="bodyStyle"
     >
+      <RequestErrorState
+        v-if="loadError && !tableData.length"
+        class="blog-table__load-error-empty"
+        :message="loadError"
+        :loading="loading"
+        @retry="retryLoad"
+      />
       <a-table
+        v-else
         ref="tableRef"
         :row-key="rowKey"
         :columns="effectiveColumns"
@@ -99,7 +116,7 @@
       <div class="blog-table__footer-actions">
         <slot name="toolbarRight" />
         <a-tooltip title="刷新表格">
-          <a-button class="blog-table__icon-btn" @click="refresh" :loading="loading" aria-label="刷新表格">
+          <a-button class="blog-table__icon-btn" @click="handleRefresh" :loading="loading" aria-label="刷新表格">
             <template #icon><ReloadOutlined /></template>
           </a-button>
         </a-tooltip>
@@ -145,6 +162,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted, useAttrs, useSlots, nextTick } from 'vue'
 import { ReloadOutlined, SettingOutlined } from '@ant-design/icons-vue'
+import RequestErrorState from '@/components/RequestErrorState.vue'
 import tableConfig from '@/config/table'
 import { normalizeTableResponse } from '@/utils/tableData'
 
@@ -193,6 +211,7 @@ const rootRef = ref(null)
 const bodyRef = ref(null)
 const tableRef = ref(null)
 const loading = ref(false)
+const loadError = ref('')
 const tableData = ref([])
 const total = ref(0)
 const currentPage = ref(1)
@@ -304,6 +323,7 @@ async function loadData() {
   if (!props.apiFn) return
 
   loading.value = true
+  loadError.value = ''
   try {
     const reqParams = {
       ...props.params,
@@ -320,8 +340,7 @@ async function loadData() {
     emit('data-change', { items: tableData.value, total: total.value, raw: normalized.raw })
     scheduleCalcLayout()
   } catch (error) {
-    tableData.value = []
-    total.value = 0
+    loadError.value = error?.message || '列表加载失败，请重试'
     scheduleCalcLayout()
     throw error
   } finally {
@@ -341,6 +360,14 @@ function reload(newParams) {
 // 外部调用：刷新当前页
 function refresh() {
   return loadData()
+}
+
+function retryLoad() {
+  loadData().catch(() => {})
+}
+
+function handleRefresh() {
+  refresh().catch(() => {})
 }
 
 // 外部调用：获取当前数据
@@ -372,13 +399,13 @@ function handleTableChange(pagination, filters, sorter) {
 
 function handlePageChange(page) {
   currentPage.value = page
-  loadData()
+  loadData().catch(() => {})
 }
 
 function handleSizeChange(_page, size) {
   currentPageSize.value = size
   currentPage.value = 1
-  loadData()
+  loadData().catch(() => {})
 }
 
 // 行选择处理
@@ -676,7 +703,7 @@ watch(
   () => props.params,
   () => {
     currentPage.value = 1
-    loadData()
+    loadData().catch(() => {})
   },
   { deep: true }
 )
@@ -722,7 +749,7 @@ onMounted(() => {
   }
 
   if (props.autoLoad && props.apiFn) {
-    loadData()
+    loadData().catch(() => {})
   }
 })
 
@@ -823,6 +850,20 @@ defineExpose({
   flex: 1 1 0;
   min-height: 0;
   overflow: hidden;
+}
+
+.blog-table__load-error {
+  flex: 0 0 auto;
+  width: auto;
+  margin: 10px 12px 0;
+}
+
+.blog-table__load-error-empty {
+  display: grid;
+  height: 100%;
+  min-height: 220px;
+  padding: 20px;
+  place-items: center;
 }
 
 .blog-table__body :deep(.ant-table-wrapper),

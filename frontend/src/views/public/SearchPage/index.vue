@@ -91,7 +91,13 @@
     </div>
 
     <div class="csdn-search__list">
-      <div v-if="errorMessage" class="csdn-search__state csdn-search__state--error">{{ errorMessage }}</div>
+      <RequestErrorState
+        v-if="errorMessage"
+        class="csdn-search__request-error"
+        :message="errorMessage"
+        :loading="loading"
+        @retry="runSearch"
+      />
       <div v-else-if="loading" class="csdn-search__state">正在检索文章...</div>
       <div v-else-if="!searched" class="csdn-search__state">输入关键词后开始检索。</div>
       <a-empty v-else-if="searched && total === 0" description="没有找到相关文章">
@@ -150,6 +156,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { SearchOutlined } from '@ant-design/icons-vue'
+import RequestErrorState from '@/components/RequestErrorState.vue'
 import { getSearchSuggestions, searchPublicArticles } from '@/services/public'
 
 const route = useRoute()
@@ -735,8 +742,8 @@ onUnmounted(() => {
   color: var(--text-secondary);
 }
 
-.csdn-search__state--error {
-  color: #ff4d4f;
+.csdn-search__request-error {
+  margin: 20px auto;
 }
 
 .csdn-search__pagination {

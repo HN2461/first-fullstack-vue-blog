@@ -55,7 +55,9 @@
         </article>
       </div>
     </div>
-    <div v-else-if="errorMessage" class="doc-reader__state doc-reader__state--error">{{ errorMessage }}</div>
+    <div v-else-if="errorMessage" class="doc-reader__state doc-reader__state--error">
+      <RequestErrorState :message="errorMessage" :loading="loading" @retry="loadArticle" />
+    </div>
 
     <template v-else>
       <div
@@ -307,6 +309,7 @@ import {
 } from '@ant-design/icons-vue'
 import { ListTree, X } from '@lucide/vue'
 import ArticleContentRenderer from '@/components/ArticleContentRenderer.vue'
+import RequestErrorState from '@/components/RequestErrorState.vue'
 import ArticleShareCreateModal from '@/components/article-share/ArticleShareCreateModal.vue'
 import FeedbackCreateModal from '@/views/console/FeedbackPage/FeedbackCreateModal.vue'
 import { revealArticlePassage } from '@/utils/articlePassage'

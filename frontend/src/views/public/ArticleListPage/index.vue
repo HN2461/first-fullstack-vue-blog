@@ -12,7 +12,13 @@
 
     <div class="csdn-index__list">
       <p v-if="loading && !hasArticles" class="csdn-index__state">正在加载文章...</p>
-      <p v-else-if="errorMessage" class="csdn-index__state csdn-index__state--error">{{ errorMessage }}</p>
+      <RequestErrorState
+        v-else-if="errorMessage"
+        class="csdn-index__request-error"
+        :message="errorMessage"
+        :loading="loading"
+        @retry="loadArticles"
+      />
 
       <template v-else>
         <router-link
@@ -65,6 +71,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import RequestErrorState from '@/components/RequestErrorState.vue'
 import { listPublicArticles } from '@/services/public'
 
 const route = useRoute()
@@ -286,8 +293,8 @@ onMounted(async () => {
   color: var(--text-secondary);
 }
 
-.csdn-index__state--error {
-  color: #ff4d4f;
+.csdn-index__request-error {
+  margin: 20px auto;
 }
 
 .csdn-index__pagination {
