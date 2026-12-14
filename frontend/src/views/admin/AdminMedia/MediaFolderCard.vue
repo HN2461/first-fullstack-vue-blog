@@ -1,7 +1,7 @@
 <template>
   <article
     class="media-folder-card"
-    :class="{ 'is-system': folder.system }"
+    :class="{ 'is-system': folder.system, 'is-compact': compact }"
     role="button"
     tabindex="0"
     @click="emit('open', folder)"
@@ -37,6 +37,10 @@ defineProps({
   folder: {
     type: Object,
     required: true
+  },
+  compact: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -71,6 +75,15 @@ const emit = defineEmits(['open'])
   background: var(--console-surface-muted);
 }
 
+.media-folder-card.is-compact {
+  align-items: center;
+  min-height: 62px;
+  height: 62px;
+  flex: 0 0 208px;
+  gap: 9px;
+  padding: 7px 10px;
+}
+
 .media-folder-card__icon {
   display: grid;
   place-items: center;
@@ -86,6 +99,13 @@ const emit = defineEmits(['open'])
 .media-folder-card.is-system .media-folder-card__icon {
   color: var(--console-text-secondary);
   background: var(--console-surface);
+}
+
+.media-folder-card.is-compact .media-folder-card__icon {
+  width: 30px;
+  height: 30px;
+  flex-basis: 30px;
+  font-size: 16px;
 }
 
 .media-folder-card__body {
@@ -113,6 +133,13 @@ const emit = defineEmits(['open'])
   overflow-wrap: anywhere;
 }
 
+.media-folder-card.is-compact .media-folder-card__title strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .media-folder-card__meta {
   display: flex;
   align-items: center;
@@ -130,6 +157,19 @@ const emit = defineEmits(['open'])
   line-height: 1.5;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.media-folder-card.is-compact .media-folder-card__path,
+.media-folder-card.is-compact .media-folder-card__description {
+  display: none;
+}
+
+.media-folder-card.is-compact .media-folder-card__meta {
+  margin-top: 0;
+}
+
+.media-folder-card.is-compact .media-folder-card__meta > span {
+  font-size: 11px;
 }
 
 .media-folder-card__description {
@@ -160,5 +200,9 @@ const emit = defineEmits(['open'])
   margin-top: 3px;
   color: var(--console-text-tertiary, var(--console-text-secondary));
   font-size: 12px;
+}
+
+.media-folder-card.is-compact .media-folder-card__arrow {
+  margin-top: 0;
 }
 </style>

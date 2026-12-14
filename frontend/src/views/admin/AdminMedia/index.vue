@@ -347,7 +347,7 @@
     >
       <template #title>
         <div class="media-category-modal__title">
-          <span>资源分类</span>
+          <span>文件夹管理</span>
           <a-tooltip title="查看分类规则">
             <a-button type="text" size="small" aria-label="查看资源分类说明" @click="openMediaGuide('category')">
               <template #icon><QuestionCircleOutlined /></template>
@@ -359,7 +359,7 @@
       <div class="media-category-panel">
         <aside class="media-category-panel__list-wrap">
           <div class="media-category-panel__list-header">
-            <strong>已有分类</strong>
+            <strong>现有文件夹</strong>
             <span>{{ categories.length }} 个</span>
           </div>
           <div v-if="categories.length === 0" class="media-category-panel__empty">暂无资源分类</div>
@@ -400,7 +400,7 @@
                     size="small"
                     danger
                     :disabled="hasChildCategories(item)"
-                      :aria-label="`删除分类 ${getMediaCategoryPath(item, categories)}`"
+                    :aria-label="`删除分类 ${getMediaCategoryPath(item, categories)}`"
                     @click="removeCategory(item)"
                   >
                     <template #icon><DeleteOutlined /></template>
@@ -414,14 +414,15 @@
         <section class="media-category-panel__form">
           <div class="media-category-panel__form-header">
             <div>
-              <strong>{{ editingCategoryId ? '编辑自定义分类' : '新建自定义分类' }}</strong>
-              <span>个人分类最多三层；含子文件夹的分类需先整理子目录再删除。系统分类由业务链路维护，密码箱在个人信息中管理。</span>
+              <strong>{{ editingCategoryId ? '编辑文件夹' : (categoryDraft.parentId ? '新建子文件夹' : '新建顶层文件夹') }}</strong>
+              <span v-if="categoryDraft.parentId">上级文件夹：{{ categoryDraftParentPath }}。个人目录最多三级。</span>
+              <span v-else>选择上级文件夹可创建子文件夹。系统文件夹由对应业务维护。</span>
             </div>
             <a-button v-if="editingCategoryId" type="text" size="small" @click="resetCategoryDraft">取消编辑</a-button>
           </div>
           <a-form layout="vertical">
-            <a-form-item label="分类名称">
-              <a-input v-model:value="categoryDraft.name" placeholder="例如 项目截图 / 课程资料 / 接口示例" />
+            <a-form-item label="文件夹名称">
+              <a-input v-model:value="categoryDraft.name" placeholder="输入文件夹名称" />
             </a-form-item>
             <a-form-item label="上级文件夹">
               <a-select
@@ -434,12 +435,12 @@
                 @change="updateCategoryParent"
               />
             </a-form-item>
-            <a-form-item label="分类描述">
-              <a-textarea v-model:value="categoryDraft.description" :rows="2" placeholder="可选，说明这个分类存放什么资源" />
+            <a-form-item label="用途说明">
+              <a-textarea v-model:value="categoryDraft.description" :rows="2" placeholder="可选" />
             </a-form-item>
             <div class="media-category-panel__actions">
               <a-button type="primary" :loading="categorySubmitting" @click="submitCategory">
-                {{ editingCategoryId ? '保存分类' : '新建分类' }}
+                {{ editingCategoryId ? '保存更改' : (categoryDraft.parentId ? '新建子文件夹' : '新建文件夹') }}
               </a-button>
             </div>
           </a-form>
@@ -713,6 +714,11 @@ const categoryParentOptions = computed(() => getMediaCategoryParentOptions(
   label: `${getMediaCategoryPath(item, categories.value)}${item.count ? ` (${item.count})` : ''}`,
   value: item.id
 })))
+
+const categoryDraftParentPath = computed(() => {
+  const parent = categories.value.find((item) => String(item.id) === String(categoryDraft.value.parentId || ''))
+  return parent ? getMediaCategoryPath(parent, categories.value) : '根目录'
+})
 
 const categoryMoveOptions = computed(() => {
   const records = categoryMoveRecord.value ? [categoryMoveRecord.value]

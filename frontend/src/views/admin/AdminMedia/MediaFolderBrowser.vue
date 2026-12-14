@@ -18,7 +18,7 @@
           </button>
           <div v-else class="media-folder-browser__current-folder">
             <strong :title="getMediaCategoryPath(folder, categories)">{{ folder.name }}</strong>
-            <span>{{ total }} 个当前目录资源 · {{ visibleChildFolders.length }} 个子文件夹<span v-if="activeFolder.ownerName"> · {{ activeFolder.ownerName }}</span></span>
+            <span>{{ total }} 个当前目录资源<span v-if="activeFolder.ownerName"> · {{ activeFolder.ownerName }}</span></span>
           </div>
         </template>
       </div>
@@ -30,15 +30,28 @@
           :placeholder="activeFolder ? '搜索当前文件夹' : '搜索文件夹或资源名称'"
           @search="submitKeyword"
         />
-        <a-button
-          type="primary"
-          size="small"
-          :disabled="Boolean(activeFolder && !canUploadCurrentFolder)"
-          @click="emit('upload', activeFolder || '')"
-        >
-          <template #icon><UploadOutlined /></template>
-          <span class="media-folder-browser__upload-label">{{ activeFolder && !canUploadCurrentFolder ? '当前分类不可上传' : (activeFolder ? '上传到此处' : '上传资源') }}</span>
-        </a-button>
+        <div class="media-folder-browser__actions">
+          <a-tooltip v-if="activeFolder && canManageCurrentFolder" title="新建子文件夹">
+            <a-button
+              size="small"
+              aria-label="新建子文件夹"
+              @click="emit('manage-categories', activeFolder.id)"
+            >
+              <template #icon><FolderAddOutlined /></template>
+              <span class="media-folder-browser__new-folder-label">新建子文件夹</span>
+            </a-button>
+          </a-tooltip>
+          <a-button
+            type="primary"
+            size="small"
+            :disabled="Boolean(activeFolder && !canUploadCurrentFolder)"
+            :aria-label="activeFolder ? (canUploadCurrentFolder ? '上传到当前文件夹' : '当前分类不可上传') : '上传资源'"
+            @click="emit('upload', activeFolder || '')"
+          >
+            <template #icon><UploadOutlined /></template>
+            <span class="media-folder-browser__upload-label">{{ activeFolder && !canUploadCurrentFolder ? '当前分类不可上传' : (activeFolder ? '上传到此处' : '上传资源') }}</span>
+          </a-button>
+        </div>
       </div>
     </div>
 
@@ -107,18 +120,22 @@
     </div>
 
     <template v-else>
-      <section v-if="visibleChildFolders.length || canManageCurrentFolder" class="media-folder-browser__children">
-        <div class="media-folder-browser__section-heading">
-          <div>
-            <strong>子文件夹</strong>
-            <span>{{ visibleChildFolders.length }} 个文件夹</span>
-          </div>
-          <a-button v-if="canManageCurrentFolder" type="link" size="small" @click="emit('manage-categories', activeFolder.id)">新建子文件夹</a-button>
+      <section
+        v-if="visibleChildFolders.length"
+        class="media-folder-browser__children"
+        :class="{ 'is-folder-only': !items.length && !loading }"
+      >
+        <div class="media-folder-browser__children-label">
+          <FolderOutlined />
+          <span>子文件夹</span>
+          <span class="media-folder-browser__children-count">{{ visibleChildFolders.length }}</span>
         </div>
-        <div v-if="visibleChildFolders.length" class="media-folder-browser__folder-grid">
+        <div v-if="!items.length && !loading" class="media-folder-browser__children-grid">
           <MediaFolderCard v-for="folder in visibleChildFolders" :key="folder.id" :folder="folder" @open="openFolder" />
         </div>
-        <a-empty v-else class="media-folder-browser__empty" description="当前文件夹还没有子文件夹" />
+        <div v-else class="media-folder-browser__children-strip">
+          <MediaFolderCard v-for="folder in visibleChildFolders" :key="folder.id" compact :folder="folder" @open="openFolder" />
+        </div>
       </section>
       <div v-if="selectedKeys.length" class="media-folder-browser__selection-heading">
         <div class="media-folder-browser__selection-scope">
@@ -146,6 +163,7 @@
         />
       </div>
       <MediaFileGrid
+        v-if="items.length || loading || !visibleChildFolders.length"
         :items="items"
         :loading="loading"
         :total="total"
@@ -168,7 +186,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { CheckSquareOutlined, FolderOutlined, RightOutlined, UploadOutlined } from '@ant-design/icons-vue'
+import { CheckSquareOutlined, FolderAddOutlined, FolderOutlined, RightOutlined, UploadOutlined } from '@ant-design/icons-vue'
 import { getMediaActionRestrictions, getMediaCategoryPath } from './mediaCategoryOptions'
 import MediaBatchActions from './MediaBatchActions.vue'
 import MediaFileGrid from './MediaFileGrid.vue'
@@ -318,10 +336,25 @@ function openFolder(folder) {
   min-width: 0;
 }
 
+.media-folder-browser__path {
+  flex: 1 1 auto;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.media-folder-browser__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
 .media-folder-browser__current-folder {
   display: grid;
   gap: 1px;
   min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
 }
 
 .media-folder-browser__current-folder strong {
@@ -332,9 +365,18 @@ function openFolder(folder) {
 }
 
 .media-folder-browser__current-folder span {
+  overflow: hidden;
   color: var(--console-text-secondary);
   font-size: 12px;
   line-height: 1.4;
+  white-space: nowrap;
+}
+
+.media-folder-browser__crumb span {
+  display: block;
+  max-width: min(18vw, 180px);
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -369,6 +411,8 @@ button.media-folder-browser__crumb:hover {
 
 .media-folder-browser__tools :deep(.ant-input-search) {
   width: 240px;
+  flex: 0 1 240px;
+  min-width: 120px;
 }
 
 .media-folder-browser__root {
@@ -427,14 +471,71 @@ button.media-folder-browser__crumb:hover {
 }
 
 .media-folder-browser__children {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+  flex: 0 0 auto;
+  padding: 2px 2px 0;
+}
+
+.media-folder-browser__children-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 64px;
+  color: var(--console-text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.media-folder-browser__children-label > .anticon {
+  color: var(--console-primary-strong);
+}
+
+.media-folder-browser__children-count {
+  color: var(--console-text-tertiary, var(--console-text-secondary));
+  font-variant-numeric: tabular-nums;
+}
+
+.media-folder-browser__children-strip {
   display: flex;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 2px 8px;
+  scrollbar-width: thin;
+}
+
+.media-folder-browser__children-grid {
+  display: grid;
   min-height: 0;
-  max-height: min(36vh, 320px);
-  flex: 0 1 auto;
-  flex-direction: column;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  align-content: start;
   gap: 10px;
   overflow-y: auto;
+  padding: 2px;
   scrollbar-width: thin;
+}
+
+.media-folder-browser__children.is-folder-only {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.media-folder-browser__children.is-folder-only .media-folder-browser__children-label {
+  min-height: 24px;
+  flex: 0 0 auto;
+}
+
+.media-folder-browser__children.is-folder-only .media-folder-browser__children-grid {
+  width: 100%;
+  flex: 1 1 auto;
 }
 
 .media-folder-browser__empty {
@@ -469,12 +570,21 @@ button.media-folder-browser__crumb:hover {
     width: 100%;
   }
 
+  .media-folder-browser__path {
+    width: 100%;
+  }
+
   .media-folder-browser__tools :deep(.ant-input-search) {
     width: auto;
     flex: 1;
   }
 
   .media-folder-browser__folder-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .media-folder-browser__children-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
@@ -512,12 +622,22 @@ button.media-folder-browser__crumb:hover {
 }
 
 @media (max-width: 420px) {
+  .media-folder-browser__new-folder-label,
+  .media-folder-browser__upload-label {
+    display: none;
+  }
+
+  .media-folder-browser__actions :deep(.ant-btn) {
+    width: 34px;
+    padding-inline: 0;
+  }
+
   .media-folder-browser__folder-grid {
     grid-template-columns: 1fr;
   }
 
-  .media-folder-browser__upload-label {
-    display: none;
+  .media-folder-browser__children-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>
