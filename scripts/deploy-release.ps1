@@ -5,6 +5,7 @@ param(
   [switch]$SkipChecks,
   [switch]$SkipPackage,
   [switch]$RunDatabaseTasks,
+  [switch]$RunMediaCategoryHierarchyMigration,
   [switch]$RunArticleRevisionIndex,
   [switch]$RunFeedbackMigration,
   [switch]$ResetBookmarkData,
@@ -17,8 +18,8 @@ $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 $includeFrontend = $Target -in @('full', 'frontend')
 $includeBackend = $Target -in @('full', 'backend')
 
-if (($RunDatabaseTasks -or $RunArticleRevisionIndex -or $RunFeedbackMigration -or $ResetBookmarkData -or $ClearQuestionBankHistory) -and -not $includeBackend) {
-  throw '数据库任务、书签重置和题库历史清理必须和 backend 或 full 发布目标一起使用。'
+if (($RunDatabaseTasks -or $RunMediaCategoryHierarchyMigration -or $RunArticleRevisionIndex -or $RunFeedbackMigration -or $ResetBookmarkData -or $ClearQuestionBankHistory) -and -not $includeBackend) {
+  throw '数据库任务、分类层级迁移、书签重置和题库历史清理必须和 backend 或 full 发布目标一起使用。'
 }
 if ($BackendTestFiles.Count -gt 0 -and -not $includeBackend) {
   throw '-BackendTestFiles 只能与 backend 或 full 发布目标一起使用。'
@@ -106,6 +107,7 @@ $env:DEPLOY_RELEASE_ID = Get-Date -Format 'yyyyMMdd-HHmmss'
 $env:DEPLOY_RESET_BOOKMARK_DATA = $(if ($ResetBookmarkData) { '1' } else { '0' })
 $env:DEPLOY_CLEAR_QUESTION_BANK_HISTORY = $(if ($ClearQuestionBankHistory) { '1' } else { '0' })
 $env:DEPLOY_RUN_DATABASE_TASKS = $(if ($RunDatabaseTasks) { '1' } else { '0' })
+$env:DEPLOY_RUN_MEDIA_CATEGORY_HIERARCHY_MIGRATION = $(if ($RunMediaCategoryHierarchyMigration) { '1' } else { '0' })
 $env:DEPLOY_RUN_ARTICLE_REVISION_INDEX = $(if ($RunArticleRevisionIndex) { '1' } else { '0' })
 $env:DEPLOY_RUN_FEEDBACK_MIGRATION = $(if ($RunFeedbackMigration) { '1' } else { '0' })
 
@@ -132,6 +134,7 @@ publish_backend = target in ('full', 'backend')
 reset_bookmark_data = os.environ.get('DEPLOY_RESET_BOOKMARK_DATA') == '1'
 clear_question_bank_history = os.environ.get('DEPLOY_CLEAR_QUESTION_BANK_HISTORY') == '1'
 run_database_tasks = publish_backend and os.environ.get('DEPLOY_RUN_DATABASE_TASKS') == '1'
+run_media_category_hierarchy_migration = publish_backend and os.environ.get('DEPLOY_RUN_MEDIA_CATEGORY_HIERARCHY_MIGRATION') == '1'
 release_id = os.environ.get('DEPLOY_RELEASE_ID', '')
 
 local_files = []
@@ -223,6 +226,8 @@ if [ "$PUBLISH_BACKEND" = "1" ]; then
 fi
 
 __DATABASE_TASKS__
+
+__MEDIA_CATEGORY_HIERARCHY_MIGRATION__
 
 echo "[12/20] Optional question bank history cleanup"
 __QUESTION_BANK_HISTORY_STEP__
@@ -427,6 +432,14 @@ if os.environ.get('DEPLOY_RUN_ARTICLE_REVISION_INDEX') == '1':
     database_steps += '\nnode src/scripts/ensureArticleRevisionIndexes.js --apply'
     database_steps += '\nnode src/scripts/ensureArticleRevisionIndexes.js --verify'
 script = script.replace('__DATABASE_TASKS__', database_steps)
+if run_media_category_hierarchy_migration:
+    hierarchy_migration_steps = r'''echo "Apply personal media category hierarchy migration"
+npm run media-category-hierarchy:dry-run
+node src/scripts/migrateMediaCategoryHierarchy.js --apply --backup-dir="$RELEASE_DIR/mongodb-before/personal_fullstack_blog"
+npm run media-category-hierarchy:verify'''
+else:
+    hierarchy_migration_steps = "echo 'Media category hierarchy migration skipped; use -RunMediaCategoryHierarchyMigration when required'"
+script = script.replace('__MEDIA_CATEGORY_HIERARCHY_MIGRATION__', hierarchy_migration_steps)
 if os.environ.get('DEPLOY_RUN_FEEDBACK_MIGRATION') == '1':
     # 发布脚本已在替换后端前完成 mongodump；仅运行本次反馈需要的菜单与索引初始化。
     feedback_steps = r'''echo "Initialize feedback menus and indexes"

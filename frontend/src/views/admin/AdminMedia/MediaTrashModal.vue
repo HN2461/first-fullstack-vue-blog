@@ -63,7 +63,7 @@
           <template v-if="column.key === 'asset'">
             <div class="media-trash-file">
               <strong>{{ record.originalName }}</strong>
-              <span>{{ record.category || '未分类' }} · {{ formatFileSize(record.size) }}</span>
+              <span>{{ record.categoryPath || record.category || '未分类' }} · {{ formatFileSize(record.size) }}</span>
             </div>
           </template>
           <template v-else-if="column.key === 'deletedAt'">

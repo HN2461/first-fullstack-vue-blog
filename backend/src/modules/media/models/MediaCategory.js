@@ -13,6 +13,11 @@ const mediaCategorySchema = new mongoose.Schema(
       ref: 'User',
       default: null
     },
+    parentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'MediaCategory',
+      default: null
+    },
     system: {
       type: Boolean,
       default: false
@@ -45,7 +50,7 @@ const mediaCategorySchema = new mongoose.Schema(
   }
 )
 
-mediaCategorySchema.index({ owner: 1, name: 1 }, { unique: true })
+mediaCategorySchema.index({ owner: 1, parentId: 1, name: 1 }, { unique: true, name: 'owner_1_parentId_1_name_1' })
 mediaCategorySchema.index({ system: 1, sortOrder: 1, createdAt: 1 })
 
 mediaCategorySchema.methods.toSafeJSON = function toSafeJSON() {
@@ -53,6 +58,7 @@ mediaCategorySchema.methods.toSafeJSON = function toSafeJSON() {
     id: this._id.toString(),
     name: this.name,
     owner: this.owner?.toString?.() || null,
+    parentId: this.parentId?.toString?.() || null,
     system: this.system === true,
     builtinKey: this.builtinKey || '',
     accessMode: this.accessMode || 'public',

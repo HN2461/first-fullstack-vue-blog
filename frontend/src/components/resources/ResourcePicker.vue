@@ -4,7 +4,8 @@
       <BlogTable :columns="columns" :api-fn="load" :params="params" :page-size="12" :auto-load="false" ref="tableRef" :scroll="{ x: 600 }" height="min(48vh, 480px)" :show-column-setting="false">
         <template #toolbar><a-input-search v-model:value="keyword" placeholder="搜索文件名" allow-clear @search="search" /></template>
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'actions'">
+          <template v-if="column.key === 'category'">{{ record.categoryPath || record.category || '未分类' }}</template>
+          <template v-else-if="column.key === 'actions'">
             <a-button type="link" @click="preview = record">预览</a-button>
             <a-button type="link" :disabled="selectedIds.includes(record.id)" @click="select(record)">{{ selectedIds.includes(record.id) ? '已选择' : '选择' }}</a-button>
           </template>

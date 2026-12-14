@@ -17,10 +17,11 @@
         <strong>{{ folder.name }}</strong>
       </div>
       <div class="media-folder-card__meta">
-        <span>{{ folder.count || 0 }} 个资源</span>
+        <span>{{ folder.count || 0 }} 个资源<span v-if="folder.childCount"> · {{ folder.childCount }} 个子文件夹</span></span>
         <a-tag v-if="folder.system" class="media-folder-card__system-tag" :bordered="true" color="blue">系统</a-tag>
         <a-tag v-else-if="folder.accessMode === 'vault' || folder.builtinKey === 'vault'" class="media-folder-card__system-tag" :bordered="true" color="orange">密码保护</a-tag>
       </div>
+      <small v-if="folder.parentId" class="media-folder-card__path" :title="folder.path">{{ folder.path }}</small>
       <small class="media-folder-card__description" :title="folder.ownerName ? `归属：${folder.ownerName}` : (folder.description || '资源分类文件夹')">
         {{ folder.ownerName ? `归属：${folder.ownerName}` : (folder.description || '资源分类文件夹') }}
       </small>
@@ -121,7 +122,8 @@ const emit = defineEmits(['open'])
 }
 
 .media-folder-card__meta > span,
-.media-folder-card__description {
+.media-folder-card__description,
+.media-folder-card__path {
   overflow: hidden;
   color: var(--console-text-secondary);
   font-size: 12px;
@@ -137,6 +139,11 @@ const emit = defineEmits(['open'])
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
+}
+
+.media-folder-card__path {
+  color: var(--console-primary-strong);
+  font-size: 11px;
 }
 
 .media-folder-card__system-tag {

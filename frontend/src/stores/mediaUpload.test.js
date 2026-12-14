@@ -47,6 +47,22 @@ describe('global media upload queue', () => {
     expect(store.progress.percent).toBe(100)
   })
 
+  it('shows the complete category path while uploading with the leaf category identity', async () => {
+    const store = useMediaUploadStore()
+    store.open({
+      ownerId: 'user-1',
+      categoryOptions: [{ value: 'category-1', name: '截图', label: '项目甲 / 截图' }],
+      categoryId: 'category-1'
+    })
+    store.addFile(new File(['data'], 'nested.txt'))
+    uploadMediaFile.mockResolvedValueOnce({ id: 'media-nested' })
+
+    await store.start()
+
+    expect(store.categoryLabel).toBe('项目甲 / 截图')
+    expect(uploadMediaFile.mock.calls[0][2]).toMatchObject({ category: '截图', categoryId: 'category-1' })
+  })
+
   it('keeps successful files and only retries the failed file', async () => {
     const store = setup()
     uploadMediaFile.mockResolvedValueOnce({ id: 'media-a' }).mockRejectedValueOnce(new Error('断网'))

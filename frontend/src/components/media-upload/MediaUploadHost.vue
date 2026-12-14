@@ -23,7 +23,7 @@ watch(() => [authStore.user?.id || '', authStore.token || ''], ([id], [previousI
 watch(() => store.running, (running, wasRunning) => {
   if (running || !wasRunning || !store.ownerId || store.ownerId !== authStore.user?.id) return
   if (store.state === 'success') {
-    notification.success({ key: 'media-upload-result', message: '资源上传完成', description: `${store.successCount} 个文件已上传到「${store.categoryName}」`, onClick: () => store.open() })
+    notification.success({ key: 'media-upload-result', message: '资源上传完成', description: `${store.successCount} 个文件已上传到「${store.categoryLabel}」`, onClick: () => store.open() })
   } else if (store.state === 'error') {
     notification.warning({ key: 'media-upload-result', message: store.statusText, description: `已完成 ${store.successCount} 个，${store.remainingCount} 个未完成。点击查看并重试。`, onClick: () => store.open(), duration: 0 })
   }

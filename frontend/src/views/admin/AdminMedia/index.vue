@@ -51,7 +51,7 @@
           @inventory="inventoryModalVisible = true"
           @settings="openUploadSettings"
           @trash="openTrashModal"
-          @categories="categoryModalVisible = true"
+          @categories="openCategoryManager()"
           @shares="router.push('/console/manage/media-shares')"
           @thumbnail-cache="thumbnailCacheVisible = true"
         />
@@ -198,7 +198,7 @@
 
           <!-- 分类 -->
           <template v-else-if="column.key === 'category'">
-            <span class="media-category-label">{{ isMaskedVaultRecord(record) ? '密码箱' : (record.category || '未分类') }}</span>
+            <span class="media-category-label">{{ isMaskedVaultRecord(record) ? '密码箱' : (record.categoryPath || record.category || '未分类') }}</span>
           </template>
 
           <!-- 引用状态 -->
@@ -259,7 +259,7 @@
         @open-folder="openFolder"
         @back="backToFolderRoot"
         @upload="openUploadModal"
-        @manage-categories="categoryModalVisible = true"
+        @manage-categories="openCategoryManager($event)"
         @search="handleFolderSearch"
         @page-change="handleFolderPageChange"
         @selection-change="handleFolderSelectionChange"
@@ -375,31 +375,32 @@
             >
               <div class="media-category-item__info">
                 <div class="media-category-item__title">
-                  <strong>{{ item.name }}</strong>
+                  <strong :title="getMediaCategoryPath(item, categories)">{{ getMediaCategoryPath(item, categories) }}</strong>
                   <a-tag v-if="item.system" :bordered="false" color="blue">系统</a-tag>
                   <a-tag v-else-if="isVaultCategory(item)" :bordered="false" color="orange">内置密码箱</a-tag>
                   <a-tag v-else-if="!item.id" :bordered="false" color="orange">待归档</a-tag>
                 </div>
                 <p>{{ item.description || '未填写分类说明' }}</p>
-                <span>{{ item.count || 0 }} 个资源</span>
+                <span>{{ item.count || 0 }} 个资源 · {{ item.childCount || 0 }} 个子文件夹</span>
               </div>
               <a-space v-if="canEditCategory(item)" :size="2" class="media-category-item__actions">
                 <a-tooltip title="编辑分类">
                   <a-button
                     type="text"
                     size="small"
-                    :aria-label="`编辑分类 ${item.name}`"
+                    :aria-label="`编辑分类 ${getMediaCategoryPath(item, categories)}`"
                     @click="editCategory(item)"
                   >
                     <template #icon><EditOutlined /></template>
                   </a-button>
                 </a-tooltip>
-                <a-tooltip title="删除分类">
+                <a-tooltip :title="hasChildCategories(item) ? '请先移动或删除子文件夹' : '删除分类'">
                   <a-button
                     type="text"
                     size="small"
                     danger
-                    :aria-label="`删除分类 ${item.name}`"
+                    :disabled="hasChildCategories(item)"
+                      :aria-label="`删除分类 ${getMediaCategoryPath(item, categories)}`"
                     @click="removeCategory(item)"
                   >
                     <template #icon><DeleteOutlined /></template>
@@ -414,13 +415,24 @@
           <div class="media-category-panel__form-header">
             <div>
               <strong>{{ editingCategoryId ? '编辑自定义分类' : '新建自定义分类' }}</strong>
-              <span>系统分类由业务链路维护，不能修改或删除；密码箱是每个账号固定拥有的内置分类，只能在个人信息中设置或修改密码。</span>
+              <span>个人分类最多三层；含子文件夹的分类需先整理子目录再删除。系统分类由业务链路维护，密码箱在个人信息中管理。</span>
             </div>
             <a-button v-if="editingCategoryId" type="text" size="small" @click="resetCategoryDraft">取消编辑</a-button>
           </div>
           <a-form layout="vertical">
             <a-form-item label="分类名称">
               <a-input v-model:value="categoryDraft.name" placeholder="例如 项目截图 / 课程资料 / 接口示例" />
+            </a-form-item>
+            <a-form-item label="上级文件夹">
+              <a-select
+                v-model:value="categoryDraft.parentId"
+                allow-clear
+                show-search
+                option-filter-prop="label"
+                placeholder="根目录"
+                :options="categoryParentOptions"
+                @change="updateCategoryParent"
+              />
             </a-form-item>
             <a-form-item label="分类描述">
               <a-textarea v-model:value="categoryDraft.description" :rows="2" placeholder="可选，说明这个分类存放什么资源" />
@@ -528,7 +540,14 @@ import {
 } from '@/services/admin'
 import { useAdminActions } from '@/composables/useAdminUi'
 import { useAuthStore } from '@/stores/auth'
-import { getMovableMediaCategories, getUploadMediaCategories, getMediaActionRestrictions, getMediaCategoryQuery } from './mediaCategoryOptions'
+import {
+  getMediaCategoryParentOptions,
+  getMediaCategoryPath,
+  getMovableMediaCategories,
+  getUploadMediaCategories,
+  getMediaActionRestrictions,
+  getMediaCategoryQuery
+} from './mediaCategoryOptions'
 import { getMediaThumbnailUrl, hideFailedThumbnail } from './mediaThumbnailUrl'
 import { useMediaDownloads } from './useMediaDownloads'
 import { useMediaConfirm } from './useMediaConfirm'
@@ -620,7 +639,8 @@ let folderCategoryRequest = 0
 let deleteRiskRequest = 0
 const categoryDraft = ref({
   name: '',
-  description: ''
+  description: '',
+  parentId: null
 })
 const { runAction } = useAdminActions()
 const { confirmAction, cancelConfirmations } = useMediaConfirm()
@@ -680,19 +700,18 @@ const usageStatusOptions = [
   { label: '疑似未引用', value: 'unreferenced' }
 ]
 
-const categoryOptions = computed(() => {
-  return categories.value
-    .filter((item) => item.id)
-    .map((item) => ({
-    label: `${item.name}${item.count ? ` (${item.count})` : ''}`,
-    value: item.id,
-    name: item.name
-  }))
-})
-
 const filterCategoryOptions = computed(() => categories.value.map((item) => ({
-  label: `${item.name}${item.ownerName ? ` · ${item.ownerName}` : ''}${item.count ? ` (${item.count})` : ''}`,
+  label: `${getMediaCategoryPath(item, categories.value)}${item.ownerName ? ` · ${item.ownerName}` : ''}${item.count ? ` (${item.count})` : ''}`,
   value: item.id || item.name
+})))
+
+const categoryParentOptions = computed(() => getMediaCategoryParentOptions(
+  categories.value,
+  authStore.user?.id,
+  editingCategoryId.value
+).map((item) => ({
+  label: `${getMediaCategoryPath(item, categories.value)}${item.count ? ` (${item.count})` : ''}`,
+  value: item.id
 })))
 
 const categoryMoveOptions = computed(() => {
@@ -1209,7 +1228,11 @@ async function openUploadModal(category = '') {
     uploadStore.open({
       ownerId: authStore.user?.id,
       rules: uploadRules.value,
-      categoryOptions: available.map((item) => ({ value: item.id, name: item.name, label: item.name })),
+      categoryOptions: available.map((item) => ({
+        value: item.id,
+        name: item.name,
+        label: getMediaCategoryPath(item, categories.value)
+      })),
       categoryId: uploadCategoryId.value
     })
   } catch (error) {
@@ -1552,12 +1575,30 @@ async function handleTrashChanged() {
   tableRef.value?.refresh()
 }
 
-function resetCategoryDraft() {
+function resetCategoryDraft(parentId = null) {
   editingCategoryId.value = ''
   categoryDraft.value = {
     name: '',
-    description: ''
+    description: '',
+    parentId
   }
+}
+
+function openCategoryManager(parentId = null) {
+  const parent = getMediaCategoryParentOptions(
+    categories.value,
+    authStore.user?.id
+  ).find((item) => String(item.id) === String(parentId || ''))
+  resetCategoryDraft(parent?.id || null)
+  categoryModalVisible.value = true
+}
+
+function updateCategoryParent(value) {
+  categoryDraft.value.parentId = value || null
+}
+
+function hasChildCategories(category) {
+  return folderCategories.value.some((item) => String(item.parentId || '') === String(category.id))
 }
 
 function isVaultCategory(item) {
@@ -1577,7 +1618,8 @@ function editCategory(item) {
   editingCategoryId.value = item.id
   categoryDraft.value = {
     name: item.name,
-    description: item.description || ''
+    description: item.description || '',
+    parentId: item.parentId || null
   }
 }
 
@@ -1607,9 +1649,10 @@ async function submitCategory() {
 }
 
 function removeCategory(item) {
+  const path = getMediaCategoryPath(item, folderCategories.value)
   confirmAction({
     title: '删除资源分类',
-    content: `确认删除分类「${item.name}」？该分类下资源会归入你的“未分类”，原文件保留。`,
+    content: `确认删除分类「${path}」？该分类下资源会归入你的“未分类”，原文件保留。含子文件夹的分类需要先整理子文件夹。`,
     okText: '确认删除',
     okType: 'danger',
     async onOk() {

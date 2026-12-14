@@ -77,6 +77,7 @@ function maskLockedVaultMedia(items = [], actor) {
       url: '',
       kind: 'attachment',
       category: '密码箱',
+      categoryPath: '密码箱',
       fileClass: 'other',
       sha256: '',
       article: null,
@@ -95,6 +96,33 @@ function maskLockedVaultMedia(items = [], actor) {
         countByType: {}
       }
     }
+  })
+}
+
+async function attachMediaCategoryPaths(items = []) {
+  const pendingIds = [...new Set(items.map((item) => item.categoryId).filter((id) => mongoose.isObjectIdOrHexString(id)).map(String))]
+  const categories = new Map()
+  for (let depth = 0; pendingIds.length && depth < 3; depth += 1) {
+    const currentIds = pendingIds.splice(0)
+    const rows = await MediaCategory.find({ _id: { $in: currentIds } }).select('_id name parentId').lean()
+    for (const row of rows) {
+      categories.set(String(row._id), row)
+      const parentId = row.parentId?.toString?.() || ''
+      if (parentId && !categories.has(parentId)) pendingIds.push(parentId)
+    }
+  }
+
+  return items.map((item) => {
+    const path = []
+    const visited = new Set()
+    let currentId = String(item.categoryId || '')
+    while (currentId && categories.has(currentId) && !visited.has(currentId)) {
+      visited.add(currentId)
+      const category = categories.get(currentId)
+      path.unshift(category.name)
+      currentId = category.parentId?.toString?.() || ''
+    }
+    return { ...item, categoryPath: path.join(' / ') || item.category || '未分类' }
   })
 }
 
@@ -309,7 +337,7 @@ export async function listMedia(options = {}) {
     const skip = (page - 1) * pageSize
 
     return {
-      items: maskLockedVaultMedia(filtered.slice(skip, skip + pageSize), options.actor),
+      items: maskLockedVaultMedia(await attachMediaCategoryPaths(filtered.slice(skip, skip + pageSize)), options.actor),
       total: filtered.length,
       page,
       pageSize
@@ -327,7 +355,7 @@ export async function listMedia(options = {}) {
     Media.countDocuments(query)
   ])
 
-  const items = maskLockedVaultMedia(await attachMediaReferenceSummaries(media), options.actor)
+  const items = maskLockedVaultMedia(await attachMediaCategoryPaths(await attachMediaReferenceSummaries(media)), options.actor)
 
   return {
     items,

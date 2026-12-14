@@ -1,5 +1,83 @@
 const SYSTEM_CATEGORY_NAMES = ['用户头像', '简历照片', '讨论附件', '文章资源', '默认素材', '文章封面', '文章正文图片',
   '文章正文临时图片', '文章原始文档', '文章快照原始文档', '工作日志', '意见反馈', '历史未登记资源']
+const MAX_CATEGORY_DEPTH = 3
+
+/**
+ * 返回分类的完整目录路径，平面列表和历史虚拟分类仍显示原名称。
+ * @param {object} category 当前分类。
+ * @param {Array<object>} categories 当前账号可见的分类集合。
+ * @returns {string} 从根目录开始的分类路径。
+ * @throws {Error} 不执行外部操作，异常父级或循环关系按当前分类名称兜底。
+ */
+export function getMediaCategoryPath(category, categories = []) {
+  if (!category) return ''
+  const categoryById = new Map(categories.filter((item) => item.id).map((item) => [String(item.id), item]))
+  const path = []
+  const visited = new Set()
+  let current = category
+  while (current && !visited.has(String(current.id || current.name))) {
+    visited.add(String(current.id || current.name))
+    path.unshift(current.name)
+    current = current.parentId ? categoryById.get(String(current.parentId)) : null
+  }
+  return path.join(' / ')
+}
+
+/**
+ * 计算分类在个人目录树中的层级深度。
+ * @param {object} category 当前分类或父级分类。
+ * @param {Array<object>} categories 当前账号可见的分类集合。
+ * @returns {number} 根分类深度为 1，找不到父级时停止向上追溯。
+ * @throws {Error} 不执行外部操作。
+ */
+export function getMediaCategoryDepth(category, categories = []) {
+  const categoryById = new Map(categories.filter((item) => item.id).map((item) => [String(item.id), item]))
+  const visited = new Set()
+  let current = category
+  let depth = 0
+  while (current && !visited.has(String(current.id || current.name))) {
+    visited.add(String(current.id || current.name))
+    depth += 1
+    current = current.parentId ? categoryById.get(String(current.parentId)) : null
+  }
+  return depth
+}
+
+/**
+ * 获取用于创建或移动分类的个人父级选项，防止移动到自身或下级目录。
+ * @param {Array<object>} categories 当前账号可见的分类集合。
+ * @param {string} currentUserId 当前账号。
+ * @param {string} editingCategoryId 当前编辑分类编号。
+ * @returns {Array<object>} 可作为父目录的真实个人分类。
+ * @throws {Error} 不执行外部操作，服务端仍验证归属、循环和最大深度。
+ */
+export function getMediaCategoryParentOptions(categories = [], currentUserId = '', editingCategoryId = '') {
+  const excluded = new Set([String(editingCategoryId)])
+  const pending = [String(editingCategoryId)]
+  while (pending.length) {
+    const parentId = pending.shift()
+    for (const item of categories) {
+      if (item.parentId && String(item.parentId) === parentId && !excluded.has(String(item.id))) {
+        excluded.add(String(item.id))
+        pending.push(String(item.id))
+      }
+    }
+  }
+  const editingCategory = categories.find((item) => String(item.id) === String(editingCategoryId))
+  const editingDepth = editingCategory ? getMediaCategoryDepth(editingCategory, categories) : 0
+  let subtreeHeight = 1
+  if (editingCategory) {
+    for (const item of categories) {
+      if (String(item.id) !== String(editingCategoryId) && excluded.has(String(item.id))) {
+        subtreeHeight = Math.max(subtreeHeight, getMediaCategoryDepth(item, categories) - editingDepth + 1)
+      }
+    }
+  }
+  return categories.filter((item) => item.id && !item.virtual && !item.system &&
+    item.accessMode !== 'vault' && item.builtinKey !== 'vault' &&
+    String(item.owner || '') === String(currentUserId) && !excluded.has(String(item.id)) &&
+    getMediaCategoryDepth(item, categories) + subtreeHeight <= MAX_CATEGORY_DEPTH)
+}
 
 /**
  * 解释统一资源的手动操作限制，不把分类或上传人当作读取授权。
@@ -54,7 +132,16 @@ export function getMediaCategoryQuery(value, categories = []) {
   if (!value) return {}
   const category = categories.find((item) => String(item.id) === value || item.name === value)
   if (/^[a-f\d]{24}$/i.test(value)) {
-    return { categoryId: value, ...(category ? { category: category.name, ...(category.owner ? { categoryOwner: category.owner } : {}) } : {}) }
+    const sameName = category
+      ? categories.filter((item) => item.name === category.name && String(item.owner || '') === String(category.owner || '') && item.system === category.system)
+      : []
+    const legacyNameIsUnambiguous = sameName.length <= 1
+    return {
+      categoryId: value,
+      ...(category && legacyNameIsUnambiguous
+        ? { category: category.name, ...(category.owner ? { categoryOwner: category.owner } : {}) }
+        : {})
+    }
   }
   return { category: category?.name || value, ...(category?.owner ? { categoryOwner: category.owner } : {}) }
 }

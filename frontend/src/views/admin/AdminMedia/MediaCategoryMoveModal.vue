@@ -44,6 +44,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
+import { getMediaCategoryPath } from './mediaCategoryOptions'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -59,7 +60,7 @@ const isBatch = computed(() => props.selectedCount > 0)
 const categoryOptions = computed(() => props.categories
   .filter((item) => item.id)
   .map((item) => ({
-    label: item.description ? `${item.name} - ${item.description}` : item.name,
+    label: `${getMediaCategoryPath(item, props.categories)}${item.description ? ` - ${item.description}` : ''}`,
     value: item.id,
     name: item.name
   })))

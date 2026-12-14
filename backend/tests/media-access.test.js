@@ -399,6 +399,91 @@ describe('media access scope', () => {
       .expect(404)
   })
 
+  it('supports nested personal folders, sibling-scoped names, subtree counts, and safe deletion', async () => {
+    const createCategory = (data) => request(app)
+      .post('/api/admin/media/categories')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send(data)
+    const firstRoot = await createCategory({ name: '项目甲' }).expect(201)
+    const secondRoot = await createCategory({ name: '项目乙' }).expect(201)
+    const firstChild = await createCategory({ name: '截图', parentId: firstRoot.body.data.id }).expect(201)
+    const secondChild = await createCategory({ name: '截图', parentId: secondRoot.body.data.id }).expect(201)
+    const duplicateSibling = await createCategory({ name: '截图', parentId: firstRoot.body.data.id }).expect(409)
+    expect(duplicateSibling.body.code).toBe('MEDIA_CATEGORY_EXISTS')
+
+    const media = await createMedia(mediaManager, 'nested-folder.txt')
+    await Media.updateOne({ _id: media._id }, {
+      $set: { category: '截图', categoryId: firstChild.body.data.id, scene: 'admin-library' }
+    })
+
+    const categoriesResponse = await request(app)
+      .get('/api/admin/media/categories')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .expect(200)
+    const firstParent = categoriesResponse.body.data.find((item) => item.id === firstRoot.body.data.id)
+    const firstListedChild = categoriesResponse.body.data.find((item) => item.id === firstChild.body.data.id)
+    const secondListedChild = categoriesResponse.body.data.find((item) => item.id === secondChild.body.data.id)
+    expect(firstParent).toMatchObject({ parentId: null, count: 1, directCount: 0, childCount: 1 })
+    expect(firstListedChild).toMatchObject({ parentId: firstRoot.body.data.id, count: 1, directCount: 1 })
+    expect(secondListedChild).toMatchObject({ parentId: secondRoot.body.data.id, count: 0 })
+
+    const blockedDelete = await request(app)
+      .delete(`/api/admin/media/categories/${firstRoot.body.data.id}`)
+      .set('Authorization', `Bearer ${managerToken}`)
+      .expect(409)
+    expect(blockedDelete.body.code).toBe('MEDIA_CATEGORY_HAS_CHILDREN')
+
+    const file = await request(app)
+      .get('/api/admin/media')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .query({ categoryId: firstChild.body.data.id, category: '截图', categoryOwner: mediaManager._id.toString() })
+      .expect(200)
+    expect(file.body.data.items.map((item) => item.categoryPath)).toContain('项目甲 / 截图')
+  })
+
+  it('rejects category cycles, cross-owner parents, and nesting deeper than three levels', async () => {
+    const createCategory = (data) => request(app)
+      .post('/api/admin/media/categories')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send(data)
+    const root = await createCategory({ name: '层级根目录' }).expect(201)
+    const child = await createCategory({ name: '第二层', parentId: root.body.data.id }).expect(201)
+    const leaf = await createCategory({ name: '第三层', parentId: child.body.data.id }).expect(201)
+
+    const tooDeep = await createCategory({ name: '第四层', parentId: leaf.body.data.id }).expect(400)
+    expect(tooDeep.body.code).toBe('MEDIA_CATEGORY_DEPTH_LIMIT')
+
+    const cycle = await request(app)
+      .patch(`/api/admin/media/categories/${child.body.data.id}`)
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ parentId: leaf.body.data.id })
+      .expect(409)
+    expect(cycle.body.code).toBe('MEDIA_CATEGORY_CYCLE')
+
+    const otherOwner = await createMediaManager('media-manager-parent-owner')
+    const otherParent = await request(app)
+      .post('/api/admin/media/categories')
+      .set('Authorization', `Bearer ${signAccessToken(otherOwner)}`)
+      .send({ name: '他人目录' })
+      .expect(201)
+    const forbiddenParent = await createCategory({ name: '非法子目录', parentId: otherParent.body.data.id }).expect(404)
+    expect(forbiddenParent.body.code).toBe('MEDIA_CATEGORY_PARENT_NOT_FOUND')
+
+    const firstConcurrentRoot = await createCategory({ name: '并发目录甲' }).expect(201)
+    const secondConcurrentRoot = await createCategory({ name: '并发目录乙' }).expect(201)
+    const concurrentMoves = await Promise.all([
+      request(app)
+        .patch(`/api/admin/media/categories/${firstConcurrentRoot.body.data.id}`)
+        .set('Authorization', `Bearer ${managerToken}`)
+        .send({ parentId: secondConcurrentRoot.body.data.id }),
+      request(app)
+        .patch(`/api/admin/media/categories/${secondConcurrentRoot.body.data.id}`)
+        .set('Authorization', `Bearer ${managerToken}`)
+        .send({ parentId: firstConcurrentRoot.body.data.id })
+    ])
+    expect(concurrentMoves.map((response) => response.status).sort()).toEqual([200, 409])
+  })
+
   it('deleting a custom category only moves resources owned by its creator', async () => {
     const secondManager = await createMediaManager('media-manager-two')
     const secondToken = signAccessToken(secondManager)

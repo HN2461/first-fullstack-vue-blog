@@ -19,6 +19,7 @@ export const useMediaUploadStore = defineStore('mediaUpload', () => {
   const categoryOptions = ref([])
   const categoryId = ref(undefined)
   const categoryName = ref('默认素材')
+  const categoryLabel = ref('默认素材')
   const errorMessage = ref('')
   const state = ref('idle')
   const completedVersion = ref(0)
@@ -43,7 +44,9 @@ export const useMediaUploadStore = defineStore('mediaUpload', () => {
   function updateCategory(id) {
     if (started.value) return
     categoryId.value = id
-    categoryName.value = categoryOptions.value.find((option) => option.value === id)?.name || '默认素材'
+    const option = categoryOptions.value.find((item) => item.value === id)
+    categoryName.value = option?.name || '默认素材'
+    categoryLabel.value = option?.label || option?.name || '默认素材'
   }
 
   function open(options = {}) {
@@ -228,11 +231,13 @@ export const useMediaUploadStore = defineStore('mediaUpload', () => {
     errorMessage.value = ''
     categoryOptions.value = []
     categoryId.value = undefined
+    categoryName.value = '默认素材'
+    categoryLabel.value = '默认素材'
     refreshProgress()
   }
 
   return {
-    tasks, modalOpen, running, clearing, started, ownerId, rules, categoryOptions, categoryId, categoryName,
+    tasks, modalOpen, running, clearing, started, ownerId, rules, categoryOptions, categoryId, categoryName, categoryLabel,
     errorMessage, state, progress, completedVersion, totalSize, successCount, failedCount, remainingCount,
     currentTask, hasHistory, statusText, updateCategory, open, addFile, removeFile, start, pause, cancel, clear, resetForUser
   }

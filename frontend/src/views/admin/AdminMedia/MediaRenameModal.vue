@@ -17,7 +17,7 @@
         <span>当前资源</span>
         <strong>{{ record.originalName }}</strong>
       </div>
-      <a-tag :bordered="false" color="blue">{{ record.category || '未分类' }}</a-tag>
+      <a-tag :bordered="false" color="blue">{{ record.categoryPath || record.category || '未分类' }}</a-tag>
     </div>
     <a-form layout="vertical">
       <a-form-item label="资源名称">

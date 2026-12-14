@@ -20,7 +20,7 @@
         <div class="media-preview-workspace__toolbar" role="toolbar" aria-label="资源预览操作">
           <div class="media-preview-workspace__summary">
             <span>{{ formatFileSize(record.size) }}</span>
-            <span>{{ record.category || '未分类' }}</span>
+            <span>{{ record.categoryPath || record.category || '未分类' }}</span>
           </div>
           <div class="media-preview-workspace__commands">
             <template v-if="previewType === 'image'">
@@ -209,7 +209,7 @@
           <dl class="media-preview-inspector__list">
             <div><dt>文件类型</dt><dd>{{ fileTypeDescription }}</dd></div>
             <div v-if="previewType === 'image' && imageNaturalSize"><dt>图片尺寸</dt><dd>{{ imageNaturalSize.width }} × {{ imageNaturalSize.height }} px</dd></div>
-            <div><dt>资源分类</dt><dd>{{ record.category || '未分类' }}</dd></div>
+            <div><dt>资源分类</dt><dd>{{ record.categoryPath || record.category || '未分类' }}</dd></div>
             <div><dt>文件大小</dt><dd>{{ formatFileSize(record.size) }}</dd></div>
             <div><dt>上传时间</dt><dd>{{ formatDate(record.createdAt) }}</dd></div>
           </dl>

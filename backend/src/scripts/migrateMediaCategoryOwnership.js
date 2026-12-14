@@ -67,6 +67,9 @@ async function buildMigrationPlan() {
     loadMediaGroups(),
     findFallbackOwner()
   ])
+  if (existingCategories.some((item) => item.parentId)) {
+    throw new Error('检测到嵌套资源分类，历史归属迁移不支持重建目录树，已停止以保护现有分类。')
+  }
   const planned = new Map()
   const plannedKeys = new Map()
   const assignedExistingIds = new Set()
@@ -170,8 +173,8 @@ function isLegacyNameIndex(index) {
 
 function isOwnershipIndex(index) {
   const keys = Object.entries(index.key || {})
-  return index.unique === true && keys.length === 2 && keys[0][0] === 'owner' && keys[0][1] === 1 &&
-    keys[1][0] === 'name' && keys[1][1] === 1
+  return index.unique === true && keys.length === 3 && keys[0][0] === 'owner' && keys[0][1] === 1 &&
+    keys[1][0] === 'parentId' && keys[1][1] === 1 && keys[2][0] === 'name' && keys[2][1] === 1
 }
 
 async function verifyMigration() {
@@ -208,7 +211,7 @@ async function verifyMigration() {
     }),
     MediaCategory.countDocuments({ system: { $ne: true }, owner: null }),
     MediaCategory.aggregate([
-      { $group: { _id: { owner: '$owner', name: '$name' }, count: { $sum: 1 } } },
+      { $group: { _id: { owner: '$owner', parentId: { $ifNull: ['$parentId', null] }, name: '$name' }, count: { $sum: 1 } } },
       { $match: { count: { $gt: 1 } } },
       { $count: 'count' }
     ]),
@@ -221,7 +224,7 @@ async function verifyMigration() {
     crossOwnerCategoryReferences: ownershipRows[0]?.count || 0,
     invalidSystemCategories: invalidSystem,
     invalidCustomCategories: invalidCustom,
-    duplicateOwnerNames: duplicates[0]?.count || 0,
+    duplicateSiblingNames: duplicates[0]?.count || 0,
     legacyNameIndex: indexes.some(isLegacyNameIndex),
     ownershipIndex: indexes.some(isOwnershipIndex)
   }
@@ -273,13 +276,13 @@ async function applyMigration(plan) {
   }
 
   const refreshedIndexes = await listIndexes()
-  const ownershipIndex = refreshedIndexes.find((item) => item.name === 'owner_1_name_1')
+  const ownershipIndex = refreshedIndexes.find((item) => item.name === 'owner_1_name_1' || item.name === 'owner_1_parentId_1_name_1')
   if (ownershipIndex && !isOwnershipIndex(ownershipIndex)) {
     await MediaCategory.collection.dropIndex(ownershipIndex.name)
   }
-  await MediaCategory.collection.createIndex({ owner: 1, name: 1 }, {
+  await MediaCategory.collection.createIndex({ owner: 1, parentId: 1, name: 1 }, {
     unique: true,
-    name: 'owner_1_name_1'
+    name: 'owner_1_parentId_1_name_1'
   })
   await MediaCategory.collection.createIndex({ system: 1, sortOrder: 1, createdAt: 1 }, {
     name: 'system_1_sortOrder_1_createdAt_1'

@@ -4,7 +4,7 @@
       <div class="media-upload-indicator__panel">
         <TransferProgressPanel
           :title="store.statusText"
-          :subtitle="`${store.categoryName} · 已完成 ${store.successCount}/${store.tasks.length}`"
+          :subtitle="`${store.categoryLabel} · 已完成 ${store.successCount}/${store.tasks.length}`"
           v-bind="store.progress"
           :status="store.state"
           :status-text="store.statusText"

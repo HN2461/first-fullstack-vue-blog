@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { getMovableMediaCategories, getUploadMediaCategories, getMediaCategoryQuery, getMediaActionRestrictions } from './mediaCategoryOptions'
+import {
+  getMovableMediaCategories,
+  getUploadMediaCategories,
+  getMediaCategoryQuery,
+  getMediaCategoryPath,
+  getMediaCategoryDepth,
+  getMediaCategoryParentOptions,
+  getMediaActionRestrictions
+} from './mediaCategoryOptions'
 
 const categories = [
   { id: 'system', name: '默认素材', system: true },
@@ -28,6 +36,28 @@ describe('初代页面的统一资源规则适配', () => {
     const other = { id: 'legacy:222222222222222222222222:项目', name: '项目', owner: '222222222222222222222222' }
     expect(getMediaCategoryQuery(own.id, [own, other])).toEqual({ categoryId: own.id, category: '项目', categoryOwner: own.owner })
     expect(getMediaCategoryQuery(other.id, [own, other])).toEqual({ category: '项目', categoryOwner: other.owner })
+  })
+  it('分类路径用于区分嵌套同名目录，重复名称时不把旧名称资源混入两个目录', () => {
+    const folders = [
+      { id: '111111111111111111111111', name: '项目甲', owner: 'user-a' },
+      { id: '222222222222222222222222', name: '项目乙', owner: 'user-a' },
+      { id: '333333333333333333333333', name: '截图', parentId: '111111111111111111111111', owner: 'user-a' },
+      { id: '444444444444444444444444', name: '截图', parentId: '222222222222222222222222', owner: 'user-a' }
+    ]
+    expect(getMediaCategoryPath(folders[2], folders)).toBe('项目甲 / 截图')
+    expect(getMediaCategoryDepth(folders[2], folders)).toBe(2)
+    expect(getMediaCategoryQuery(folders[2].id, folders)).toEqual({ categoryId: folders[2].id })
+  })
+  it('父级候选排除当前分类和全部下级目录，并保留其他账号隔离', () => {
+    const folders = [
+      { id: 'root-a', name: '甲', owner: 'user-a' },
+      { id: 'child-a', name: '乙', owner: 'user-a', parentId: 'root-a' },
+      { id: 'grandchild-a', name: '丙', owner: 'user-a', parentId: 'child-a' },
+      { id: 'root-b', name: '丁', owner: 'user-a' },
+      { id: 'other-owner', name: '戊', owner: 'user-b' }
+    ]
+    expect(getMediaCategoryParentOptions(folders, 'user-a', 'child-a').map((item) => item.id)).toEqual(['root-a', 'root-b'])
+    expect(getMediaCategoryParentOptions(folders, 'user-a').map((item) => item.id)).toEqual(['root-a', 'child-a', 'root-b'])
   })
   it('业务与历史系统文件禁止移动，仍有使用位置的文件受到删除保护', () => {
     for (const record of [{ systemManaged: true }, { category: '文章原始文档' }, { scene: 'article-content' }, { scene: 'resume-photo' }]) {

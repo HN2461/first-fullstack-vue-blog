@@ -6,11 +6,19 @@
           <FolderOutlined />
           <span>全部资源</span>
         </button>
-        <template v-if="activeFolder">
+        <template v-for="(folder, index) in activeFolderPath" :key="folder.id">
           <RightOutlined class="media-folder-browser__separator" />
-          <div class="media-folder-browser__current-folder">
-            <strong :title="activeFolder.name">{{ activeFolder.name }}</strong>
-            <span>{{ total }} 个资源<span v-if="activeFolder.ownerName"> · {{ activeFolder.ownerName }}</span></span>
+          <button
+            v-if="index < activeFolderPath.length - 1"
+            type="button"
+            class="media-folder-browser__crumb"
+            @click="emit('open-folder', folder)"
+          >
+            <span>{{ folder.name }}</span>
+          </button>
+          <div v-else class="media-folder-browser__current-folder">
+            <strong :title="getMediaCategoryPath(folder, categories)">{{ folder.name }}</strong>
+            <span>{{ total }} 个当前目录资源 · {{ visibleChildFolders.length }} 个子文件夹<span v-if="activeFolder.ownerName"> · {{ activeFolder.ownerName }}</span></span>
           </div>
         </template>
       </div>
@@ -99,6 +107,19 @@
     </div>
 
     <template v-else>
+      <section v-if="visibleChildFolders.length || canManageCurrentFolder" class="media-folder-browser__children">
+        <div class="media-folder-browser__section-heading">
+          <div>
+            <strong>子文件夹</strong>
+            <span>{{ visibleChildFolders.length }} 个文件夹</span>
+          </div>
+          <a-button v-if="canManageCurrentFolder" type="link" size="small" @click="emit('manage-categories', activeFolder.id)">新建子文件夹</a-button>
+        </div>
+        <div v-if="visibleChildFolders.length" class="media-folder-browser__folder-grid">
+          <MediaFolderCard v-for="folder in visibleChildFolders" :key="folder.id" :folder="folder" @open="openFolder" />
+        </div>
+        <a-empty v-else class="media-folder-browser__empty" description="当前文件夹还没有子文件夹" />
+      </section>
       <div v-if="selectedKeys.length" class="media-folder-browser__selection-heading">
         <div class="media-folder-browser__selection-scope">
           <a-button
@@ -148,7 +169,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { CheckSquareOutlined, FolderOutlined, RightOutlined, UploadOutlined } from '@ant-design/icons-vue'
-import { getMediaActionRestrictions } from './mediaCategoryOptions'
+import { getMediaActionRestrictions, getMediaCategoryPath } from './mediaCategoryOptions'
 import MediaBatchActions from './MediaBatchActions.vue'
 import MediaFileGrid from './MediaFileGrid.vue'
 import MediaFolderCard from './MediaFolderCard.vue'
@@ -196,6 +217,25 @@ const activeFolder = computed(() => props.categories.find((item) => (
 const isVaultCategory = (item) => item?.accessMode === 'vault' || item?.builtinKey === 'vault'
 const customFolders = computed(() => props.categories.filter((item) => !item.system && item.id && !isVaultCategory(item)))
 const systemFolders = computed(() => props.categories.filter((item) => item.system || !item.id || isVaultCategory(item)))
+const activeFolderPath = computed(() => {
+  if (!activeFolder.value) return []
+  const categoryById = new Map(props.categories.filter((item) => item.id).map((item) => [String(item.id), item]))
+  const path = []
+  const visited = new Set()
+  let current = activeFolder.value
+  while (current && !visited.has(String(current.id || current.name))) {
+    visited.add(String(current.id || current.name))
+    path.unshift(current)
+    current = current.parentId ? categoryById.get(String(current.parentId)) : null
+  }
+  return path
+})
+const childFolders = computed(() => customFolders.value.filter((item) => (
+  String(item.parentId || '') === String(activeFolder.value?.id || '') && Boolean(activeFolder.value)
+)))
+const canManageCurrentFolder = computed(() => Boolean(activeFolder.value &&
+  !activeFolder.value.virtual && !activeFolder.value.system && !isVaultCategory(activeFolder.value) &&
+  String(activeFolder.value.owner || '') === String(props.currentUserId || '')))
 const selectedItems = computed(() => props.items.filter((item) => props.selectedKeys.map(String).includes(String(item.id))))
 const moveBlocked = computed(() => selectedItems.value.some((item) => getMediaActionRestrictions(item).moveReason))
 const deleteBlocked = computed(() => selectedItems.value.some((item) => getMediaActionRestrictions(item).deleteReason))
@@ -209,9 +249,17 @@ const canUploadCurrentFolder = computed(() => (
     )
   )
 ))
-const folderMatchesKeyword = (item) => !props.keyword || String(item.name || '').toLowerCase().includes(props.keyword.toLowerCase())
-const visibleCustomFolders = computed(() => customFolders.value.filter(folderMatchesKeyword))
-const visibleSystemFolders = computed(() => systemFolders.value.filter(folderMatchesKeyword))
+const folderMatchesKeyword = (item) => !props.keyword || getMediaCategoryPath(item, props.categories).toLowerCase().includes(props.keyword.toLowerCase())
+const visibleCustomFolders = computed(() => customFolders.value
+  .filter((item) => props.keyword || !item.parentId)
+  .filter(folderMatchesKeyword)
+  .map((item) => ({ ...item, path: getMediaCategoryPath(item, props.categories) })))
+const visibleSystemFolders = computed(() => systemFolders.value
+  .filter((item) => !item.parentId)
+  .filter(folderMatchesKeyword))
+const visibleChildFolders = computed(() => childFolders.value
+  .filter(folderMatchesKeyword)
+  .map((item) => ({ ...item, path: getMediaCategoryPath(item, props.categories) })))
 
 watch(() => props.keyword, (value) => {
   keywordDraft.value = value
@@ -309,6 +357,11 @@ function openFolder(folder) {
   font-size: 13px;
 }
 
+button.media-folder-browser__crumb:hover {
+  color: var(--console-primary-strong);
+  text-decoration: underline;
+}
+
 .media-folder-browser__separator {
   color: var(--console-text-secondary);
   font-size: 11px;
@@ -371,6 +424,17 @@ function openFolder(folder) {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 12px;
+}
+
+.media-folder-browser__children {
+  display: flex;
+  min-height: 0;
+  max-height: min(36vh, 320px);
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .media-folder-browser__empty {
