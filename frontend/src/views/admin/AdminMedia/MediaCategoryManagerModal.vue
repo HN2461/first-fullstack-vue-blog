@@ -32,10 +32,12 @@
           </a-tooltip>
         </div>
         <a-empty v-if="!categoryTree.length" class="media-category-manager__empty" description="暂无文件夹" />
-        <div v-else class="media-category-manager__tree-scroll">
+        <div v-else ref="treeScrollElement" class="media-category-manager__tree-scroll">
           <a-tree
             class="media-category-manager__tree"
             block-node
+            :height="treeHeight || undefined"
+            :item-height="36"
             :tree-data="categoryTree"
             :field-names="{ title: 'name', key: 'id', children: 'children' }"
             :selected-keys="selectedCategoryId ? [selectedCategoryId] : []"
@@ -174,7 +176,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue'
 import { message } from 'ant-design-vue'
 import {
   DeleteOutlined,
@@ -202,10 +204,13 @@ const props = defineProps({
 const emit = defineEmits(['update:open', 'create', 'update', 'delete', 'guide'])
 const selectedCategoryId = ref('')
 const expandedCategoryIds = ref([])
+const treeScrollElement = ref(null)
+const treeHeight = ref(0)
 const formMode = ref('')
 const editingCategoryId = ref('')
 const draft = ref({ name: '', description: '', parentId: null })
 const pendingSave = ref(null)
+let treeResizeObserver
 
 const categoryTree = computed(() => buildCategoryTree(props.categories))
 const selectedCategory = computed(() => props.categories.find((item) => String(item.id) === selectedCategoryId.value) || null)
@@ -220,6 +225,46 @@ const parentOptions = computed(() => getMediaCategoryParentOptions(
 const draftParentPath = computed(() => {
   const parent = props.categories.find((item) => String(item.id) === String(draft.value.parentId || ''))
   return parent ? getMediaCategoryPath(parent, props.categories) : '根目录'
+})
+
+function updateTreeHeight() {
+  treeHeight.value = Math.floor(treeScrollElement.value?.clientHeight || 0)
+}
+
+function observeTreeContainer() {
+  if (!treeScrollElement.value) return
+  updateTreeHeight()
+
+  if (typeof ResizeObserver !== 'undefined' && !treeResizeObserver) {
+    treeResizeObserver = new ResizeObserver(updateTreeHeight)
+    treeResizeObserver.observe(treeScrollElement.value)
+  }
+}
+
+onMounted(() => {
+  observeTreeContainer()
+  if (typeof ResizeObserver === 'undefined') window.addEventListener('resize', updateTreeHeight)
+})
+
+onBeforeUnmount(() => {
+  treeResizeObserver?.disconnect()
+  window.removeEventListener('resize', updateTreeHeight)
+})
+
+watch(() => props.open, async (open) => {
+  if (!open) return
+  await nextTick()
+  observeTreeContainer()
+})
+
+watch(() => categoryTree.value.length, async (count) => {
+  if (!count) {
+    treeResizeObserver?.disconnect()
+    treeResizeObserver = null
+    return
+  }
+  await nextTick()
+  observeTreeContainer()
 })
 
 watch(() => [props.open, props.initialParentId], ([open, parentId]) => {
@@ -412,15 +457,14 @@ function submitForm() {
 }
 
 .media-category-manager__tree {
-  overflow: visible;
+  display: block;
+  width: 100%;
 }
 
 .media-category-manager__tree-scroll {
   min-height: 0;
   flex: 1 1 auto;
-  overflow-x: hidden;
-  overflow-y: auto;
-  scrollbar-width: thin;
+  overflow: hidden;
 }
 
 .media-category-manager__tree :deep(.ant-tree-treenode) {

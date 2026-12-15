@@ -24,7 +24,11 @@ function createButtonStub() {
 
 function createTreeStub() {
   return defineComponent({
-    props: { treeData: { type: Array, default: () => [] } },
+    props: {
+      treeData: { type: Array, default: () => [] },
+      height: Number,
+      itemHeight: Number
+    },
     emits: ['select', 'expand'],
     setup(props, { emit, slots }) {
       function renderNodes(nodes = []) {
@@ -33,7 +37,11 @@ function createTreeStub() {
           ...renderNodes(node.children)
         ]))
       }
-      return () => h('div', { class: 'test-category-tree' }, renderNodes(props.treeData))
+      return () => h('div', {
+        class: 'test-category-tree',
+        'data-height': props.height,
+        'data-item-height': props.itemHeight
+      }, renderNodes(props.treeData))
     }
   })
 }
@@ -86,6 +94,7 @@ function mountModal(props, handlers = {}) {
 afterEach(() => {
   app?.unmount()
   host?.remove()
+  vi.unstubAllGlobals()
 })
 
 describe('文件夹管理弹窗', () => {
@@ -148,5 +157,34 @@ describe('文件夹管理弹窗', () => {
 
     expect(host.textContent).toContain('新建子文件夹')
     expect(host.textContent).toContain('位置：项目资料')
+  })
+
+  it('将左侧树的可用高度传给树组件作为内部滚动视口', async () => {
+    let onResize
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback) {
+        onResize = callback
+      }
+
+      observe() {}
+      disconnect() {}
+    })
+
+    const host = mountModal({
+      open: true,
+      initialParentId: '',
+      currentUserId: 'admin',
+      categories: [{ id: 'folder', name: '项目资料', owner: 'admin' }],
+      saveVersion: 0,
+      submitting: false
+    })
+    const scrollElement = host.querySelector('.media-category-manager__tree-scroll')
+    Object.defineProperty(scrollElement, 'clientHeight', { configurable: true, value: 280 })
+
+    onResize()
+    await nextTick()
+
+    expect(host.querySelector('.test-category-tree').dataset.height).toBe('280')
+    expect(host.querySelector('.test-category-tree').dataset.itemHeight).toBe('36')
   })
 })
