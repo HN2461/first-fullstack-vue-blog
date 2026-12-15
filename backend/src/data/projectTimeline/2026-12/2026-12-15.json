@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-15",
+  "source": "collaboration_daily",
+  "records": [
+    {
+      "id": "haonan-online-certificate-renewal",
+      "title": "续期并部署 haonan.online HTTPS 证书",
+      "detail": "1. 核对新证书覆盖 haonan.online 和 www.haonan.online，有效期为 2026-12-15 至 2027-03-14；验证证书链签名及证书与私钥配对。2. 在服务器备份旧证书和私钥，将新文件部署到 Nginx 配置路径并设置证书 644、私钥 600 权限，通过 nginx -t 后重载 Nginx。3. 从公网验证两个域名均提供新证书，TLS 校验通过，网站首页和 /api/health 均返回 200。",
+      "occurredAt": "2026-12-15T20:51:12+08:00",
+      "category": "部署发布"
+    },
+    {
+      "id": "media-folder-navigation-and-management",
+      "title": "优化资源文件夹浏览和层级管理",
+      "detail": "1. 子文件夹改为独立可折叠侧栏，侧栏列表内部滚动，窄视口默认折叠，资源区保持独立可用空间；目录名称最多显示两行，资源数单独分行。根目录文件夹卡片将资源数与子文件夹数分开显示。2. 分类管理改为层级树与详情操作面板，新建和编辑时才显示表单；从当前目录创建子文件夹会预选并展示父目录路径。3. 增加分类树层级和子文件夹创建入口测试；前端全量测试及生产构建通过。",
+      "occurredAt": "2026-12-15T21:51:00+08:00",
+      "category": "功能更新"
+    }
+  ]
+}

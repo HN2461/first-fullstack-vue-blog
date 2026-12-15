@@ -1,7 +1,7 @@
 <template>
   <article
     class="media-folder-card"
-    :class="{ 'is-system': folder.system, 'is-compact': compact }"
+    :class="{ 'is-system': folder.system }"
     role="button"
     tabindex="0"
     @click="emit('open', folder)"
@@ -17,7 +17,8 @@
         <strong>{{ folder.name }}</strong>
       </div>
       <div class="media-folder-card__meta">
-        <span>{{ folder.count || 0 }} 个资源<span v-if="folder.childCount"> · {{ folder.childCount }} 个子文件夹</span></span>
+        <span>{{ folder.count || 0 }} 个资源</span>
+        <span v-if="folder.childCount">{{ folder.childCount }} 个子文件夹</span>
         <a-tag v-if="folder.system" class="media-folder-card__system-tag" :bordered="true" color="blue">系统</a-tag>
         <a-tag v-else-if="folder.accessMode === 'vault' || folder.builtinKey === 'vault'" class="media-folder-card__system-tag" :bordered="true" color="orange">密码保护</a-tag>
       </div>
@@ -37,10 +38,6 @@ defineProps({
   folder: {
     type: Object,
     required: true
-  },
-  compact: {
-    type: Boolean,
-    default: false
   }
 })
 
@@ -75,15 +72,6 @@ const emit = defineEmits(['open'])
   background: var(--console-surface-muted);
 }
 
-.media-folder-card.is-compact {
-  align-items: center;
-  min-height: 62px;
-  height: 62px;
-  flex: 0 0 208px;
-  gap: 9px;
-  padding: 7px 10px;
-}
-
 .media-folder-card__icon {
   display: grid;
   place-items: center;
@@ -99,13 +87,6 @@ const emit = defineEmits(['open'])
 .media-folder-card.is-system .media-folder-card__icon {
   color: var(--console-text-secondary);
   background: var(--console-surface);
-}
-
-.media-folder-card.is-compact .media-folder-card__icon {
-  width: 30px;
-  height: 30px;
-  flex-basis: 30px;
-  font-size: 16px;
 }
 
 .media-folder-card__body {
@@ -133,22 +114,16 @@ const emit = defineEmits(['open'])
   overflow-wrap: anywhere;
 }
 
-.media-folder-card.is-compact .media-folder-card__title strong {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .media-folder-card__meta {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
+  row-gap: 4px;
   min-width: 0;
   margin-top: 3px;
 }
 
-.media-folder-card__meta > span,
 .media-folder-card__description,
 .media-folder-card__path {
   overflow: hidden;
@@ -159,17 +134,12 @@ const emit = defineEmits(['open'])
   white-space: nowrap;
 }
 
-.media-folder-card.is-compact .media-folder-card__path,
-.media-folder-card.is-compact .media-folder-card__description {
-  display: none;
-}
-
-.media-folder-card.is-compact .media-folder-card__meta {
-  margin-top: 0;
-}
-
-.media-folder-card.is-compact .media-folder-card__meta > span {
-  font-size: 11px;
+.media-folder-card__meta > span {
+  flex: 0 0 auto;
+  color: var(--console-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
 }
 
 .media-folder-card__description {
@@ -202,7 +172,4 @@ const emit = defineEmits(['open'])
   font-size: 12px;
 }
 
-.media-folder-card.is-compact .media-folder-card__arrow {
-  margin-top: 0;
-}
 </style>

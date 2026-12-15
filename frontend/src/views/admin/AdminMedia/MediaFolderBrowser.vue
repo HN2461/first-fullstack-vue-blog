@@ -120,73 +120,106 @@
     </div>
 
     <template v-else>
-      <section
-        v-if="visibleChildFolders.length"
-        class="media-folder-browser__children"
-        :class="{ 'is-folder-only': !items.length && !loading }"
-      >
-        <div class="media-folder-browser__children-label">
-          <FolderOutlined />
-          <span>子文件夹</span>
-          <span class="media-folder-browser__children-count">{{ visibleChildFolders.length }}</span>
+      <div class="media-folder-layout">
+        <aside v-if="visibleChildFolders.length" class="media-folder-sidebar" :class="{ 'is-collapsed': sidebarCollapsed }">
+          <div class="media-folder-sidebar__header">
+            <template v-if="!sidebarCollapsed">
+              <FolderOutlined aria-hidden="true" />
+              <strong>子文件夹</strong>
+              <span>{{ visibleChildFolders.length }}</span>
+            </template>
+            <a-tooltip :title="sidebarCollapsed ? '展开子文件夹' : '收起子文件夹'">
+              <a-button
+                type="text"
+                size="small"
+                :aria-label="sidebarCollapsed ? '展开子文件夹' : '收起子文件夹'"
+                @click="sidebarCollapsed = !sidebarCollapsed"
+              >
+                <template #icon>
+                  <MenuUnfoldOutlined v-if="sidebarCollapsed" />
+                  <MenuFoldOutlined v-else />
+                </template>
+              </a-button>
+            </a-tooltip>
+          </div>
+          <nav class="media-folder-sidebar__list" :aria-label="`子文件夹，共 ${visibleChildFolders.length} 个`">
+            <a-tooltip
+              v-for="folder in visibleChildFolders"
+              :key="folder.id"
+              :title="sidebarCollapsed ? `${folder.name} · ${folder.count || 0} 个资源` : ''"
+              placement="right"
+            >
+              <button
+                type="button"
+                class="media-folder-sidebar__item"
+                :class="{ 'is-collapsed': sidebarCollapsed }"
+                :aria-label="`打开子文件夹 ${folder.name}，${folder.count || 0} 个资源`"
+                @click="openFolder(folder)"
+              >
+                <FolderOpenOutlined aria-hidden="true" />
+                <span v-if="!sidebarCollapsed" class="media-folder-sidebar__item-text">
+                  <strong :title="folder.name">{{ folder.name }}</strong>
+                  <small>{{ folder.count || 0 }} 个资源</small>
+                </span>
+              </button>
+            </a-tooltip>
+          </nav>
+        </aside>
+
+        <div class="media-folder-content">
+          <div v-if="selectedKeys.length" class="media-folder-browser__selection-heading">
+            <div class="media-folder-browser__selection-scope">
+              <a-button
+                v-if="items.length"
+                size="small"
+                type="default"
+                @click="toggleSelectAll"
+              >
+                <template #icon><CheckSquareOutlined /></template>
+                {{ allItemsSelected ? '取消全选' : '全选当前页' }}
+              </a-button>
+            </div>
+            <MediaBatchActions
+              :count="selectedKeys.length"
+              :share-disabled="selectedItems.some((item) => ['private', 'vault'].includes(item.accessScope))"
+              :can-manage-shares="canManageShares"
+              :move-disabled="moveBlocked"
+              :delete-disabled="deleteBlocked"
+              @download="emit('batch-download')"
+              @move="emit('batch-move')"
+              @share="emit('batch-share')"
+              @delete="emit('batch-delete')"
+              @clear="emit('clear-selection')"
+            />
+          </div>
+          <MediaFileGrid
+            v-if="items.length || loading || !visibleChildFolders.length"
+            :items="items"
+            :loading="loading"
+            :total="total"
+            :page="page"
+            :page-size="pageSize"
+            :selected-keys="selectedKeys"
+            :vault-details-visible="true"
+            @page-change="emit('page-change', $event)"
+            @selection-change="handleSelectionChange"
+            @view="emit('view', $event)"
+            @download="emit('download', $event)"
+            @rename="emit('rename', $event)"
+            @move="emit('move', $event)"
+            @references="emit('references', $event)"
+            @delete="emit('delete', $event)"
+          />
+          <a-empty v-else class="media-folder-content__empty" description="当前文件夹暂无资源，请从左侧选择子文件夹或上传资源" />
         </div>
-        <div v-if="!items.length && !loading" class="media-folder-browser__children-grid">
-          <MediaFolderCard v-for="folder in visibleChildFolders" :key="folder.id" :folder="folder" @open="openFolder" />
-        </div>
-        <div v-else class="media-folder-browser__children-strip">
-          <MediaFolderCard v-for="folder in visibleChildFolders" :key="folder.id" compact :folder="folder" @open="openFolder" />
-        </div>
-      </section>
-      <div v-if="selectedKeys.length" class="media-folder-browser__selection-heading">
-        <div class="media-folder-browser__selection-scope">
-          <a-button
-            v-if="items.length"
-            size="small"
-            type="default"
-            @click="toggleSelectAll"
-          >
-            <template #icon><CheckSquareOutlined /></template>
-            {{ allItemsSelected ? '取消全选' : '全选当前页' }}
-          </a-button>
-        </div>
-        <MediaBatchActions
-          :count="selectedKeys.length"
-          :share-disabled="selectedItems.some((item) => ['private', 'vault'].includes(item.accessScope))"
-          :can-manage-shares="canManageShares"
-          :move-disabled="moveBlocked"
-          :delete-disabled="deleteBlocked"
-          @download="emit('batch-download')"
-          @move="emit('batch-move')"
-          @share="emit('batch-share')"
-          @delete="emit('batch-delete')"
-          @clear="emit('clear-selection')"
-        />
       </div>
-      <MediaFileGrid
-        v-if="items.length || loading || !visibleChildFolders.length"
-        :items="items"
-        :loading="loading"
-        :total="total"
-        :page="page"
-        :page-size="pageSize"
-        :selected-keys="selectedKeys"
-        :vault-details-visible="true"
-        @page-change="emit('page-change', $event)"
-        @selection-change="handleSelectionChange"
-        @view="emit('view', $event)"
-        @download="emit('download', $event)"
-        @rename="emit('rename', $event)"
-        @move="emit('move', $event)"
-        @references="emit('references', $event)"
-        @delete="emit('delete', $event)"
-      />
     </template>
   </section>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { CheckSquareOutlined, FolderAddOutlined, FolderOutlined, RightOutlined, UploadOutlined } from '@ant-design/icons-vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { CheckSquareOutlined, FolderAddOutlined, FolderOpenOutlined, FolderOutlined, MenuFoldOutlined, MenuUnfoldOutlined, RightOutlined, UploadOutlined } from '@ant-design/icons-vue'
 import { getMediaActionRestrictions, getMediaCategoryPath } from './mediaCategoryOptions'
 import MediaBatchActions from './MediaBatchActions.vue'
 import MediaFileGrid from './MediaFileGrid.vue'
@@ -228,6 +261,8 @@ const emit = defineEmits([
 ])
 
 const keywordDraft = ref(props.keyword)
+const sidebarCollapsed = ref(false)
+let sidebarMediaQuery = null
 const activeFolder = computed(() => props.categories.find((item) => (
   (item.id && String(item.id) === String(props.activeFolderId)) ||
   (item.name === props.activeFolderId)
@@ -282,6 +317,21 @@ const visibleChildFolders = computed(() => childFolders.value
 watch(() => props.keyword, (value) => {
   keywordDraft.value = value
 })
+
+onMounted(() => {
+  if (typeof window === 'undefined' || !window.matchMedia) return
+  sidebarMediaQuery = window.matchMedia('(max-width: 900px)')
+  sidebarCollapsed.value = sidebarMediaQuery.matches
+  sidebarMediaQuery.addEventListener('change', handleSidebarViewportChange)
+})
+
+onUnmounted(() => {
+  sidebarMediaQuery?.removeEventListener('change', handleSidebarViewportChange)
+})
+
+function handleSidebarViewportChange(event) {
+  sidebarCollapsed.value = event.matches
+}
 
 function submitKeyword() {
   emit('search', keywordDraft.value.trim())
@@ -470,72 +520,161 @@ button.media-folder-browser__crumb:hover {
   gap: 12px;
 }
 
-.media-folder-browser__children {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 10px;
+.media-folder-layout {
+  display: flex;
   min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.media-folder-sidebar {
+  display: flex;
+  width: 236px;
+  min-width: 0;
+  min-height: 0;
+  flex: 0 0 236px;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--console-border);
+  border-radius: 8px;
+  background: var(--console-surface);
+  transition: width 0.16s ease, flex-basis 0.16s ease;
+}
+
+.media-folder-sidebar.is-collapsed {
+  width: 46px;
+  flex-basis: 46px;
+}
+
+.media-folder-sidebar__header {
+  display: flex;
+  min-height: 42px;
   flex: 0 0 auto;
-  padding: 2px 2px 0;
-}
-
-.media-folder-browser__children-label {
-  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 64px;
-  color: var(--console-text-secondary);
-  font-size: 12px;
-  white-space: nowrap;
+  gap: 8px;
+  padding: 4px 6px 4px 10px;
+  border-bottom: 1px solid var(--console-border);
 }
 
-.media-folder-browser__children-label > .anticon {
+.media-folder-sidebar.is-collapsed .media-folder-sidebar__header {
+  justify-content: center;
+  padding-inline: 2px;
+}
+
+.media-folder-sidebar__header > .anticon {
   color: var(--console-primary-strong);
 }
 
-.media-folder-browser__children-count {
-  color: var(--console-text-tertiary, var(--console-text-secondary));
+.media-folder-sidebar__header strong {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  color: var(--console-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.media-folder-sidebar__header > span {
+  color: var(--console-text-secondary);
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
-.media-folder-browser__children-strip {
+.media-folder-sidebar__list {
   display: flex;
-  gap: 8px;
-  min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 2px 2px 8px;
-  scrollbar-width: thin;
-}
-
-.media-folder-browser__children-grid {
-  display: grid;
   min-height: 0;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  align-content: start;
-  gap: 10px;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  overflow-x: hidden;
   overflow-y: auto;
-  padding: 2px;
+  padding: 6px;
   scrollbar-width: thin;
 }
 
-.media-folder-browser__children.is-folder-only {
+.media-folder-sidebar__item {
   display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 54px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--console-text);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.media-folder-sidebar__item:hover,
+.media-folder-sidebar__item:focus-visible {
+  border-color: var(--console-border);
+  background: var(--console-surface-hover);
+  outline: none;
+}
+
+.media-folder-sidebar__item > .anticon {
+  flex: 0 0 18px;
+  color: var(--console-primary-strong);
+  font-size: 16px;
+}
+
+.media-folder-sidebar__item-text {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.media-folder-sidebar__item-text strong {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--console-text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.media-folder-sidebar__item-text small {
+  color: var(--console-text-secondary);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.media-folder-sidebar__item.is-collapsed {
+  width: 34px;
+  height: 38px;
+  min-height: 38px;
+  justify-content: center;
+  margin-inline: auto;
+  padding: 0;
+}
+
+.media-folder-content {
+  display: flex;
+  min-width: 0;
   min-height: 0;
   flex: 1 1 auto;
   flex-direction: column;
   overflow: hidden;
 }
 
-.media-folder-browser__children.is-folder-only .media-folder-browser__children-label {
-  min-height: 24px;
-  flex: 0 0 auto;
-}
-
-.media-folder-browser__children.is-folder-only .media-folder-browser__children-grid {
-  width: 100%;
+.media-folder-content__empty {
+  display: flex;
+  min-height: 0;
   flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 
 .media-folder-browser__empty {
@@ -561,6 +700,10 @@ button.media-folder-browser__crumb:hover {
 }
 
 @media (max-width: 900px) {
+  .media-folder-sidebar {
+    max-height: min(52vh, 460px);
+  }
+
   .media-folder-browser__toolbar {
     align-items: flex-start;
     flex-direction: column;
@@ -580,11 +723,6 @@ button.media-folder-browser__crumb:hover {
   }
 
   .media-folder-browser__folder-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .media-folder-browser__children-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
@@ -636,8 +774,5 @@ button.media-folder-browser__crumb:hover {
     grid-template-columns: 1fr;
   }
 
-  .media-folder-browser__children-grid {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

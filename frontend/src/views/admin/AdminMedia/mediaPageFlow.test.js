@@ -203,6 +203,36 @@ describe('初代媒体页面实际操作链路', () => {
     expect(fixture.upload.open).toHaveBeenCalledWith(expect.objectContaining({ categoryId: mine.id, categoryOptions: [{ value: mine.id, name: mine.name, label: mine.name }] }))
   })
 
+  it('从当前文件夹打开文件夹管理时保留新建子文件夹的父级上下文', () => {
+    const child = { id: '333333333333333333333333', name: '截图', owner: 'admin', parentId: mine.id, count: 2 }
+    page.categories.value = [mine, child, vault]
+    page.folderCategories.value = [mine, child, vault]
+
+    page.openCategoryManager(child.id)
+
+    expect(page.categoryModalVisible.value).toBe(true)
+    expect(page.categoryInitialParentId.value).toBe(child.id)
+  })
+
+  it('从分类管理入口打开时显示目录树起始视图', () => {
+    page.openCategoryManager()
+
+    expect(page.categoryModalVisible.value).toBe(true)
+    expect(page.categoryInitialParentId.value).toBe('')
+  })
+
+  it('从文件夹管理创建子目录后刷新分类并通知表单关闭', async () => {
+    const child = { id: '333333333333333333333333', name: '截图', owner: 'admin', parentId: mine.id, count: 0 }
+    fixture.api.createAdminMediaCategory.mockResolvedValueOnce(child)
+    fixture.api.listAdminMediaCategories.mockResolvedValue([mine, child, vault])
+
+    await page.saveCategoryFromModal('', { name: child.name, parentId: mine.id })
+
+    expect(fixture.api.createAdminMediaCategory).toHaveBeenCalledWith({ name: child.name, parentId: mine.id })
+    expect(page.categorySaveVersion.value).toBe(1)
+    expect(page.categories.value).toContainEqual(expect.objectContaining({ id: child.id, parentId: mine.id }))
+  })
+
   it('原页面批量移动使用文件夹内当前选中记录，保留本人分类', () => {
     page.folderSelectedRecords.value = [{ uploader: { id: 'admin' } }]
     page.folderSelectedKeys.value = ['file']
