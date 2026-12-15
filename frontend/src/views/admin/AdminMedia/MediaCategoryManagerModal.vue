@@ -32,33 +32,47 @@
           </a-tooltip>
         </div>
         <a-empty v-if="!categoryTree.length" class="media-category-manager__empty" description="暂无文件夹" />
-        <a-tree
-          v-else
-          class="media-category-manager__tree"
-          block-node
-          :tree-data="categoryTree"
-          :field-names="{ title: 'name', key: 'id', children: 'children' }"
-          :selected-keys="selectedCategoryId ? [selectedCategoryId] : []"
-          :expanded-keys="expandedCategoryIds"
-          :auto-expand-parent="true"
-          :show-line="{ showLeafIcon: false }"
-          @expand="expandedCategoryIds = $event"
-          @select="selectCategory"
-        >
-          <template #title="{ name, system, virtual, accessMode, builtinKey, count }">
-            <div class="media-category-manager__tree-node">
-              <div class="media-category-manager__tree-node-main">
-                <LockOutlined v-if="isVault({ accessMode, builtinKey })" />
-                <FolderOutlined v-else-if="system || virtual" />
-                <FolderOpenOutlined v-else />
-                <strong :title="name">{{ name }}</strong>
-                <span v-if="system" class="media-category-manager__tree-badge">系统</span>
-                <span v-else-if="virtual" class="media-category-manager__tree-badge">待归档</span>
+        <div v-else class="media-category-manager__tree-scroll">
+          <a-tree
+            class="media-category-manager__tree"
+            block-node
+            :tree-data="categoryTree"
+            :field-names="{ title: 'name', key: 'id', children: 'children' }"
+            :selected-keys="selectedCategoryId ? [selectedCategoryId] : []"
+            :expanded-keys="expandedCategoryIds"
+            :auto-expand-parent="true"
+            :show-line="{ showLeafIcon: false }"
+            @expand="expandedCategoryIds = $event"
+            @select="selectCategory"
+          >
+            <template #title="{ id, name, owner, system, virtual, accessMode, builtinKey, count }">
+              <div class="media-category-manager__tree-node">
+                <div class="media-category-manager__tree-node-main">
+                  <LockOutlined v-if="isVault({ accessMode, builtinKey })" />
+                  <FolderOutlined v-else-if="system || virtual" />
+                  <FolderOpenOutlined v-else />
+                  <strong :title="name">{{ name }}</strong>
+                  <span v-if="system" class="media-category-manager__tree-badge">系统</span>
+                  <span v-else-if="virtual" class="media-category-manager__tree-badge">待归档</span>
+                </div>
+                <div class="media-category-manager__tree-node-actions">
+                  <span class="media-category-manager__tree-count">{{ count || 0 }}</span>
+                  <a-tooltip v-if="canCreateChild({ id, owner, system, virtual, accessMode, builtinKey })" title="新建子文件夹">
+                    <a-button
+                      class="media-category-manager__tree-add"
+                      type="text"
+                      size="small"
+                      :aria-label="`在${name}下新建子文件夹`"
+                      @click.stop="startCreate(id)"
+                    >
+                      <template #icon><PlusOutlined /></template>
+                    </a-button>
+                  </a-tooltip>
+                </div>
               </div>
-              <span class="media-category-manager__tree-count">{{ count || 0 }}</span>
-            </div>
-          </template>
-        </a-tree>
+            </template>
+          </a-tree>
+        </div>
       </aside>
 
       <section class="media-category-manager__detail-pane" :class="{ 'is-form': formMode }">
@@ -398,9 +412,14 @@ function submitForm() {
 }
 
 .media-category-manager__tree {
+  overflow: visible;
+}
+
+.media-category-manager__tree-scroll {
   min-height: 0;
   flex: 1 1 auto;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   scrollbar-width: thin;
 }
 
@@ -434,6 +453,13 @@ function submitForm() {
   gap: 8px;
 }
 
+.media-category-manager__tree-node-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+
 .media-category-manager__tree-node-main {
   gap: 7px;
 }
@@ -461,6 +487,17 @@ function submitForm() {
 
 .media-category-manager__tree-count {
   font-variant-numeric: tabular-nums;
+}
+
+.media-category-manager__tree-add {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  color: var(--console-primary-strong);
+}
+
+.media-category-manager__tree-add:hover {
+  background: var(--console-primary-soft);
 }
 
 .media-category-manager__empty {

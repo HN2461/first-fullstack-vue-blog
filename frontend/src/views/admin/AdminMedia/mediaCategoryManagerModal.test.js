@@ -29,9 +29,7 @@ function createTreeStub() {
     setup(props, { emit, slots }) {
       function renderNodes(nodes = []) {
         return nodes.map((node) => h('div', { class: 'test-tree-node', key: node.id }, [
-          h('button', { type: 'button', onClick: () => emit('select', [String(node.id)], {}) }, [
-            slots.title?.(node)
-          ]),
+          h('div', { class: 'test-tree-title', onClick: () => emit('select', [String(node.id)], {}) }, [slots.title?.(node)]),
           ...renderNodes(node.children)
         ]))
       }
@@ -103,6 +101,7 @@ describe('文件夹管理弹窗', () => {
       submitting: false
     })
 
+    expect(host.querySelector('.media-category-manager__tree-scroll')).toBeTruthy()
     expect(host.textContent).toContain('新建子文件夹')
     expect(host.textContent).toContain('位置：项目资料 / 博客系统')
     expect(host.textContent).not.toContain('管理个人文件夹')
@@ -129,5 +128,25 @@ describe('文件夹管理弹窗', () => {
     await nextTick()
 
     expect(create).toHaveBeenCalledWith({ name: '页面截图', description: '', parentId: root.id })
+  })
+
+  it('在目录树的父文件夹行内提供新建子文件夹入口', async () => {
+    const root = { id: '111111111111111111111111', name: '项目资料', owner: 'admin', count: 0 }
+    const host = mountModal({
+      open: true,
+      initialParentId: '',
+      currentUserId: 'admin',
+      categories: [root],
+      saveVersion: 0,
+      submitting: false
+    })
+
+    const addChildButton = host.querySelector(`[aria-label="在${root.name}下新建子文件夹"]`)
+    expect(addChildButton).toBeTruthy()
+    addChildButton.click()
+    await nextTick()
+
+    expect(host.textContent).toContain('新建子文件夹')
+    expect(host.textContent).toContain('位置：项目资料')
   })
 })
