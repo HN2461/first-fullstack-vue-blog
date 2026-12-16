@@ -1,7 +1,8 @@
 import { galleryImageQuery } from '../constants/resourceScenes.js'
 import { MediaCategory } from '../models/MediaCategory.js'
 import { createResource } from './resourceFile.service.js'
-import { resolveResourcePath, removeResourceFile, describeResourcePath } from './resourceStorage.service.js'
+import { resolveResourcePath, removeResourceFile } from './resourceStorage.service.js'
+import { applyMediaCategoryMove } from './mediaCategoryMove.service.js'
 import { withResourceLocks } from './resourceLock.service.js'
 import { MediaReference } from '../models/MediaReference.js'
 import { authorizeResourceRead } from './resourceAccess.service.js'
@@ -13,7 +14,7 @@ import { USER_ROLES } from '#constants/domain'
 import { Media } from '#modules/media/models/Media.js'
 import { WorkLog } from '#modules/workJournal/models/WorkLog.js'
 import { resolveLegacyUploadRoot, resolveUploadRoot } from '#utils/uploadPath.js'
-import { assertManualMediaCategory, resolveManualMediaCategory, isSystemMediaCategory, assertMediaCategoryExists, ensureDefaultMediaCategory } from './mediaCategory.service.js'
+import { resolveManualMediaCategory, ensureDefaultMediaCategory } from './mediaCategory.service.js'
 import { getVaultStorageRoot } from './mediaVault.service.js'
 import { attachMediaReferenceSummaries, findMediaReferences, getMediaReferenceDetail } from './mediaReference.service.js'
 import { findBlockingMediaShares } from '#modules/mediaShare/services/mediaShareReference.service.js'
@@ -243,6 +244,8 @@ function buildMediaListQuery(options = {}) {
     }
   } else if (options.category) {
     query.category = normalizeMediaCategory(options.category)
+    // “待归档”仅统计未绑定编号的库存，不能把不同目录里的同名正式分类一起选中。
+    if (options.legacyOnly === 'true' || options.legacyOnly === true) query.categoryId = null
     // 同名历史分类按上传人区分；该条件只能缩小账号原有的可见范围。
     if (options.categoryOwner && mongoose.isObjectIdOrHexString(options.categoryOwner)) {
       query.$and = [...(query.$and || []), { uploader: options.categoryOwner }]
@@ -293,6 +296,32 @@ function castMediaAggregateObjectIds(value, field = '') {
   ]))
 }
 
+// 引用状态由历史字段和引用表共同决定，必须过滤后分页。游标仅保留当前批和请求页。
+async function scanMediaUsage(query, usageStatus, page, pageSize, fileClass) {
+  const skip = (page - 1) * pageSize
+  const items = []
+  const byFileClass = { image: 0, code: 0, document: 0, archive: 0, other: 0 }
+  let total = 0
+  let vaultRecordsPresent = false
+  const cursor = Media.find(query).sort({ createdAt: -1, _id: -1 }).cursor({ batchSize: 80 })
+  try {
+    await cursor.eachAsync(async (batch) => {
+      if (pageSize) await Media.populate(batch, { path: 'uploader', select: 'username email role' })
+      for (const item of await attachMediaReferenceSummaries(batch)) {
+        if (item.usage.usageStatus !== usageStatus) continue
+        byFileClass[item.fileClass] += 1
+        if (item.accessScope === 'vault') vaultRecordsPresent = true
+        if (fileClass && item.fileClass !== fileClass) continue
+        if (total >= skip && items.length < pageSize) items.push(item)
+        total += 1
+      }
+    }, { batchSize: 80 })
+  } finally {
+    await cursor.close()
+  }
+  return { items, total, statistics: { byFileClass, vaultRecordsPresent } }
+}
+
 /**
  * 按当前媒体访问范围及列表筛选条件聚合资源类型数量。
  * @param {object} options 兼容媒体列表查询条件，并通过 actor 限定可见资源。
@@ -300,12 +329,16 @@ function castMediaAggregateObjectIds(value, field = '') {
  * @throws {Error} 数据库聚合失败时透传 Mongoose 错误；排除条件冲突时返回零计数。
  */
 export async function getMediaStatistics(options = {}) {
-  const { query } = buildMediaListQuery(options)
+  const { query, usageStatus } = buildMediaListQuery(options)
   if (!query) {
     return {
       byFileClass: { image: 0, code: 0, document: 0, archive: 0, other: 0 },
       vaultRecordsPresent: false
     }
+  }
+
+  if (usageStatus === 'referenced' || usageStatus === 'unreferenced') {
+    return (await scanMediaUsage(query, usageStatus, 1, 0)).statistics
   }
 
   const [groups, vaultCount] = await Promise.all([
@@ -331,14 +364,14 @@ export async function listMedia(options = {}) {
   if (!query) return { items: [], total: 0, page, pageSize }
 
   if (usageStatus === 'referenced' || usageStatus === 'unreferenced') {
-    const candidates = await Media.find(query).populate('uploader', 'username email role').sort({ createdAt: -1, _id: -1 })
-    const enrichedCandidates = await attachMediaReferenceSummaries(candidates)
-    const filtered = enrichedCandidates.filter((item) => item.usage?.usageStatus === usageStatus)
-    const skip = (page - 1) * pageSize
+    // 类型按钮统计所有匹配引用状态的文件，当前类型只影响文件页，复用一次扫描。
+    const { fileClass, ...scanQuery } = query
+    const { items, total, statistics } = await scanMediaUsage(scanQuery, usageStatus, page, pageSize, fileClass)
 
     return {
-      items: maskLockedVaultMedia(await attachMediaCategoryPaths(filtered.slice(skip, skip + pageSize)), options.actor),
-      total: filtered.length,
+      items: maskLockedVaultMedia(await attachMediaCategoryPaths(items), options.actor),
+      total,
+      statistics,
       page,
       pageSize
     }
@@ -444,163 +477,40 @@ export async function renameMedia(id, originalName, actor = null) {
   return media.toSafeJSON()
 }
 
-function getActorId(actor) {
-  return actor?._id || actor?.id || actor
+/**
+ * 调整单个素材的分类，复用批量迁移的预检和失败恢复。
+ * @param {string} id 文件编号。
+ * @param {string} categoryName 目标分类名。
+ * @param {object} actor 当前账号。
+ * @param {string} categoryId 分类编号，同名目录必须传入。
+ * @param {string[]} confirmedVaultIds 用户已明确确认移出密码箱并公开的文件编号。
+ * @returns {Promise<object>} 更新后的资源描述。
+ * @throws {Error} 文件不可操作、仍有引用且需改变范围或移动失败时拒绝。
+ */
+export async function moveMediaCategory(id, categoryName, actor = null, categoryId = '', confirmedVaultIds = []) {
+  const result = await applyMediaCategoryMove({
+    ids: [id], categoryName, actor, categoryId, confirmedVaultIds, accessQuery: getMediaAccessQuery(actor),
+    checkReferences: assertMediaHasNoBusinessReferences
+  })
+  return result.items[0]
 }
 
-function isSameOwner(actor, owner) {
-  return String(getActorId(actor) || '') === String(owner || '')
-}
-
-function assertActorCanUseCategory(category, actor, owner) {
-  if (!isSameOwner(actor, owner)) {
-    const error = new Error('不能手动调整其他用户资源的分类')
-    error.statusCode = 403
-    error.code = 'MEDIA_CATEGORY_OWNER_FORBIDDEN'
-    throw error
-  }
-}
-
-export function moveMediaCategory(id, categoryName, actor = null, categoryId = '') {
-  return withResourceLocks([id], () => moveMediaCategoryLocked(id, categoryName, actor, categoryId))
-}
-
-async function moveMediaCategoryLocked(id, categoryName, actor = null, categoryId = '') {
-  const media = await Media.findOne({ _id: id, deletedAt: null, ...getMediaAccessQuery(actor) })
-  if (!media) {
-    const error = new Error('媒体文件不存在')
-    error.statusCode = 404
-    error.code = 'MEDIA_NOT_FOUND'
-    throw error
-  }
-
-  if (media.feedback) {
-    throw Object.assign(new Error('反馈截图由意见反馈模块维护，不能迁移分类'), { statusCode: 409, code: 'FEEDBACK_MEDIA_PROTECTED' })
-  }
-  if (isSystemMediaCategory(media.category) || (media.categoryId && await MediaCategory.exists({ _id: media.categoryId, system: true }))) {
-    throw Object.assign(new Error('系统分类中的文件由所属业务维护，不能手动迁移'), { statusCode: 403, code: 'MEDIA_SYSTEM_CATEGORY_READONLY' })
-  }
-  if (media.workJournalLog || (media.scene && media.scene !== 'admin-library')) {
-    throw Object.assign(new Error('此文件由所属业务维护，不能调整业务分类或访问范围'), { statusCode: 409, code: 'RESOURCE_BUSINESS_PROTECTED' })
-  }
-  const category = await assertMediaCategoryExists(categoryName, media.uploader, categoryId)
-  assertManualMediaCategory(category)
-  assertActorCanUseCategory(category, actor, media.uploader)
-  const nextAccessScope = category.accessMode === 'vault' ? 'vault' : (media.accessScope === 'private' ? 'private' : 'public')
-  if (nextAccessScope === 'vault' && actor?.mediaVaultUnlocked !== true) {
-    const error = new Error('请先解锁密码箱后再迁移资源')
-    error.statusCode = 403
-    error.code = 'MEDIA_VAULT_UNLOCK_REQUIRED'
-    throw error
-  }
-  if (media.accessScope === 'vault' && nextAccessScope !== 'vault' && actor?.mediaVaultUnlocked !== true) {
-    const error = new Error('请先解锁密码箱后再迁出资源')
-    error.statusCode = 403
-    error.code = 'MEDIA_VAULT_UNLOCK_REQUIRED'
-    throw error
-  }
-  if (media.accessScope === 'private' && nextAccessScope === 'vault') {
-    const error = new Error('工作日志私有凭证不能迁移到密码箱')
-    error.statusCode = 409
-    error.code = 'MEDIA_PRIVATE_CATEGORY_CONFLICT'
-    throw error
-  }
-  if (media.accessScope !== nextAccessScope) {
-    // 文件被业务使用时不能改成密码箱，避免原来的公开内容与读取策略失配。
-    await assertMediaHasNoBusinessReferences(media)
-    const currentPath = path.resolve(media.storagePath)
-    const targetDir = nextAccessScope === 'vault'
-      ? path.join(getVaultStorageRoot(), String(media.uploader), String(new Date().getFullYear()), String(new Date().getMonth() + 1).padStart(2, '0'))
-      : getUploadSubdir()
-    const targetPath = path.join(targetDir, media.filename)
-    const currentRoots = getAllowedUploadRoots(media.accessScope === 'private', media.accessScope === 'vault')
-    if (!currentRoots.some((root) => isPathInside(root, currentPath))) {
-      const error = new Error('资源存储路径无效，已阻止迁移')
-      error.statusCode = 409
-      error.code = 'MEDIA_STORAGE_PATH_INVALID'
-      throw error
-    }
-    await fs.mkdir(targetDir, { recursive: true })
-    await fs.rename(currentPath, targetPath)
-    media.storagePath = targetPath.replace(/\\/g, '/')
-    if (media.storageKey) Object.assign(media, describeResourcePath(targetPath))
-    media.url = nextAccessScope === 'vault' ? `/api/admin/media-downloads/content/${media._id}`
-      : media.storageKey ? `/api/resources/${media._id}/content` : `/${media.storagePath.slice(media.storagePath.lastIndexOf('uploads/'))}`
-  }
-  media.category = category.name
-  media.categoryId = category._id
-  media.accessScope = nextAccessScope
-  await media.save()
-
-  return media.toSafeJSON()
-}
-
-export async function moveMediaCategories(ids = [], categoryName, actor = null, categoryId = '') {
-  const uniqueIds = [...new Set(ids.map((id) => String(id || '').trim()).filter(Boolean))]
-  if (uniqueIds.length === 0) {
-    const error = new Error('请选择要迁移的媒体文件')
-    error.statusCode = 400
-    error.code = 'MEDIA_IDS_REQUIRED'
-    throw error
-  }
-
-  const query = {
-    _id: { $in: uniqueIds },
-    deletedAt: null,
-    ...getMediaAccessQuery(actor)
-  }
-  const matchedCount = await Media.countDocuments(query)
-  if (matchedCount !== uniqueIds.length) {
-    const error = new Error('部分媒体文件不存在、已移入回收站或无权操作，未执行分类迁移')
-    error.statusCode = 404
-    error.code = 'MEDIA_BATCH_NOT_FOUND'
-    throw error
-  }
-
-  const mediaList = await Media.find(query).select('uploader category categoryId accessScope scene feedback workJournalLog')
-  const ownerIds = [...new Set(mediaList.map((item) => item.uploader.toString()))]
-  const requestedCategory = await assertMediaCategoryExists(categoryName, ownerIds[0], categoryId)
-  assertManualMediaCategory(requestedCategory)
-  // 预检整批资源，禁止先移动部分普通素材再因系统文件失败。
-  const systemIds = await MediaCategory.distinct('_id', { system: true })
-  const systemIdSet = new Set(systemIds.map(String))
-  if (mediaList.some((item) => isSystemMediaCategory(item.category) || systemIdSet.has(String(item.categoryId)) || item.feedback || item.workJournalLog ||
-    (item.scene && item.scene !== 'admin-library'))) {
-    throw Object.assign(new Error('选择中包含由所属业务维护的文件，未执行分类迁移'), { statusCode: 403, code: 'MEDIA_SYSTEM_CATEGORY_READONLY' })
-  }
-  ownerIds.forEach((ownerId) => assertActorCanUseCategory(requestedCategory, actor, ownerId))
-  if (!requestedCategory.system && ownerIds.length > 1) {
-    const error = new Error('跨用户资源只能迁移到系统分类')
-    error.statusCode = 400
-    error.code = 'MEDIA_CATEGORY_CROSS_OWNER'
-    throw error
-  }
-
-  let changedCount = 0
-  for (const media of mediaList) {
-    const previousCategory = media.category || ''
-    const previousCategoryId = media.categoryId?.toString?.() || ''
-    const previousAccessScope = media.accessScope || 'public'
-    const expectedAccessScope = requestedCategory.accessMode === 'vault'
-      ? 'vault'
-      : previousAccessScope === 'private'
-        ? 'private'
-        : 'public'
-    await moveMediaCategory(media._id, requestedCategory.name, actor, requestedCategory._id)
-    if (
-      previousCategory !== requestedCategory.name ||
-      previousCategoryId !== requestedCategory._id.toString() ||
-      previousAccessScope !== expectedAccessScope
-    ) {
-      changedCount += 1
-    }
-  }
-  return {
-    movedCount: matchedCount,
-    changedCount,
-    category: requestedCategory.name,
-    categoryId: requestedCategory._id.toString()
-  }
+/**
+ * 批量调整素材分类，所有文件预检通过后才允许移动原件。
+ * @param {string[]} ids 选择的文件编号。
+ * @param {string} categoryName 目标分类名。
+ * @param {object} actor 当前账号。
+ * @param {string} categoryId 目标分类编号。
+ * @param {string[]} confirmedVaultIds 用户已明确确认移出密码箱并公开的文件编号。
+ * @returns {Promise<object>} 本批文件数、实际变化数和目标分类。
+ * @throws {Error} 整批校验失败时不写入，执行失败时尝试恢复并报告结果。
+ */
+export async function moveMediaCategories(ids = [], categoryName, actor = null, categoryId = '', confirmedVaultIds = []) {
+  const { summary } = await applyMediaCategoryMove({
+    ids, categoryName, actor, categoryId, confirmedVaultIds, accessQuery: getMediaAccessQuery(actor),
+    checkReferences: assertMediaHasNoBusinessReferences
+  })
+  return summary
 }
 
 export function getUploadSubdir() {
@@ -847,11 +757,18 @@ export async function batchRestoreMedia(ids, actor = null) {
   return { restoredCount }
 }
 
-export function permanentDeleteMedia(id, actor = null, options = {}) {
-  return withResourceLocks([id], () => permanentDeleteMediaLocked(id, actor, options))
+/**
+ * 彻底删除回收站中的单个资源，和恢复操作共用同一把文件锁。
+ * @param {string} id 资源编号。
+ * @param {object} actor 执行清理的账号。
+ * @returns {Promise<object>} 删除结果及磁盘原件移除状态。
+ * @throws {Error} 已恢复、引用未解除或文件不可操作时拒绝清理。
+ */
+export function permanentDeleteMedia(id, actor = null) {
+  return withResourceLocks([id], () => permanentDeleteMediaLocked(id, actor))
 }
 
-async function permanentDeleteMediaLocked(id, actor = null, { skipBusinessReferenceCheck = false } = {}) {
+async function permanentDeleteMediaLocked(id, actor, { journalCleanup = false } = {}) {
   const media = await Media.findOne({ _id: id, ...getMediaAccessQuery(actor) })
   if (!media) {
     const error = new Error('媒体文件不存在')
@@ -875,8 +792,14 @@ async function permanentDeleteMediaLocked(id, actor = null, { skipBusinessRefere
     throw error
   }
 
-  if (!skipBusinessReferenceCheck) {
+  if (!journalCleanup) {
     await assertMediaHasNoBusinessReferences(media)
+    // 旧页面可能仍保留已恢复的记录，必须在文件锁内、移除原件前核对当前状态。
+    if (!media.deletedAt) {
+      throw Object.assign(new Error('文件已不在回收站，未执行彻底删除，请刷新后重试'), {
+        statusCode: 409, code: 'MEDIA_NOT_IN_TRASH'
+      })
+    }
   }
 
   if (media.accessScope === 'private' && !media.storageKey) {
@@ -930,65 +853,44 @@ export async function permanentlyDeleteWorkJournalMedia(id, actor) {
   }
   // 工作日志删除流程负责先移除或级联删除凭证关系，再由此专用入口清理私有文件。
   await MediaReference.deleteMany({ mediaId: media._id, targetType: 'work-log' })
-  return permanentDeleteMedia(media._id, actor, { skipBusinessReferenceCheck: true })
+  return withResourceLocks([media._id], () => permanentDeleteMediaLocked(media._id, actor, { journalCleanup: true }))
 }
 
+/**
+ * 在整批文件锁内校验回收站状态和引用，任何一项已恢复时整批不执行。
+ * @param {string[]} ids 回收站资源编号，禁止空列表或重复编号。
+ * @param {object} actor 当前账号。
+ * @returns {Promise<{deletedCount:number,removedFileCount:number}>} 记录与原件清理数量。
+ * @throws {Error} 状态改变、不可访问、仍被引用或存储异常时拒绝或中止。
+ */
 export async function batchPermanentDeleteMedia(ids, actor = null) {
   if (!Array.isArray(ids) || ids.length === 0) {
-    const error = new Error('请选择要彻底删除的媒体文件')
-    error.statusCode = 400
-    error.code = 'MEDIA_IDS_REQUIRED'
-    throw error
+    throw Object.assign(new Error('请选择要彻底删除的媒体文件'), { statusCode: 400, code: 'MEDIA_IDS_REQUIRED' })
   }
+  return withResourceLocks(ids, async () => {
+    const mediaList = await Media.find({
+      _id: { $in: ids }, deletedAt: { $exists: true, $ne: null }, ...getMediaAccessQuery(actor)
+    })
+    assertCompleteMediaBatch(ids, mediaList)
+    for (const media of mediaList) await assertMediaHasNoBusinessReferences(media)
 
-  const mediaList = await Media.find({ _id: { $in: ids }, ...getMediaAccessQuery(actor) })
-  assertCompleteMediaBatch(ids, mediaList)
-  for (const media of mediaList) {
-    const blockingShares = await findBlockingMediaShares(media._id)
-    if (blockingShares.length > 0) {
-      const error = new Error('所选资源中仍有资源被未撤销分享引用，请先撤销相关分享')
-      error.statusCode = 409
-      error.code = 'MEDIA_ACTIVE_SHARE_REFERENCE'
-      throw error
+    let removedFileCount = 0
+    for (const media of mediaList) {
+      const result = await permanentDeleteMediaLocked(media._id, actor)
+      if (result.fileRemoved) removedFileCount += 1
     }
-    await assertMediaHasNoBusinessReferences(media)
-  }
-
-  let deletedCount = 0
-  let removedFileCount = 0
-  for (const id of ids) {
-    const result = await permanentDeleteMedia(id, actor)
-    deletedCount += 1
-    if (result.fileRemoved) {
-      removedFileCount += 1
-    }
-  }
-
-  return { deletedCount, removedFileCount }
+    return { deletedCount: mediaList.length, removedFileCount }
+  })
 }
 
+/**
+ * 仅清理发起操作时已可见的回收站文件，等待期间恢复的记录会触发整批复核。
+ * @param {object} actor 当前账号。
+ * @returns {Promise<object>} 回收站为空时返回零计数。
+ * @throws {Error} 整批核对失败时保留文件并提示刷新。
+ */
 export async function emptyMediaTrash(actor = null) {
-  const mediaList = await Media.find({ deletedAt: { $exists: true, $ne: null }, ...getMediaAccessQuery(actor) })
-  for (const media of mediaList) {
-    await assertMediaHasNoBusinessReferences(media)
-    if ((await findBlockingMediaShares(media._id)).length > 0) {
-      const error = new Error('回收站中仍有资源被未撤销分享引用，请先撤销相关分享')
-      error.statusCode = 409
-      error.code = 'MEDIA_ACTIVE_SHARE_REFERENCE'
-      throw error
-    }
-  }
-  let removedFileCount = 0
-
-  let deletedCount = 0
-  for (const media of mediaList) {
-    const result = await permanentDeleteMedia(media._id, actor)
-    deletedCount += 1
-    if (result.fileRemoved) removedFileCount += 1
-  }
-
-  return {
-    deletedCount,
-    removedFileCount
-  }
+  const ids = await Media.distinct('_id', { deletedAt: { $exists: true, $ne: null }, ...getMediaAccessQuery(actor) })
+  if (!ids.length) return { deletedCount: 0, removedFileCount: 0 }
+  return batchPermanentDeleteMedia(ids, actor)
 }

@@ -34,6 +34,7 @@ export function parseMediaPayload(schema, value) {
 
 const mediaCategoryMoveFields = {
   category: z.string().trim().max(40, '分类名称不能超过 40 个字符').optional(),
+  confirmedVaultIds: z.array(mediaIdSchema).max(100).optional(),
   categoryId: z.string().trim().regex(/^[a-f\d]{24}$/i, '资源分类 ID 不正确').optional()
 }
 

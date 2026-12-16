@@ -36,6 +36,16 @@ afterEach(() => {
 })
 
 describe('回收站请求与选择隔离', () => {
+  it('文件被另一窗口恢复后撤销旧确认，清掉选中项并重载回收站', () => {
+    const reload = vi.fn()
+    page.tableRef.value = { reload }
+    page.selectedTrashKeys.value = ['restored']
+    page.handleTrashConflict({ code: 'MEDIA_NOT_IN_TRASH' })
+    expect(page.selectedTrashKeys.value).toEqual([])
+    expect(page.cancelConfirmations).toHaveBeenCalledOnce()
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
   it('锁定时请求范围排除密码箱，翻页开始清除前页选择', async () => {
     page.selectedTrashKeys.value = ['previous']
     await page.loadTrash({ page: 2 })

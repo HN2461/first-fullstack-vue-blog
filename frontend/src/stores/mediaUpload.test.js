@@ -22,6 +22,8 @@ describe('global media upload queue', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    uploadMediaFile.mockReset()
+    discardMediaUpload.mockReset().mockResolvedValue(null)
   })
 
   it('continues the same task after the modal closes and can reopen it while running', async () => {
@@ -63,6 +65,50 @@ describe('global media upload queue', () => {
     expect(uploadMediaFile.mock.calls[0][2]).toMatchObject({ category: '截图', categoryId: 'category-1' })
   })
 
+  it('成功后从另一个同名文件夹开始新批次，旧回执清理不能影响新队列', async () => {
+    const store = useMediaUploadStore()
+    const folders = [
+      { value: 'a', name: '截图', label: '项目甲 / 截图' },
+      { value: 'b', name: '截图', label: '项目乙 / 截图' }
+    ]
+    store.open({ ownerId: 'user-1', categoryId: 'a', categoryOptions: folders })
+    store.addFile(new File(['first'], 'a.txt'))
+    const previousId = store.tasks[0].uploadId
+    uploadMediaFile.mockResolvedValueOnce({ id: 'first' }).mockResolvedValueOnce({ id: 'second' })
+    await store.start()
+    store.modalOpen = false
+
+    let finishCleanup
+    discardMediaUpload.mockImplementationOnce(() => new Promise((resolve) => { finishCleanup = resolve }))
+    store.open({ ownerId: 'user-1', categoryId: 'b', categoryOptions: folders, rules: { maxFiles: 3 } })
+    expect(store.state).toBe('idle')
+    expect(store.tasks).toHaveLength(0)
+    expect(store.started).toBe(false)
+    expect(store.hasHistory).toBe(false)
+    expect(store.progress).toMatchObject({ loaded: 0, total: 0, percent: 0, speed: 0, remainingSeconds: 0 })
+    expect(store.categoryLabel).toBe('项目乙 / 截图')
+    expect(store.rules.maxFiles).toBe(3)
+    expect(discardMediaUpload).toHaveBeenCalledWith(previousId)
+    store.addFile(new File(['second'], 'b.txt'))
+    finishCleanup()
+    await store.start()
+    expect(uploadMediaFile.mock.calls[1][2]).toMatchObject({ categoryId: 'b', category: '截图' })
+    expect(store.tasks.map((task) => task.file.name)).toEqual(['b.txt'])
+    expect(store.completedVersion).toBe(2)
+  })
+
+  it('成功后在原弹窗继续添加，清空明细并保留用户选中的目录', async () => {
+    const store = setup()
+    uploadMediaFile.mockResolvedValueOnce({ id: 'a' }).mockResolvedValueOnce({ id: 'b' })
+    await store.start()
+    await store.clear()
+    expect(store.modalOpen).toBe(true)
+    expect(store.categoryId).toBe('category-1')
+    expect(store.categoryLabel).toBe('部署')
+    expect(store.started).toBe(false)
+    expect(store.tasks).toHaveLength(0)
+  })
+
   it('keeps successful files and only retries the failed file', async () => {
     const store = setup()
     uploadMediaFile.mockResolvedValueOnce({ id: 'media-a' }).mockRejectedValueOnce(new Error('断网'))
@@ -71,6 +117,8 @@ describe('global media upload queue', () => {
     expect(store.failedCount).toBe(1)
     expect(store.state).toBe('error')
     const failedId = store.tasks[1].uploadId
+    store.open({ categoryId: 'other-category' })
+    expect(store.categoryId).toBe('category-1')
     uploadMediaFile.mockResolvedValueOnce({ id: 'media-b' })
     await store.start()
     expect(uploadMediaFile).toHaveBeenCalledTimes(3)
@@ -108,6 +156,8 @@ describe('global media upload queue', () => {
     await run
     expect(store.state).toBe('paused')
     expect(store.tasks[0].loaded).toBe(2)
+    store.open({ categoryId: 'other-category' })
+    expect(store.categoryId).toBe('category-1')
     expect(discardMediaUpload).not.toHaveBeenCalled()
     await store.cancel()
     expect(discardMediaUpload).toHaveBeenCalledWith(id)

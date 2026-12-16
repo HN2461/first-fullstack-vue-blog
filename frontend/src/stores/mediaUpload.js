@@ -23,7 +23,8 @@ export const useMediaUploadStore = defineStore('mediaUpload', () => {
   const errorMessage = ref('')
   const state = ref('idle')
   const completedVersion = ref(0)
-  const progress = ref({ loaded: 0, total: 0, percent: 0, speed: 0, remainingSeconds: 0 })
+  const initialProgress = { loaded: 0, total: 0, percent: 0, speed: 0, remainingSeconds: 0 }
+  const progress = ref({ ...initialProgress })
   let controller = null
   let runPromise = null
   let stopMode = 'paused'
@@ -49,7 +50,15 @@ export const useMediaUploadStore = defineStore('mediaUpload', () => {
     categoryLabel.value = option?.label || option?.name || '默认素材'
   }
 
+  /**
+   * 从资源页开始一批上传，或从顶部入口查看未完成的任务。
+   * @param {object} options 上传人、限制、当前目录及可选分类，查看任务时可省略。
+   * @returns {void} 同步打开弹窗，只有新批次才应用传入的目录。
+   * @throws {Error} 不等待上一批的回执清理，暂停或失败的文件保留原目录以便续传。
+   */
   function open(options = {}) {
+    // 快速关闭再打开时，界面监听器可能还没清理上一批成功记录。
+    if (state.value === 'success' && !running.value && !remainingCount.value) void clear()
     if (!started.value) {
       if (options.rules) rules.value = { ...options.rules }
       if (options.categoryOptions) categoryOptions.value = options.categoryOptions.map((option) => ({ ...option }))
@@ -200,19 +209,22 @@ export const useMediaUploadStore = defineStore('mediaUpload', () => {
     }
   }
 
+  /**
+   * 释放当前清单并保留弹窗内的目录选择，供“继续添加文件”使用。
+   * @returns {Promise<void>} 旧会话清理完成后结束，不阻塞下一批文件入队。
+   * @throws {Error} 运行中或正在取消时忽略操作，回执清理失败由服务端过期任务兜底。
+   */
   async function clear() {
     if (running.value || clearing.value) return
-    clearing.value = true
-    try {
-      if (started.value) await Promise.allSettled(tasks.value.map((task) => discardMediaUpload(task.uploadId)))
-      tasks.value = []
-      started.value = false
-      state.value = 'idle'
-      errorMessage.value = ''
-      refreshProgress()
-    } finally {
-      clearing.value = false
-    }
+    // 仅清理快照中的上传会话。网络响应回来时，用户可能已经在另一个目录上传新文件。
+    const uploadIds = started.value ? tasks.value.map((task) => task.uploadId) : []
+    tasks.value = []
+    started.value = false
+    state.value = 'idle'
+    errorMessage.value = ''
+    progress.value = { ...initialProgress }
+    runPromise = null
+    await Promise.allSettled(uploadIds.map((id) => discardMediaUpload(id)))
   }
 
   async function resetForUser(options = {}) {

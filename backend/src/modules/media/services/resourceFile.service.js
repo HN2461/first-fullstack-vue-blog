@@ -3,7 +3,8 @@ import mongoose from 'mongoose'
 import { Media } from '../models/Media.js'
 import { inferMediaFileClass } from '../constants/mediaUpload.constants.js'
 import { getResourceScene, resourceError } from '../constants/resourceScenes.js'
-import { assertMediaCategoryExists, resolveManualMediaCategory } from './mediaCategory.service.js'
+import { assertMediaCategoryExists, resolveManualMediaCategory, withCategoryMutationLock } from './mediaCategory.service.js'
+import { MediaCategory } from '../models/MediaCategory.js'
 import { validateResourceFile } from './resourceValidation.service.js'
 import { removeResourceFile, writeResourceFile } from './resourceStorage.service.js'
 import { invalidateMediaStorageUsageCache } from './mediaStorage.service.js'
@@ -41,7 +42,7 @@ export async function createResource(file, actor, options = {}) {
     scene, accessScope: scope, filename: `${crypto.randomUUID()}${validated.extension}`
   })
   try {
-    const media = await Media.create({
+    const record = {
       ...stored, ...validated,
       _id: id,
       scene,
@@ -59,7 +60,15 @@ export async function createResource(file, actor, options = {}) {
       feedback: business.feedback || null,
       workJournalLog: business.workJournalLog || null,
       workJournalEvidence: business.workJournalEvidence || null
-    })
+    }
+    // 大文件复制期间目录可能被删除或重命名，只在最终核对和登记时串行，避免长期占用分类锁。
+    const media = scene === 'admin-library'
+      ? await withCategoryMutationLock(owner, async () => {
+        const current = await MediaCategory.findOne({ _id: category._id, owner, system: false }).select('name')
+        if (!current) throw resourceError(409, 'MEDIA_CATEGORY_NOT_FOUND', '上传目录已变更，请刷新后重试')
+        return Media.create({ ...record, category: current.name })
+      })
+      : await Media.create(record)
     invalidateMediaStorageUsageCache()
     return media
   } catch (error) {

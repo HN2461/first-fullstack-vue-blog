@@ -82,7 +82,7 @@
 
     <template #footer>
       <div class="media-upload-modal__footer">
-        <span class="media-upload-modal__footer-hint">{{ store.running ? '关闭弹窗后继续上传，可从右上角查看进度' : store.started ? '已完成文件已入库，失败文件可单独继续' : `确认后上传到「${store.categoryLabel}」` }}</span>
+        <span class="media-upload-modal__footer-hint">{{ footerHint }}</span>
         <div class="media-upload-modal__footer-actions">
           <a-popconfirm v-if="store.started && store.remainingCount" title="取消未完成的上传？已入库资源会保留。" @confirm="store.cancel">
             <a-button danger :disabled="store.clearing">取消上传</a-button>
@@ -116,6 +116,12 @@ const store = useMediaUploadStore()
 const helpOpen = ref(false)
 const uploadAccept = computed(() => buildMediaUploadAccept(store.rules.allowedExtensions))
 const progressSubtitle = computed(() => `${store.categoryLabel} · 已完成 ${store.successCount}/${store.tasks.length}${store.failedCount ? ` · ${store.failedCount} 个失败` : ''}`)
+const footerHint = computed(() => {
+  if (store.running) return '关闭弹窗后继续上传，可从右上角查看进度'
+  if (store.state === 'success') return '继续添加文件将沿用本次目录'
+  if (store.started) return '继续上传时，未完成的文件将保存到原目录'
+  return `确认后上传到「${store.categoryLabel}」`
+})
 
 function beforeUpload(file) {
   if (store.tasks.length >= store.rules.maxFiles) store.errorMessage = `单次最多选择 ${store.rules.maxFiles} 个文件`

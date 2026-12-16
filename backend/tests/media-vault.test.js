@@ -81,6 +81,30 @@ describe('media vault protection', () => {
     await disconnectTestDatabase()
   })
 
+  it('单条及批量迁出密码箱均需明确确认本次公开的文件，确认后原件可正常读取', async () => {
+    const first = await createVaultMedia(owner, 'a.txt')
+    const second = await createVaultMedia(owner, 'b.txt')
+    const auth = `Bearer ${token}`
+    await agent.post('/api/admin/media-vault/setup').set('Authorization', auth).send({ password: 'vault-pass-123' }).expect(201)
+    const folder = await agent.post('/api/admin/media/categories').set('Authorization', auth).send({ name: '项目甲' }).expect(201)
+    const categoryId = folder.body.data.id
+    const single = (body) => agent.patch(`/api/admin/media/${first.id}/category`).set('Authorization', auth).send({ categoryId, ...body })
+    const batch = (confirmedVaultIds) => agent.patch('/api/admin/media/category/batch').set('Authorization', auth)
+      .send({ ids: [first.id, second.id], categoryId, confirmedVaultIds })
+    await single({}).expect(409)
+    await batch([first.id]).expect(409)
+    expect(await Media.countDocuments({ accessScope: 'vault' })).toBe(2)
+    await single({ confirmedVaultIds: [first.id] }).expect(200)
+    await batch([second.id]).expect(200)
+    for (const file of [first, second]) {
+      const moved = await Media.findById(file.id)
+      expect(moved.accessScope).toBe('public')
+      expect(fs.existsSync(file.storagePath)).toBe(false)
+      expect(fs.readFileSync(moved.storagePath, 'utf8')).toBe('vault-content')
+      await request(app).get(moved.url).expect(200)
+    }
+  })
+
   it('密码箱主动内容按附件响应，沿用统一原件的沙箱及禁止缓存策略', async () => {
     const media = await createVaultMedia(owner, 'preview.html')
     await Media.updateOne({ _id: media._id }, { $set: { mimeType: 'text/html', sha256: 'a'.repeat(64) } })

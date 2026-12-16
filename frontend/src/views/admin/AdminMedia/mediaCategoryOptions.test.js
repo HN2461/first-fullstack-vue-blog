@@ -33,9 +33,9 @@ describe('初代页面的统一资源规则适配', () => {
   })
   it('旧文件夹仍按ID、名称和归属查找，历史虚拟分类不作为真实分类ID发送', () => {
     const own = { id: '123456789012345678901234', name: '项目', owner: '111111111111111111111111' }
-    const other = { id: 'legacy:222222222222222222222222:项目', name: '项目', owner: '222222222222222222222222' }
+    const other = { id: 'legacy:222222222222222222222222:项目', name: '项目', owner: '222222222222222222222222', virtual: true }
     expect(getMediaCategoryQuery(own.id, [own, other])).toEqual({ categoryId: own.id, category: '项目', categoryOwner: own.owner })
-    expect(getMediaCategoryQuery(other.id, [own, other])).toEqual({ category: '项目', categoryOwner: other.owner })
+    expect(getMediaCategoryQuery(other.id, [own, other])).toEqual({ category: '项目', categoryOwner: other.owner, legacyOnly: true })
   })
   it('分类路径用于区分嵌套同名目录，重复名称时不把旧名称资源混入两个目录', () => {
     const folders = [

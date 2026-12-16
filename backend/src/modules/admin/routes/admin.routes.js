@@ -826,7 +826,7 @@ adminRouter.post('/media/batch/delete', asyncHandler(async (req, res) => {
 
 adminRouter.patch('/media/category/batch', asyncHandler(async (req, res) => {
   const input = parseBody(mediaCategoryBatchMoveSchema, req.body)
-  const result = await moveMediaCategories(input.ids, input.category, req.user, input.categoryId)
+  const result = await moveMediaCategories(input.ids, input.category, req.user, input.categoryId, input.confirmedVaultIds)
   res.json(ok(result, `已将 ${result.movedCount} 个媒体文件迁移至「${result.category}」`))
 }))
 
@@ -858,7 +858,7 @@ adminRouter.patch('/media/:id/name', asyncHandler(async (req, res) => {
 
 adminRouter.patch('/media/:id/category', asyncHandler(async (req, res) => {
   const input = parseBody(mediaCategoryMoveSchema, req.body)
-  const media = await moveMediaCategory(req.params.id, input.category, req.user, input.categoryId)
+  const media = await moveMediaCategory(req.params.id, input.category, req.user, input.categoryId, input.confirmedVaultIds)
   res.json(ok(media, '资源分类已更新'))
 }))
 

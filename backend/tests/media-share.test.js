@@ -439,6 +439,10 @@ describe('media resource package sharing', () => {
     expect(blocked.body.code).toBe('MEDIA_ACTIVE_SHARE_REFERENCE')
 
     await request(app).post(`/api/admin/media-shares/${created.id}/revoke`).set('Authorization', `Bearer ${superToken}`).expect(200)
+    const active = await request(app).delete(`/api/admin/media/${media._id}/permanent`).set('Authorization', `Bearer ${superToken}`).expect(409)
+    expect(active.body.code).toBe('MEDIA_NOT_IN_TRASH')
+    expect(fs.existsSync(media.storagePath)).toBe(true)
+    await request(app).delete(`/api/admin/media/${media._id}`).set('Authorization', `Bearer ${superToken}`).expect(200)
     await request(app).delete(`/api/admin/media/${media._id}/permanent`).set('Authorization', `Bearer ${superToken}`).expect(200)
     expect(await Media.findById(media._id)).toBeNull()
     expect(fs.existsSync(media.storagePath)).toBe(false)

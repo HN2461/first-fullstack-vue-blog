@@ -316,6 +316,7 @@
       v-model:open="categoryMoveModalVisible"
       :record="categoryMoveRecord"
       :selected-count="categoryMoveIds.length"
+      :vault-ids="categoryMoveVaultIds"
       :categories="categoryMoveOptions"
       :submitting="categoryMoveSubmitting"
       @submit="submitCategoryMove"
@@ -520,7 +521,7 @@ const folderTotal = ref(0)
 const folderLoading = ref(false)
 const folderSelectedKeys = ref([])
 const folderSelectedRecords = ref([])
-const uploadCategoryId = ref('')
+let creatingUploadInbox = false
 const vaultModalVisible = ref(false)
 const vaultModalMode = ref('unlock')
 const vaultPassword = ref('')
@@ -546,9 +547,14 @@ const { confirmAction, cancelConfirmations } = useMediaConfirm()
 const authStore = useAuthStore()
 const canManageMediaShares = computed(() => authStore.canAccessPath('/console/manage/media-shares'))
 const activeFolder = computed(() => folderCategories.value.find((item) => String(item.id) === String(activeFolderId.value) || item.name === activeFolderId.value) || null)
+const uploadLocation = computed(() => viewMode.value === 'folders' ? activeFolderId.value : filterCategory.value)
+const uploadCategories = computed(() => viewMode.value === 'folders' ? folderCategories.value : categories.value)
+const currentUploadCategory = computed(() => viewMode.value === 'folders'
+  ? activeFolder.value
+  : categories.value.find((item) => String(item.id || item.name) === String(filterCategory.value)))
 const canUploadCurrentFolder = computed(() => {
-  const category = viewMode.value === 'folders' ? activeFolder.value : categories.value.find((item) => String(item.id) === String(filterCategory.value))
-  return !category || (!category.system && !category.virtual && String(category.owner) === String(authStore.user?.id))
+  const category = currentUploadCategory.value
+  return !uploadLocation.value || Boolean(category && !category.system && !category.virtual && String(category.owner) === String(authStore.user?.id))
 })
 const vaultContext = computed(() => (
   activeFolder.value?.accessMode === 'vault' || activeFolder.value?.builtinKey === 'vault' ||
@@ -604,11 +610,10 @@ const filterCategoryOptions = computed(() => categories.value.map((item) => ({
   value: item.id || item.name
 })))
 
-const categoryMoveOptions = computed(() => {
-  const records = categoryMoveRecord.value ? [categoryMoveRecord.value]
-    : viewMode.value === 'folders' ? folderSelectedRecords.value : selectedMediaRecords.value
-  return getMovableMediaCategories(categories.value, records, authStore.user?.id)
-})
+const categoryMoveRecords = computed(() => categoryMoveRecord.value ? [categoryMoveRecord.value]
+  : viewMode.value === 'folders' ? folderSelectedRecords.value : selectedMediaRecords.value)
+const categoryMoveVaultIds = computed(() => categoryMoveRecords.value.filter((item) => item.accessScope === 'vault').map((item) => item.id))
+const categoryMoveOptions = computed(() => getMovableMediaCategories(categories.value, categoryMoveRecords.value, authStore.user?.id))
 
 const tableParams = computed(() => ({
   keyword: keyword.value || undefined,
@@ -771,10 +776,13 @@ function loadMedia(params) {
   const current = ++listRequest
   const statsParams = { ...params }
   delete statsParams.fileClass
-  delete statsParams.usageStatus
-  const task = Promise.all([listAdminMedia(params), getAdminMediaStatistics(statsParams)]).then(([result, statistics]) => {
+  // 引用筛选已在列表中一并统计各类型，避免同时执行两轮全库引用核对。
+  const statsTask = params.usageStatus ? null : getAdminMediaStatistics(statsParams)
+  const task = Promise.all([listAdminMedia(params), statsTask]).then(async ([result, stats]) => {
     if (disposed || viewMode.value !== 'list') return { items: [], total: 0 }
     if (current !== listRequest) return latestListTask !== task ? latestListTask : { items: [], total: 0 }
+    const statistics = result.statistics || stats || await getAdminMediaStatistics(statsParams)
+    if (disposed || viewMode.value !== 'list' || current !== listRequest) return latestListTask !== task ? latestListTask : { items: [], total: 0 }
     vaultRecordsPresent.value = statistics.vaultRecordsPresent
     mediaStats.value = statistics.byFileClass
     return result
@@ -1099,34 +1107,53 @@ function clearFolderSelection() {
   folderSelectedRecords.value = []
 }
 
+/**
+ * 从当前文件夹或列表筛选位置打开上传，只有根目录允许默认投递到本人的顶层“未分类”。
+ * @param {object|string} category 文件夹工具栏传入的分类或编号，顶部入口沿用当前视图的位置。
+ * @returns {Promise<void>} 打开上传清单，或在需要验证时转入密码箱验证流程。
+ * @throws {Error} 分类不可用时提示刷新并停止，避免将文件静默保存到其他目录。
+ */
 async function openUploadModal(category = '') {
-  const preferred = typeof category === 'object' ? category
-    : categories.value.find((item) => String(item.id) === String(category)) || (viewMode.value === 'folders' ? activeFolder.value : null)
+  if (creatingUploadInbox) return
+  const ownerId = authStore.user?.id
+  const preferred = category
+    ? (typeof category === 'object' ? category : uploadCategories.value.find((item) => String(item.id) === category))
+    : currentUploadCategory.value
+  if ((category || uploadLocation.value) && !preferred) return message.info('上传目录已失效，请刷新分类后重试')
   if (preferred?.system || preferred?.virtual) return message.info('系统分类由所属业务维护，请到对应业务上传')
   const vault = isVaultCategory(preferred)
   if (vault && !vaultStatus.value.unlocked) return openFolder(preferred)
+  if (uploadStore.started && uploadStore.state !== 'success') {
+    // 续传需要沿用任务创建时的目标，不能把尚未结束的文件转投到刚打开的目录。
+    uploadStore.open()
+    return
+  }
   try {
-    let available = getUploadMediaCategories(categories.value, authStore.user?.id, vault)
-    // 保留历史系统库存，新素材仅在用户主动上传时创建个人收件分类。
-    if (!available.length && !vault) {
-      await createAdminMediaCategory({ name: '未分类', description: '尚未整理到其他自建分类的素材' })
+    let available = getUploadMediaCategories(uploadCategories.value, ownerId, vault)
+    const isInbox = (item) => !item.parentId && item.name === '未分类'
+    if (!preferred && !available.some(isInbox)) {
+      creatingUploadInbox = true
+      await createAdminMediaCategory({ name: '未分类', parentId: null, description: '尚未整理到其他自建分类的素材' })
       await Promise.all([loadCategories(), loadFolderCategories()])
-      available = getUploadMediaCategories(categories.value, authStore.user?.id)
+      if (disposed || uploadLocation.value || ownerId !== authStore.user?.id) return
+      available = getUploadMediaCategories(uploadCategories.value, ownerId)
     }
-    if (!available.length) return message.info('没有可上传的个人分类，请刷新分类后重试')
-    uploadCategoryId.value = available.find((item) => item.id === preferred?.id)?.id || available[0].id
+    const target = preferred ? available.find((item) => item.id === preferred.id) : available.find(isInbox)
+    if (!target) return message.info('上传目录不可用，请刷新分类后重试')
     uploadStore.open({
-      ownerId: authStore.user?.id,
+      ownerId,
       rules: uploadRules.value,
       categoryOptions: available.map((item) => ({
         value: item.id,
         name: item.name,
-        label: getMediaCategoryPath(item, categories.value)
+        label: getMediaCategoryPath(item, uploadCategories.value)
       })),
-      categoryId: uploadCategoryId.value
+      categoryId: target.id
     })
   } catch (error) {
     message.error(error.message || '无法打开上传，请刷新分类后重试')
+  } finally {
+    creatingUploadInbox = false
   }
 }
 

@@ -26,7 +26,7 @@ vi.mock('@/components/festival/PublicFestivalHost.vue', () => {
   loaded.add('festival')
   return { __esModule: true, default: { render: () => null } }
 })
-vi.mock('ant-design-vue', () => ({ theme: {}, notification: { destroy: vi.fn() } }))
+vi.mock('ant-design-vue', () => ({ theme: {}, notification: { close: vi.fn(), destroy: vi.fn() } }))
 
 it('展览首屏跳过无关模块，首次登录后保留上传下载的退出清理', async () => {
   const emptyPage = { render: () => null }

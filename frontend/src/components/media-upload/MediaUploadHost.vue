@@ -11,23 +11,47 @@ import { useMediaUploadStore } from '@/stores/mediaUpload'
 const MediaUploadModal = defineAsyncComponent(() => import('@/views/admin/AdminMedia/MediaUploadModal.vue'))
 const authStore = useAuthStore()
 const store = useMediaUploadStore()
+const resultKey = 'media-upload-result'
 
 watch(() => [authStore.user?.id || '', authStore.token || ''], ([id], [previousId, previousToken] = []) => {
   if (store.ownerId && store.ownerId !== id) {
-    notification.destroy('media-upload-result')
+    notification.close(resultKey)
     // 账号状态清空后 token 也会同步移除，使用本次变更前的 token 确保退出登录时仍能删除服务器临时会话。
     store.resetForUser({ accessToken: previousToken || '' })
   }
 })
 
-watch(() => store.running, (running, wasRunning) => {
-  if (running || !wasRunning || !store.ownerId || store.ownerId !== authStore.user?.id) return
-  if (store.state === 'success') {
-    notification.success({ key: 'media-upload-result', message: '资源上传完成', description: `${store.successCount} 个文件已上传到「${store.categoryLabel}」`, onClick: () => store.open() })
-  } else if (store.state === 'error') {
-    notification.warning({ key: 'media-upload-result', message: store.statusText, description: `已完成 ${store.successCount} 个，${store.remainingCount} 个未完成。点击查看并重试。`, onClick: () => store.open(), duration: 0 })
+watch(
+  [() => store.state, () => store.modalOpen, () => store.clearing],
+  ([state, open, clearing], [previous]) => {
+    if (!store.ownerId || store.ownerId !== authStore.user?.id) return
+    if ((state === 'idle' && open) || state === 'active' || (previous === 'error' && state !== 'error')) {
+      notification.close(resultKey)
+    }
+    if (state === 'success') {
+      // 通知只报告本批结果。后台完成或用户看完清单后，释放文件引用，避免从旧通知重开旧目录。
+      if (previous === 'active') {
+        notification.success({
+          key: resultKey,
+          message: '资源上传完成',
+          description: `${store.successCount} 个文件已上传到「${store.categoryLabel}」`,
+          duration: 3
+        })
+      }
+      if (!open && !clearing) void store.clear()
+    } else if (state === 'error' && previous === 'active') {
+      notification.warning({
+        key: resultKey,
+        message: store.statusText,
+        description: `已完成 ${store.successCount} 个，${store.remainingCount} 个未完成。点击查看并重试。`,
+        onClick: () => {
+          if (store.state === 'error' && store.ownerId === authStore.user?.id) store.open()
+        },
+        duration: 0
+      })
+    }
   }
-})
+)
 
 // 页面内路由切换不受影响；关闭或刷新标签页会失去浏览器里的源文件引用。
 watch(() => store.running, (running, _previous, onCleanup) => {

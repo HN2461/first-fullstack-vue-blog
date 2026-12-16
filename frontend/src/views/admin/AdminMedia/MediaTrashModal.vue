@@ -202,6 +202,14 @@ function notifyChanged(resetPage = false) {
   refreshTrash(resetPage)
 }
 
+function handleTrashConflict(error) {
+  if (disposed || !props.open || !['MEDIA_NOT_IN_TRASH', 'MEDIA_BATCH_CHANGED', 'MEDIA_NOT_FOUND'].includes(error.code)) return
+  // 其他窗口已恢复或清理文件，旧的确认框和选择不能继续使用。
+  cancelConfirmations()
+  selectedTrashKeys.value = []
+  notifyChanged(true)
+}
+
 function handleRestoreTrash(record) {
   confirmAction({
     title: '恢复媒体文件',
@@ -230,6 +238,7 @@ function handlePermanentDelete(record) {
       await runAction(() => permanentDeleteAdminMedia(record.id), {
         successMessage: '媒体文件已彻底删除',
         errorMessage: '彻底删除失败',
+        onError: handleTrashConflict,
         onSuccess: () => {
           selectedTrashKeys.value = selectedTrashKeys.value.filter((id) => id !== record.id)
           notifyChanged()
@@ -273,6 +282,7 @@ function handleBatchPermanentDelete() {
       await runAction(() => batchPermanentDeleteAdminMedia(ids), {
         successMessage: `已彻底删除 ${ids.length} 个媒体文件`,
         errorMessage: '批量彻底删除失败',
+        onError: handleTrashConflict,
         onSuccess: () => {
           selectedTrashKeys.value = []
           notifyChanged(true)
@@ -292,6 +302,7 @@ function handleEmptyTrash() {
       await runAction(() => emptyMediaTrash(), {
         successMessage: '媒体回收站已清空',
         errorMessage: '清空回收站失败',
+        onError: handleTrashConflict,
         onSuccess: () => {
           selectedTrashKeys.value = []
           notifyChanged(true)

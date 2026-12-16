@@ -418,7 +418,9 @@ export function getAdminMonitorOverview() {
 
 // 媒体相关
 export async function listAdminMedia(params = {}) {
-  return toPageResult(await http.get('/api/admin/media', { params }), params.pageSize || 20)
+  const result = await http.get('/api/admin/media', { params })
+  const page = toPageResult(result, params.pageSize || 20)
+  return result?.statistics ? { ...page, statistics: result.statistics } : page
 }
 
 export function getAdminMediaStatistics(params = {}) {
@@ -501,7 +503,7 @@ export function downloadAdminMediaBatch(data, metadata = {}) {
 
 function normalizeMediaCategoryTarget(target) {
   return typeof target === 'object' && target
-    ? { category: target.name, categoryId: target.id || undefined }
+    ? { category: target.name, categoryId: target.id || undefined, confirmedVaultIds: target.confirmedVaultIds }
     : { category: target }
 }
 

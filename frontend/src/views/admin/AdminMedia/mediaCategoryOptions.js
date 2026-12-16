@@ -143,5 +143,9 @@ export function getMediaCategoryQuery(value, categories = []) {
         : {})
     }
   }
-  return { category: category?.name || value, ...(category?.owner ? { categoryOwner: category.owner } : {}) }
+  return {
+    category: category?.name || value,
+    ...(category?.owner ? { categoryOwner: category.owner } : {}),
+    ...(category?.virtual ? { legacyOnly: true } : {})
+  }
 }

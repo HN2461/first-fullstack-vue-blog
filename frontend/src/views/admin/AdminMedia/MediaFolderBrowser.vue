@@ -269,7 +269,10 @@ const activeFolder = computed(() => props.categories.find((item) => (
 )) || null)
 const isVaultCategory = (item) => item?.accessMode === 'vault' || item?.builtinKey === 'vault'
 const customFolders = computed(() => props.categories.filter((item) => !item.system && item.id && !isVaultCategory(item)))
-const systemFolders = computed(() => props.categories.filter((item) => item.system || !item.id || isVaultCategory(item)))
+// 密码箱是高频个人入口，仅在系统资源卡片中置顶，保留服务端给出的其他分类顺序。
+const systemFolders = computed(() => props.categories
+  .filter((item) => item.system || !item.id || isVaultCategory(item))
+  .sort((left, right) => Number(isVaultCategory(right)) - Number(isVaultCategory(left))))
 const activeFolderPath = computed(() => {
   if (!activeFolder.value) return []
   const categoryById = new Map(props.categories.filter((item) => item.id).map((item) => [String(item.id), item]))

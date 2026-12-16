@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { resolveUploadRoot } from '#utils/uploadPath.js'
 import { resolvePrivateWorkJournalRoot } from '#modules/workJournal/utils/workEvidenceStorage.js'
@@ -113,4 +114,29 @@ export async function removeResourceFile(media) {
   if (!filePath) return false
   await fs.unlink(filePath)
   return true
+}
+
+/**
+ * 为普通素材和密码箱之间的切换预检原件，并生成可逆的同盘移动操作。
+ * @param {object} media 已核实归属、用途和访问范围的资源。
+ * @param {'vault'|'public'} scope 目标访问范围。
+ * @returns {Promise<object>} 新存储字段、移动与撤销函数，预检阶段不移动文件。
+ * @throws {Error} 原件不可用、路径无效或文件系统拒绝移动时抛出。
+ */
+export async function planResourceRelocation(media, scope) {
+  const source = await resolveResourcePath(media)
+  const vault = scope === 'vault'
+  const area = getResourceStorageAreas().find((entry) => entry.key === (vault ? 'private' : 'public'))
+  const month = getBusinessDate().slice(0, 7).replace('-', '/')
+  // 每次迁移使用新的随机存储名，历史文件即使同名也不会相互覆盖，显示名保持不变。
+  const filename = randomUUID() + path.extname(source)
+  const target = path.join(area.path, vault ? 'vault' : 'resources', 'admin-library', month, filename)
+  return {
+    fields: { ...describeResourcePath(target), filename, storagePath: target },
+    async move() {
+      await fs.mkdir(path.dirname(target), { recursive: true })
+      await fs.rename(source, target)
+    },
+    undo: () => fs.rename(target, source)
+  }
 }

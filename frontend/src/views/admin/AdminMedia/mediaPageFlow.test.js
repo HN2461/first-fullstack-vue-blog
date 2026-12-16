@@ -203,6 +203,77 @@ describe('初代媒体页面实际操作链路', () => {
     expect(fixture.upload.open).toHaveBeenCalledWith(expect.objectContaining({ categoryId: mine.id, categoryOptions: [{ value: mine.id, name: mine.name, label: mine.name }] }))
   })
 
+  it('文件夹和列表的顶部上传使用当前位置，根目录仅默认到本人的顶层未分类', async () => {
+    const child = { id: '3'.repeat(24), name: '未分类', parentId: mine.id, owner: 'admin' }
+    const inbox = { id: '4'.repeat(24), name: '未分类', parentId: null, owner: 'admin' }
+    page.categories.value = [mine, child, vault, inbox]
+    page.folderCategories.value = page.categories.value
+    page.activeFolderId.value = child.id
+    await page.openUploadModal()
+    expect(fixture.upload.open.mock.lastCall[0].categoryId).toBe(child.id)
+    page.backToFolderRoot()
+    await page.openUploadModal()
+    expect(fixture.upload.open.mock.lastCall[0].categoryId).toBe(inbox.id)
+    page.viewMode.value = 'list'
+    page.filterCategory.value = child.id
+    await page.openUploadModal()
+    expect(fixture.upload.open.mock.lastCall[0].categoryId).toBe(child.id)
+    expect(fixture.upload.open.mock.lastCall[0].categoryOptions).toContainEqual({
+      value: child.id, name: child.name, label: '部署 / 未分类'
+    })
+  })
+
+  it('目标分类失效时不改投第一个可用分类', async () => {
+    await page.openUploadModal({ id: '3'.repeat(24), name: '失效目录', owner: 'admin' })
+    expect(fixture.upload.open).not.toHaveBeenCalled()
+    expect(fixture.api.createAdminMediaCategory).not.toHaveBeenCalled()
+  })
+
+  it('根目录首次上传只创建一个顶层未分类，随后切换目录不会被迟到的弹窗打断', async () => {
+    const pending = deferred()
+    const inbox = { id: '4'.repeat(24), name: '未分类', parentId: null, owner: 'admin' }
+    fixture.api.createAdminMediaCategory.mockReturnValueOnce(pending.promise)
+    fixture.api.listAdminMediaCategories.mockResolvedValue([mine, vault, inbox])
+    const opening = page.openUploadModal()
+    await page.openUploadModal()
+    expect(fixture.api.createAdminMediaCategory).toHaveBeenCalledTimes(1)
+    expect(fixture.api.createAdminMediaCategory).toHaveBeenCalledWith(expect.objectContaining({ name: '未分类', parentId: null }))
+    page.activeFolderId.value = mine.id
+    pending.resolve(inbox)
+    await opening
+    expect(fixture.upload.open).not.toHaveBeenCalled()
+    page.backToFolderRoot()
+    await page.openUploadModal()
+    expect(fixture.upload.open.mock.lastCall[0].categoryId).toBe(inbox.id)
+  })
+
+  it('密码箱上传只展示已验证的本人密码箱，返回普通目录后恢复普通分类选项', async () => {
+    page.applyVaultStatus({ configured: true, unlocked: true, expiresAt: new Date(Date.now() + 60000).toISOString() })
+    page.activeFolderId.value = vault.id
+    await page.openUploadModal()
+    expect(fixture.upload.open.mock.lastCall[0]).toMatchObject({
+      categoryId: vault.id, categoryOptions: [{ value: vault.id, label: vault.name }]
+    })
+    page.activeFolderId.value = mine.id
+    await page.openUploadModal(mine)
+    expect(fixture.upload.open.mock.lastCall[0]).toMatchObject({
+      categoryId: mine.id, categoryOptions: [{ value: mine.id, label: mine.name }]
+    })
+  })
+
+  it('密码箱只在系统资源分组置顶，其他文件夹保留原有次序和搜索筛选', async () => {
+    const { default: FolderBrowser } = await vi.importActual('./MediaFolderBrowser.vue')
+    const avatar = { id: 'avatar', name: '用户头像', system: true }
+    const article = { id: 'article', name: '文章资源', system: true }
+    const props = reactive({ categories: [avatar, mine, article, vault], keyword: '' })
+    const browser = scope.run(() => FolderBrowser.setup(props, { expose: vi.fn(), emit: vi.fn() }))
+    expect(browser.visibleSystemFolders.value).toEqual([vault, avatar, article])
+    expect(browser.visibleCustomFolders.value.map((item) => item.id)).toEqual([mine.id])
+    expect(props.categories).toEqual([avatar, mine, article, vault])
+    props.keyword = '文章'
+    expect(browser.visibleSystemFolders.value).toEqual([article])
+  })
+
   it('从当前文件夹打开文件夹管理时保留新建子文件夹的父级上下文', () => {
     const child = { id: '333333333333333333333333', name: '截图', owner: 'admin', parentId: mine.id, count: 2 }
     page.categories.value = [mine, child, vault]
@@ -239,6 +310,36 @@ describe('初代媒体页面实际操作链路', () => {
     page.openFolderBatchCategoryMove()
     expect(page.categoryMoveOptions.value).toEqual([mine, vault])
     expect(page.categoryMoveIds.value).toEqual(['file'])
+  })
+
+  it('按引用状态筛选时直接复用列表统计，并保持当前页和类型条件', async () => {
+    page.viewMode.value = 'list'
+    const stats = { byFileClass: { image: 3, document: 2 }, vaultRecordsPresent: false }
+    fixture.api.listAdminMedia.mockResolvedValueOnce({ items: [{ id: 'a' }], total: 3, statistics: stats })
+    const result = await page.loadMedia({ usageStatus: 'referenced', fileClass: 'image', page: 2, pageSize: 1 })
+    expect(result.items).toEqual([{ id: 'a' }])
+    expect(page.mediaStats.value).toEqual(stats.byFileClass)
+    expect(fixture.api.getAdminMediaStatistics).not.toHaveBeenCalled()
+  })
+
+  it('只有明确确认后才提交移出密码箱的文件编号，选择变化时撤销确认', async () => {
+    const { default: MoveModal } = await vi.importActual('./MediaCategoryMoveModal.vue')
+    const props = reactive({ open: true, selectedCount: 2, categories: [mine, vault], vaultIds: ['vault-file'] })
+    const emit = vi.fn()
+    const modal = scope.run(() => MoveModal.setup(props, { expose: vi.fn(), emit }))
+    modal.targetCategory.value = mine.id
+    await nextTick()
+    modal.handleSubmit()
+    expect(emit).not.toHaveBeenCalled()
+    modal.confirmed.value = true
+    modal.handleSubmit()
+    expect(emit).toHaveBeenCalledWith('submit', { id: mine.id, name: mine.name, confirmedVaultIds: ['vault-file'] })
+    props.vaultIds = ['another-file']
+    await nextTick()
+    expect(modal.confirmed.value).toBe(false)
+    modal.targetCategory.value = 'missing'
+    modal.handleSubmit()
+    expect(emit).toHaveBeenCalledTimes(1)
   })
   it('迟到的解锁状态不能覆盖刚刚执行的锁定', async () => {
     const pending = deferred()

@@ -39,8 +39,14 @@ function normalizeCategoryName(name) {
 const MAX_MEDIA_CATEGORY_DEPTH = 3
 const categoryMutationLocks = new Map()
 
-// 父子关系校验与写入不是单条数据库操作，按分类所有者串行以避免并发移动或删除产生循环和悬空父级。
-async function withCategoryMutationLock(owner, callback) {
+/**
+ * 父子关系校验与写入不是单条数据库操作，按分类所有者串行以避免并发移动或删除产生循环和悬空父级。
+ * @param {object|string} owner 分类创建者编号。
+ * @param {Function} callback 持锁执行的分类变更或文件归档操作。
+ * @returns {Promise<*>} 操作结果。
+ * @throws {Error} 透传业务异常并释放锁，回调不能再次获取相同分类锁。
+ */
+export async function withCategoryMutationLock(owner, callback) {
   const key = String(owner || 'anonymous')
   const previous = categoryMutationLocks.get(key) || Promise.resolve()
   let release
@@ -264,7 +270,7 @@ export async function resolveManualMediaCategory(name, actor, categoryId = '') {
   const owner = getActorId(actor)
   if (!owner) throw createHttpError(401, 'MEDIA_CATEGORY_OWNER_REQUIRED', '请先登录')
   return MediaCategory.findOneAndUpdate(
-    { owner, name: '未分类' },
+    { owner, parentId: null, name: '未分类' },
     { $setOnInsert: { system: false, description: '尚未整理到其他自建分类的素材' } },
     { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
   )
@@ -383,6 +389,24 @@ export function createMediaCategory(input, actor) {
   return withCategoryMutationLock(getActorId(actor), () => createMediaCategoryLocked(input, actor))
 }
 
+// 创建和改名都可能产生跨目录重名。只有原名称能唯一定位时才补齐历史文件的分类编号。
+async function bindUnambiguousLegacyFiles(owner, name) {
+  const categories = await MediaCategory.find({ name, owner, system: false }).select('_id').limit(2).lean()
+  if (categories.length === 1) {
+    await Media.updateMany({ uploader: owner, categoryId: null, category: name }, {
+      $set: { categoryId: categories[0]._id }
+    })
+  }
+}
+
+async function getCategoryResourceFilter(owner, category) {
+  const conditions = [{ categoryId: category._id }]
+  if (!await MediaCategory.exists({ owner, system: false, name: category.name, _id: { $ne: category._id } })) {
+    conditions.push({ categoryId: null, category: category.name })
+  }
+  return { uploader: owner, $or: conditions }
+}
+
 async function createMediaCategoryLocked(input, actor) {
   const name = normalizeCategoryName(input.name)
   if (!name) {
@@ -406,12 +430,7 @@ async function createMediaCategoryLocked(input, actor) {
 
   // 旧版客户端只保存分类名称。出现跨目录同名分类前，先把尚未写入 ID 的旧资源
   // 绑定到原有分类，避免之后无法判断这些历史文件属于哪个同名目录。
-  const existingCategories = await MediaCategory.find({ name, owner, system: false }).select('_id').limit(2).lean()
-  if (existingCategories.length === 1) {
-    await Media.updateMany({ uploader: owner, categoryId: null, category: name }, {
-      $set: { categoryId: existingCategories[0]._id }
-    })
-  }
+  await bindUnambiguousLegacyFiles(owner, name)
 
   const category = await MediaCategory.create({
     name,
@@ -466,10 +485,8 @@ async function updateMediaCategoryLocked(id, input, actor) {
   if (exists) throw createHttpError(409, 'MEDIA_CATEGORY_EXISTS', '当前文件夹下已存在同名分类')
 
   if (category.name !== nextName) {
-    const sameNameCategories = await MediaCategory.countDocuments({ name: category.name, owner, system: false })
-    const mediaConditions = [{ categoryId: category._id }]
-    if (sameNameCategories === 1) mediaConditions.push({ categoryId: null, category: category.name })
-    await Media.updateMany({ uploader: owner, $or: mediaConditions }, {
+    await bindUnambiguousLegacyFiles(owner, nextName)
+    await Media.updateMany(await getCategoryResourceFilter(owner, category), {
       $set: { category: nextName, categoryId: category._id }
     })
   }
@@ -507,7 +524,7 @@ async function deleteMediaCategoryLocked(id, actor) {
     throw createHttpError(409, 'MEDIA_CATEGORY_HAS_CHILDREN', '该分类仍有子文件夹，请先移动或删除子文件夹')
   }
 
-  const resources = { uploader: owner, $or: [{ categoryId: category._id }, { categoryId: null, category: category.name }] }
+  const resources = await getCategoryResourceFilter(owner, category)
   const hasResources = await Media.exists(resources)
   if (category.name === '未分类' && !category.parentId && hasResources) {
     throw createHttpError(409, 'MEDIA_DEFAULT_CATEGORY_NOT_EMPTY', '请先移走未分类中的文件，再删除这个分类')
@@ -517,13 +534,7 @@ async function deleteMediaCategoryLocked(id, actor) {
     return { id, deleted: true }
   }
   const defaultCategory = await resolveManualMediaCategory('', actor)
-  await Media.updateMany({
-    uploader: owner,
-    $or: [
-      { categoryId: category._id },
-      { categoryId: null, category: category.name }
-    ]
-  }, {
+  await Media.updateMany(resources, {
     $set: { category: defaultCategory.name, categoryId: defaultCategory._id }
   })
   await MediaCategory.findByIdAndDelete(id)

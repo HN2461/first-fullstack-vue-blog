@@ -504,7 +504,32 @@ async function findLegacyMediaReferences(media) {
   return references
 }
 
+/**
+ * 在同一批中合并旧地址扫描与结构化引用，限制编码、转义后的模式字节数。
+ * @param {Array<object>} mediaItems 按展示次序传入的文件记录。
+ * @returns {Promise<Array<object>>} 与输入顺序一致的文件描述及引用摘要。
+ * @throws {Error} 核对失败时透传异常，不能将未核实的文件归为未引用。
+ */
 export async function attachMediaReferenceSummaries(mediaItems = []) {
+  // MongoDB 限制单个正则的长度，中文地址还可能产生较长的百分号编码别名。
+  const result = []
+  let batch = []
+  let bytes = 0
+  for (const media of mediaItems) {
+    const cost = getMediaUrlVariants(media).reduce((sum, url) => sum + Buffer.byteLength(escapeRegex(url)) + 1, 0)
+    if (batch.length && (batch.length >= 80 || bytes + cost > 12 * 1024)) {
+      result.push(...await summarizeBatch(batch))
+      batch = []
+      bytes = 0
+    }
+    batch.push(media)
+    bytes += cost
+  }
+  if (batch.length) result.push(...await summarizeBatch(batch))
+  return result
+}
+
+async function summarizeBatch(mediaItems) {
   const counts = await getMediaReferenceCounts(mediaItems)
   const indexed = await getIndexedResourceReferenceMap(mediaItems.map((media) => media._id))
   return mediaItems.map((media) => {
