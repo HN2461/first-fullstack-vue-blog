@@ -17,7 +17,7 @@
     <div v-else-if="status === 'active'" class="transfer-progress__indeterminate" aria-label="传输进行中"><span /></div>
     <div class="transfer-progress__meta">
       <span>{{ sizeLabel }}</span>
-      <span>{{ speedLabel }}</span>
+      <span v-if="status === 'active'">{{ speedLabel }}</span>
       <span v-if="remainingLabel">剩余 {{ remainingLabel }}</span>
     </div>
     <div v-if="$slots.actions" class="transfer-progress__actions">

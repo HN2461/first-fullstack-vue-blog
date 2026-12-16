@@ -69,14 +69,21 @@ export const useMediaUploadStore = defineStore('mediaUpload', () => {
     modalOpen.value = true
   }
 
+  /**
+   * 将文件追加到待上传清单，供多选入口汇总实际加入结果。
+   * @param {File} file 已按当前上传限制核对的文件。
+   * @returns {boolean} 新增成功为 true，重复或队列不可编辑时为 false。
+   * @throws {Error} 本地任务编号生成失败时透传异常，不发起网络请求。
+   */
   function addFile(file) {
-    if (running.value || started.value || clearing.value) return
-    if (tasks.value.some((task) => task.file.name === file.name && task.file.size === file.size && task.file.lastModified === file.lastModified)) return
+    if (running.value || started.value || clearing.value) return false
+    if (tasks.value.some((task) => task.file.name === file.name && task.file.size === file.size && task.file.lastModified === file.lastModified)) return false
     tasks.value.push({
       id: createUploadId(), uploadId: createUploadId(), file: markRaw(file),
       status: 'queued', loaded: 0, error: '', note: '', result: null
     })
     errorMessage.value = ''
+    return true
   }
 
   async function removeFile(id) {
@@ -87,6 +94,7 @@ export const useMediaUploadStore = defineStore('mediaUpload', () => {
     try {
       if (started.value) await discardMediaUpload(task.uploadId).catch(() => {})
       tasks.value = tasks.value.filter((item) => item.id !== id)
+      errorMessage.value = ''
       if (!tasks.value.length) {
         started.value = false
         state.value = 'idle'

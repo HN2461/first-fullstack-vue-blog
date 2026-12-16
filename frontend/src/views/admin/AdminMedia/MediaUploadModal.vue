@@ -5,7 +5,7 @@
     width="680px"
     wrap-class-name="media-upload-modal-wrap"
     :mask-closable="false"
-    :body-style="{ overflow: 'hidden', maxHeight: 'calc(100dvh - 200px)' }"
+    :body-style="{ overflow: 'hidden', display: 'flex', flexDirection: 'column' }"
     @cancel="store.modalOpen = false"
   >
     <div class="media-upload-modal">
@@ -28,20 +28,35 @@
         </a-tooltip>
       </div>
 
-      <a-upload-dragger
+      <div
         v-if="!store.started"
         class="media-upload-modal__dropzone"
-        multiple
-        :before-upload="beforeUpload"
-        :show-upload-list="false"
-        :accept="uploadAccept"
-        :disabled="store.clearing"
+        :class="{ 'is-dragging': dragging }"
+        @dragover.prevent="dragging = true"
+        @dragleave="dragging = false"
+        @drop.prevent="handleDrop"
       >
-        <div class="media-upload-modal__dropzone-content">
-          <InboxOutlined />
-          <div><strong>拖拽文件，或点击选择</strong><span>最多 {{ store.rules.maxFiles }} 个 · 单文件不超过 {{ store.rules.maxFileSizeMB }}MB</span></div>
+        <!-- 图片入口仅声明图像类型，避免手机把混合扩展名列表交给通用文件选择器。 -->
+        <input v-if="allowPhotos" ref="photoInput" type="file" accept="image/*" multiple hidden @change="handleSelection">
+        <input ref="fileInput" type="file" :accept="uploadAccept" multiple hidden @change="handleSelection">
+        <div class="media-upload-modal__pickers">
+          <a-button v-if="allowPhotos" aria-label="选择照片" :disabled="selectionFull || store.clearing" @click="photoInput.click()">
+            <template #icon><PictureOutlined /></template>
+            选择照片
+          </a-button>
+          <a-button aria-label="选择文件" :disabled="selectionFull || store.clearing" @click="fileInput.click()">
+            <template #icon><FolderOpenOutlined /></template>
+            选择文件
+          </a-button>
         </div>
-      </a-upload-dragger>
+        <span class="media-upload-modal__limits">
+          <template v-if="selectionFull">已达本批上限，移除文件后可继续选择</template>
+          <template v-else>
+            <span class="media-upload-modal__drag-hint">可拖放到这里 · </span>
+            最多 {{ store.rules.maxFiles }} 个 · 单个不超过 {{ store.rules.maxFileSizeMB }} MB
+          </template>
+        </span>
+      </div>
 
       <TransferProgressPanel
         v-if="store.started"
@@ -52,16 +67,18 @@
         :status-text="store.statusText"
       />
 
-      <a-alert v-if="store.errorMessage" type="error" show-icon :message="store.errorMessage" />
+      <a-alert v-if="store.errorMessage" class="media-upload-modal__notice" type="warning" show-icon :message="store.errorMessage" />
 
       <div class="media-upload-modal__queue-heading">
-        <span>文件清单 <strong>{{ store.tasks.length }}</strong><small>{{ formatTransferSize(store.totalSize) }}</small></span>
+        <span aria-live="polite">已选 <strong>{{ store.tasks.length }}</strong> 个<small>{{ formatTransferSize(store.totalSize) }}</small></span>
         <a-button v-if="store.tasks.length && !store.started" type="link" size="small" :disabled="store.clearing" @click="store.clear">清空</a-button>
         <span v-else-if="store.started" class="media-upload-modal__summary">已完成 {{ store.successCount }} / {{ store.tasks.length }}</span>
       </div>
 
       <div class="media-upload-modal__files" tabindex="0" aria-label="上传文件清单">
-        <div v-if="!store.tasks.length" class="media-upload-modal__empty">选择文件后，可在这里确认清单再开始上传</div>
+        <div v-if="!store.tasks.length" class="media-upload-modal__empty">
+          {{ store.rules.maxFiles > 1 ? '支持多选，也可以分次添加后一起上传' : '本次限选 1 个文件' }}
+        </div>
         <div v-for="task in store.tasks" :key="task.id" class="media-upload-modal__file">
           <FileOutlined class="media-upload-modal__file-icon" />
           <div class="media-upload-modal__file-info">
@@ -105,15 +122,22 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { CloseOutlined, FileOutlined, InboxOutlined, QuestionCircleOutlined } from '@ant-design/icons-vue'
+import { CloseOutlined, FileOutlined, FolderOpenOutlined, PictureOutlined, QuestionCircleOutlined } from '@ant-design/icons-vue'
 import TransferProgressPanel from '@/components/TransferProgressPanel.vue'
 import { UPLOAD_STATE_LABELS, useMediaUploadStore } from '@/stores/mediaUpload'
 import { formatTransferSize } from '@/utils/transferProgress'
-import { buildMediaUploadAccept, getMediaFileExtension, isMediaFileExtensionAllowed } from './mediaUploadConfig'
+import { buildMediaUploadAccept, MEDIA_EXTENSION_GROUPS, normalizeAllowedMediaExtensions, getMediaFileExtension } from './mediaUploadConfig'
 import MediaGuideModal from './MediaGuideModal.vue'
 
 const store = useMediaUploadStore()
 const helpOpen = ref(false)
+const photoInput = ref(null)
+const fileInput = ref(null)
+const dragging = ref(false)
+const selectionFull = computed(() => store.tasks.length >= store.rules.maxFiles)
+const imageExtensions = MEDIA_EXTENSION_GROUPS.find((group) => group.key === 'image').extensions
+const acceptedTypes = computed(() => new Set(normalizeAllowedMediaExtensions(store.rules.allowedExtensions)))
+const allowPhotos = computed(() => imageExtensions.some((ext) => acceptedTypes.value.has(ext)))
 const uploadAccept = computed(() => buildMediaUploadAccept(store.rules.allowedExtensions))
 const progressSubtitle = computed(() => `${store.categoryLabel} · 已完成 ${store.successCount}/${store.tasks.length}${store.failedCount ? ` · ${store.failedCount} 个失败` : ''}`)
 const footerHint = computed(() => {
@@ -123,12 +147,50 @@ const footerHint = computed(() => {
   return `确认后上传到「${store.categoryLabel}」`
 })
 
-function beforeUpload(file) {
-  if (store.tasks.length >= store.rules.maxFiles) store.errorMessage = `单次最多选择 ${store.rules.maxFiles} 个文件`
-  else if (file.size > store.rules.maxFileSizeMB * 1024 * 1024) store.errorMessage = `单文件大小不能超过 ${store.rules.maxFileSizeMB}MB`
-  else if (!isMediaFileExtensionAllowed(file.name, store.rules.allowedExtensions)) store.errorMessage = `当前上传限制不支持 ${getMediaFileExtension(file.name) || '无扩展名'} 文件`
-  else store.addFile(file)
-  return false
+function handleSelection(event) {
+  // 先复制系统返回的清单，再复位控件。移除后可重新选取同一张，也允许分次追加。
+  const input = event.target
+  const files = Array.from(input.files || [])
+  input.value = ''
+  addSelection(files)
+}
+
+function handleDrop(event) {
+  dragging.value = false
+  addSelection(Array.from(event.dataTransfer.files))
+}
+
+/**
+ * 合并本次相册、文件选择或拖放结果，保留之前已选的文件和同批被跳过的原因。
+ * @param {File[]} files 浏览器返回的文件，按选择顺序入队。
+ * @returns {void} 合法文件加入当前清单，只有点击开始上传才会发出请求。
+ * @throws {Error} 取消选择或传输中忽略输入，格式、数量和大小超限汇总提示。
+ */
+function addSelection(files) {
+  if (!files.length || store.started || store.clearing) return
+  const { maxFiles, maxFileSizeMB } = store.rules
+  const previousCount = store.tasks.length
+  const unsupported = new Set()
+  let tooLarge = 0
+  let duplicate = 0
+  let overLimit = 0
+  for (const file of files) {
+    if (store.tasks.length >= maxFiles) overLimit++
+    else if (file.size > maxFileSizeMB * 1024 * 1024) tooLarge++
+    else if (!acceptedTypes.value.has(getMediaFileExtension(file.name))) {
+      unsupported.add(getMediaFileExtension(file.name).slice(0, 12) || '无扩展名')
+    } else if (!store.addFile(file)) duplicate++
+  }
+  const reasons = []
+  if (unsupported.size) {
+    reasons.push(`不支持 ${[...unsupported].slice(0, 3).join('、')}`)
+    if ((unsupported.has('.heic') || unsupported.has('.heif')) && acceptedTypes.value.has('.jpg')) reasons.push('请转为 JPG 后添加')
+  }
+  if (tooLarge) reasons.push(`${tooLarge} 个超过 ${maxFileSizeMB} MB`)
+  if (duplicate) reasons.push(`${duplicate} 个已在清单中`)
+  if (overLimit) reasons.push(`每批最多 ${maxFiles} 个`)
+  const skipped = files.length - (store.tasks.length - previousCount)
+  store.errorMessage = skipped ? `跳过 ${skipped} 个文件，${reasons.join('，')}` : ''
 }
 
 function tagColor(status) {
@@ -141,26 +203,29 @@ function tagColor(status) {
 </script>
 
 <style>
-.media-upload-modal-wrap .ant-modal { top: 32px; max-width: calc(100vw - 32px); padding-bottom: 48px; }
 .media-upload-modal-wrap .ant-modal-body { padding-top: 16px; }
-@media (max-width: 600px) {
-  .media-upload-modal-wrap .ant-modal { top: 16px; padding-bottom: 32px; }
-}
 </style>
 
 <style scoped>
-.media-upload-modal { display: flex; flex-direction: column; gap: 14px; max-height: min(62vh, calc(100dvh - 240px)); min-height: 0; overflow: hidden; }
+.media-upload-modal { display: flex; flex-direction: column; gap: 14px; max-height: 65dvh; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .media-upload-modal__destination { display: flex; align-items: center; gap: 12px; flex: none; }
 .media-upload-modal__destination label { color: var(--console-text); white-space: nowrap; }
 .media-upload-modal__destination :deep(.ant-select) { flex: 1; min-width: 0; }
 .media-upload-modal__destination > .anticon { color: var(--console-text-secondary); }
-.media-upload-modal__dropzone { flex: none; }
-.media-upload-modal__dropzone :deep(.ant-upload-drag) { border-radius: 6px; background: var(--console-surface-muted); }
-.media-upload-modal__dropzone-content { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 5px 12px; }
-.media-upload-modal__dropzone-content > .anticon { color: var(--console-primary); font-size: 30px; }
-.media-upload-modal__dropzone-content > div { display: grid; gap: 4px; text-align: left; }
-.media-upload-modal__dropzone-content strong { color: var(--console-text); font-size: 14px; font-weight: 500; }
-.media-upload-modal__dropzone-content span { color: var(--console-text-secondary); font-size: 12px; }
+.media-upload-modal__dropzone {
+  display: grid;
+  flex: none;
+  gap: 10px;
+  padding: 16px 10px;
+  border: 1px dashed var(--console-border);
+  border-radius: 6px;
+  background: var(--console-surface-muted);
+  text-align: center;
+}
+.media-upload-modal__dropzone.is-dragging { border-color: var(--console-primary); }
+.media-upload-modal__pickers { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
+.media-upload-modal__limits { font-size: 12px; color: var(--console-text-secondary); }
+.media-upload-modal__notice { flex: none; overflow-wrap: anywhere; }
 .media-upload-modal :deep(.transfer-progress) { flex: none; }
 .media-upload-modal__queue-heading { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; color: var(--console-text); font-size: 13px; }
 .media-upload-modal__queue-heading strong { margin-left: 6px; }
@@ -177,18 +242,23 @@ function tagColor(status) {
 .media-upload-modal__file :deep(.ant-tag) { margin: 0; flex: none; }
 .media-upload-modal__empty { padding: 24px 12px; color: var(--console-text-secondary); text-align: center; font-size: 13px; }
 .media-upload-modal__footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
-.media-upload-modal__footer-hint { max-width: 200px; color: var(--console-text-secondary); font-size: 12px; }
+.media-upload-modal__footer-hint { max-width: 260px; color: var(--console-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
 .media-upload-modal__footer-actions { display: flex; flex: none; align-items: center; gap: 8px; }
 .media-upload-modal__footer-actions :deep(.ant-btn + .ant-btn) { margin: 0; }
 @media (max-width: 600px) {
-  .media-upload-modal { max-height: calc(100dvh - 300px); gap: 10px; }
+  .media-upload-modal { gap: 10px; }
+  .media-upload-modal__drag-hint { display: none; }
+  .media-upload-modal__pickers :deep(.ant-btn) { min-height: 40px; flex: 1; padding-inline: 6px; }
+  .media-upload-modal__file :deep(.ant-btn) { width: 36px; height: 36px; }
   .media-upload-modal__footer { align-items: stretch; flex-direction: column; gap: 8px; }
   .media-upload-modal__footer-hint { max-width: none; }
   .media-upload-modal__footer-actions { justify-content: flex-end; flex-wrap: wrap; }
 }
 @media (max-height: 600px) {
   /* 极矮视口使用单一内容滚动区，进度置顶吸附，避免固定区域挤掉整个文件清单。 */
-  .media-upload-modal { display: block; overflow-y: auto; overscroll-behavior: contain; }
+  .media-upload-modal { display: block; }
+  .media-upload-modal__footer-hint { display: none; }
+  .media-upload-modal__footer { justify-content: flex-end; }
   .media-upload-modal > * { margin-bottom: 12px; }
   .media-upload-modal :deep(.transfer-progress) { position: sticky; top: 0; z-index: 1; }
   .media-upload-modal__files { max-height: none; overflow: visible; margin-bottom: 0; }
