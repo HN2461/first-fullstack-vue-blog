@@ -35,7 +35,7 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { LinkOutlined } from '@ant-design/icons-vue'
 import { useNotificationStore } from '@/stores/notification'
 import { useAuthStore } from '@/stores/auth'
@@ -46,6 +46,8 @@ const notificationStore = useNotificationStore()
 const authStore = useAuthStore()
 
 const visible = ref(false)
+watch(visible, (open) => { notificationStore.popupVisible = open })
+onUnmounted(() => { notificationStore.popupVisible = false })
 const currentAnnouncement = ref(null)
 const queue = ref([])
 

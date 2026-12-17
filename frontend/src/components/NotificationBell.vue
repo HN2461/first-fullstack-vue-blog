@@ -2,6 +2,7 @@
   <a-dropdown
     v-model:open="dropdownVisible"
     :trigger="['click']"
+    :disabled="notificationStore.popupVisible || timelineVisible || detailVisible"
     overlay-class-name="announce-bell-dropdown"
     placement="bottomRight"
   >
@@ -14,6 +15,8 @@
       <a-button
         :class="['enterprise-icon-action announce-bell-btn', { 'announce-bell-btn--active': totalBadgeCount > 0 }]"
         type="text"
+        aria-label="公告与消息"
+        title="公告与消息"
       >
         <template #icon><BellOutlined /></template>
       </a-button>
@@ -189,7 +192,8 @@ function handleItemClick(item) {
 
 function handleTimelineItemClick(item) {
   markLocalAnnouncementRead(item)
-  if (openFeedbackNotification(item)) { timelineVisible.value = false; return }
+  timelineVisible.value = false
+  if (openFeedbackNotification(item)) return
   detailData.value = item
   detailVisible.value = true
 }
@@ -240,6 +244,15 @@ function handleViewDiscussions() {
 function clearDiscussionMessages() {
   discussionNotification.clearMessages()
 }
+
+// 自动公告可能在展开列表后返回，统一收起低层浮框。
+watch([() => notificationStore.popupVisible, timelineVisible, detailVisible], ([popup, timeline, detail]) => {
+  if (popup || timeline || detail) dropdownVisible.value = false
+  if (popup) {
+    timelineVisible.value = false
+    detailVisible.value = false
+  }
+})
 
 // 下拉面板展开时刷新列表
 watch(dropdownVisible, (visible) => {

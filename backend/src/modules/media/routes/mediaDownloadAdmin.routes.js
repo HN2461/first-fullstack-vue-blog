@@ -40,7 +40,7 @@ mediaDownloadAdminRouter.get('/content/:id', asyncHandler(async (req, res) => {
 
 mediaDownloadAdminRouter.get('/thumbnail/:id', asyncHandler(async (req, res) => {
   const id = parseMediaPayload(mediaIdSchema, req.params.id)
-  const thumbnail = await getMediaThumbnail(id, req.user)
+  const thumbnail = await getMediaThumbnail(id, req.user, req.query.quality === 'high')
   res.set({
     'Content-Type': 'image/webp',
     'Content-Length': String(thumbnail.size),
@@ -48,6 +48,7 @@ mediaDownloadAdminRouter.get('/thumbnail/:id', asyncHandler(async (req, res) => 
     'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff'
   })
+  if (thumbnail.data) return res.end(thumbnail.data)
   await pipeline(fs.createReadStream(thumbnail.filePath), res)
 }))
 

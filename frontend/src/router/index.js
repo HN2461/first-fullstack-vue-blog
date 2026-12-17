@@ -467,6 +467,12 @@ export const router = createRouter({
           meta: { title: '媒体库', requiresAdmin: true }
         },
         {
+          path: 'manage/media-categories',
+          name: 'AdminMediaCategories',
+          component: () => import('@/views/admin/AdminMedia/MediaCategoriesPage.vue'),
+          meta: { title: '资源分类', requiresAdmin: true }
+        },
+        {
           path: 'manage/media-shares',
           name: 'AdminMediaShares',
           component: AdminMediaShares,

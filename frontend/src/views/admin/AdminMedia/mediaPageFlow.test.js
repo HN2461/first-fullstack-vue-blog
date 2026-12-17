@@ -297,10 +297,10 @@ describe('初代媒体页面实际操作链路', () => {
     fixture.api.createAdminMediaCategory.mockResolvedValueOnce(child)
     fixture.api.listAdminMediaCategories.mockResolvedValue([mine, child, vault])
 
-    await page.saveCategoryFromModal('', { name: child.name, parentId: mine.id })
+    await page.saveCategoryFromModal({ name: child.name, parentId: mine.id })
 
     expect(fixture.api.createAdminMediaCategory).toHaveBeenCalledWith({ name: child.name, parentId: mine.id })
-    expect(page.categorySaveVersion.value).toBe(1)
+    expect(page.categoryModalVisible.value).toBe(false)
     expect(page.categories.value).toContainEqual(expect.objectContaining({ id: child.id, parentId: mine.id }))
   })
 
@@ -386,6 +386,23 @@ describe('初代媒体页面实际操作链路', () => {
     await current
     first.reject(new Error('旧页加载失败'))
     await expect(old).resolves.toEqual({ items: [{ id: 'page2' }], total: 21 })
+  })
+
+  it('混合选择需要确认，最终只传无引用的文件编号', async () => {
+    fixture.api.getAdminMediaDeleteRisk.mockResolvedValueOnce({
+      items: [
+        { media: { id: 'used', originalName: 'used.jpg' }, referenceCount: 1, references: [{ typeLabel: '文章正文' }] },
+        { media: { id: 'free' }, referenceCount: 0, references: [] }
+      ],
+      referencedCount: 1
+    })
+    const onOk = vi.fn()
+    await page.confirmMediaDelete(['free', 'used'], { onOk })
+    const options = fixture.actions.confirmAction.mock.lastCall[0]
+    expect(options.content).toContain('used.jpg（文章正文）')
+    expect(onOk).not.toHaveBeenCalled()
+    options.onOk()
+    expect(onOk).toHaveBeenCalledWith(['free'])
   })
 
   it('仍有引用或无法核对使用情况时，不打开删除确认继续执行', async () => {

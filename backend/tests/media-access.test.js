@@ -29,13 +29,14 @@ async function createUser(role, extra = {}) {
   })
 }
 
-async function createMediaManager(username = 'media-manager') {
+async function createMediaManager(username = 'media-manager', manageCategories = true) {
   await ensureRbacSeed()
   const mediaMenu = await Menu.findOne({ routePath: '/console/manage/media' })
+  const categories = await Menu.findOne({ routePath: '/console/manage/media-categories' })
   const role = await Role.create({
     name: '媒体管理员',
     code: `media-manager-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-    menuIds: [mediaMenu._id],
+    menuIds: manageCategories ? [mediaMenu._id, categories._id] : [mediaMenu._id],
     status: 'active'
   })
   return createUser(USER_ROLES.ADMIN, { username, roles: [role._id] })
@@ -85,6 +86,17 @@ describe('media access scope', () => {
 
   afterAll(async () => {
     await disconnectTestDatabase()
+  })
+
+  it('只有媒体权限可快速新增，但不能越权修改或删除分类', async () => {
+    const user = await createMediaManager('quick-create', false)
+    const token = signAccessToken(user)
+    const url = '/api/admin/media/categories'
+    const created = await request(app).post(url).set('Authorization', `Bearer ${token}`).send({ name: '快速新增' }).expect(201)
+    const id = created.body.data.id
+    expect(id).toBeTruthy()
+    await request(app).patch(url + '/' + id).set('Authorization', `Bearer ${token}`).send({ name: '不可编辑' }).expect(403)
+    await request(app).delete(url + '/' + id).set('Authorization', `Bearer ${token}`).expect(403)
   })
 
   it('limits registered media records to owner unless user is super admin', async () => {

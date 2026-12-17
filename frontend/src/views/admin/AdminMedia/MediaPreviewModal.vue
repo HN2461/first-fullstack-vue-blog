@@ -60,6 +60,13 @@
 
         <section :key="previewRenderKey" class="media-preview-workspace__stage" :class="`is-${previewType}`">
           <template v-if="previewType === 'image'">
+            <a-tooltip v-if="!imageLoadError" :title="qualityHint">
+              <button type="button" class="media-preview-quality" :aria-label="qualityHint" @click="loadHighQuality">
+                <span v-if="imageOriginalRequested && imageLoading" role="status"><LoadingOutlined /> 正在加载高清</span>
+                <span v-else-if="originalFailed">高清加载失败，重试</span>
+                <strong>{{ imageFullLoaded ? '高清' : '压' }}</strong>
+              </button>
+            </a-tooltip>
             <div
               v-if="!imageLoadError"
               class="media-preview-workspace__image-viewport"
@@ -87,7 +94,7 @@
                 v-if="imageOriginalRequested"
                 :key="imageKey"
                 ref="imageElementRef"
-                :src="record.url"
+                :src="highQualityUrl"
                 :alt="record.originalName"
                 class="media-preview-workspace__image is-full-resolution"
                 :class="{ 'is-loaded': imageFullLoaded }"
@@ -230,7 +237,7 @@
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
-import { CheckOutlined, CloseOutlined, ColumnWidthOutlined, CompressOutlined, CopyOutlined, CustomerServiceOutlined, DownloadOutlined, ExportOutlined, FileUnknownOutlined, FileZipOutlined, FullscreenExitOutlined, FullscreenOutlined, InfoCircleOutlined, LinkOutlined, ReloadOutlined, RotateLeftOutlined, RotateRightOutlined, ZoomInOutlined, ZoomOutOutlined } from '@ant-design/icons-vue'
+import { LoadingOutlined, CheckOutlined, CloseOutlined, ColumnWidthOutlined, CompressOutlined, CopyOutlined, CustomerServiceOutlined, DownloadOutlined, ExportOutlined, FileUnknownOutlined, FileZipOutlined, FullscreenExitOutlined, FullscreenOutlined, InfoCircleOutlined, LinkOutlined, ReloadOutlined, RotateLeftOutlined, RotateRightOutlined, ZoomInOutlined, ZoomOutOutlined } from '@ant-design/icons-vue'
 import MediaDocxPreview from './MediaDocxPreview.vue'
 import MediaMarkdownPreview from './MediaMarkdownPreview.vue'
 import MediaPptxPreview from './MediaPptxPreview.vue'
@@ -258,6 +265,17 @@ const imageThumbnailLoaded = ref(false)
 const imageThumbnailError = ref(false)
 const imageFullLoaded = ref(false)
 const imageOriginalRequested = ref(false)
+const originalFailed = computed(() => imageOriginalRequested.value && !imageLoading.value && !imageFullLoaded.value)
+const qualityHint = computed(() => {
+  if (imageFullLoaded.value) return `${needsConversion.value ? '高清预览' : '正在显示原图'} · ${imageNaturalSize.value?.width} × ${imageNaturalSize.value?.height} px`
+  if (originalFailed.value) return '高清加载失败，点击重试'
+  return imageOriginalRequested.value ? '正在加载高清原图' : '压缩预览，点击加载高清原图'
+})
+
+function loadHighQuality() {
+  if (originalFailed.value) imageOriginalRequested.value = false
+  requestOriginalImage()
+}
 const originalSizeRequested = ref(false)
 const imageElementRef = ref(null)
 const imageNaturalSize = ref(null)
@@ -285,6 +303,10 @@ const imagePointers = new Map()
 let imagePinchStart = null
 
 const previewType = computed(() => getPreviewType(props.record))
+const needsConversion = computed(() => ['image/heic', 'image/heif', 'image/tiff', 'image/bmp'].includes(props.record?.mimeType))
+const highQualityUrl = computed(() => needsConversion.value
+  ? previewThumbnailUrl.value + '?quality=high'
+  : props.record?.url)
 const previewThumbnailUrl = computed(() => getMediaThumbnailUrl(props.record))
 const imageTransformStyle = computed(() => ({
   transform: `translate3d(${imagePosition.value.x}px, ${imagePosition.value.y}px, 0) scale(${imageScale.value}) rotate(${imageRotation.value}deg)`
@@ -643,7 +665,8 @@ function handleImageError() {
 
 function handleThumbnailError() {
   imageThumbnailError.value = true
-  requestOriginalImage()
+  if (originalFailed.value) imageLoadError.value = true
+  else requestOriginalImage()
 }
 
 function retryImage() {

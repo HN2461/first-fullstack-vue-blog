@@ -2,7 +2,7 @@ export const MEDIA_EXTENSION_GROUPS = [
   {
     key: 'image',
     label: '图片',
-    extensions: ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp', '.avif']
+    extensions: ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp', '.avif', '.jfif', '.heic', '.heif', '.tif', '.tiff']
   },
   {
     key: 'document',

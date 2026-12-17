@@ -46,7 +46,7 @@
           </div>
 
           <div v-if="detail.references.length === 0" class="media-reference__empty">
-            当前没有扫描到业务引用，可结合用途确认后移入回收站。
+            暂无有效或待核对引用，可移入回收站。
           </div>
 
           <div v-else class="media-reference__list">
@@ -57,6 +57,9 @@
             >
               <div class="media-reference__item-main">
                 <a-tag :bordered="false" color="blue">{{ item.typeLabel }}</a-tag>
+                <a-tag v-if="item.status === 'pending'" color="orange">待核对</a-tag>
+                <a-tag v-else-if="item.status === 'trash'">业务回收站</a-tag>
+                <a-tag v-else-if="item.status === 'exhausted'" color="blue">仍有有效会话</a-tag>
                 <div>
                   <strong>{{ item.ownerTitle }}</strong>
                   <span>{{ item.ownerSubtitle || '无补充信息' }}</span>
@@ -76,6 +79,13 @@
               <span v-else class="media-reference__unavailable">没有对应的管理入口</span>
             </article>
           </div>
+          <details v-if="detail.history?.length" class="media-reference__list">
+            <summary>历史分享（{{ detail.history.length }}），不影响删除</summary>
+            <div v-for="item in detail.history" :key="item.ownerId" class="media-reference__item">
+              <span>{{ canOpenReference(item) ? item.ownerTitle : '资源分享' }}</span>
+              <a-tag>{{ { expired: '已过期', revoked: '已撤销', exhausted: '名额已用完' }[item.status] }}</a-tag>
+            </div>
+          </details>
         </div>
       </div>
     </div>

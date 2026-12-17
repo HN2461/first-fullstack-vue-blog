@@ -100,7 +100,7 @@
           <strong>自定义资源分类</strong>
           <span>按你创建的资源分类快速浏览文件</span>
         </div>
-        <a-button type="link" size="small" @click="emit('manage-categories')">管理分类</a-button>
+        <a-button type="link" size="small" @click="emit('manage-categories')">新建文件夹</a-button>
       </div>
       <div v-if="visibleCustomFolders.length" class="media-folder-browser__folder-grid">
         <MediaFolderCard v-for="folder in visibleCustomFolders" :key="folder.id || `${folder.owner || 'system'}-${folder.name}`" :folder="folder" @open="openFolder" />

@@ -12,6 +12,7 @@ export const useNotificationStore = defineStore('notification', () => {
   const unreadCount = ref(0)
   const popupAnnouncements = ref([])
   const loading = ref(false)
+  const popupVisible = ref(false)
 
   const hasUnread = computed(() => unreadCount.value > 0)
 
@@ -75,6 +76,7 @@ export const useNotificationStore = defineStore('notification', () => {
   return {
     unreadCount,
     popupAnnouncements,
+    popupVisible,
     loading,
     hasUnread,
     fetchUnreadCount,

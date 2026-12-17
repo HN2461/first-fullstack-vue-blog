@@ -16,7 +16,7 @@ import {
   recordPasswordFailure
 } from './mediaShareSecurity.service.js'
 import { decryptMediaShareCode, encryptMediaShareCode } from './mediaShareCode.service.js'
-import { attachShareEntryAvailability } from './mediaShareReference.service.js'
+import { attachShareEntryAvailability, getShareStatus } from './mediaShareReference.service.js'
 import {
   buildMediaShareListQuery,
   buildMediaShareSort,
@@ -43,13 +43,6 @@ function getActorQuery(actor) {
 
 function getMediaActorQuery(actor) {
   return canManageAllShares(actor) ? {} : { uploader: actor?._id || actor?.id }
-}
-
-function getShareStatus(share, now = new Date()) {
-  if (share.status === 'revoked') return 'revoked'
-  if (share.expiresAt && share.expiresAt <= now) return 'expired'
-  if (share.maxAccessCount !== null && share.accessCount >= share.maxAccessCount) return 'exhausted'
-  return 'active'
 }
 
 function assertShareUsable(share, { allowExhausted = false } = {}) {

@@ -51,7 +51,8 @@
           @inventory="inventoryModalVisible = true"
           @settings="openUploadSettings"
           @trash="openTrashModal"
-          @categories="openCategoryManager()"
+          :can-manage-categories="authStore.canAccessPath('/console/manage/media-categories')"
+          @categories="router.push('/console/manage/media-categories')"
           @shares="router.push('/console/manage/media-shares')"
           @thumbnail-cache="thumbnailCacheVisible = true"
         />
@@ -340,17 +341,13 @@
       @created="handleShareCreated"
     />
 
-    <MediaCategoryManagerModal
+    <MediaQuickCreateModal
       v-model:open="categoryModalVisible"
       :categories="categories"
       :current-user-id="authStore.user?.id || ''"
       :submitting="categorySubmitting"
       :initial-parent-id="categoryInitialParentId"
-      :save-version="categorySaveVersion"
-      @create="saveCategoryFromModal('', $event)"
-      @update="saveCategoryFromModal"
-      @delete="removeCategory"
-      @guide="openMediaGuide('category')"
+      @create="saveCategoryFromModal($event)"
     />
 
     <MediaGuideModal v-model:open="mediaGuideVisible" :topic="mediaGuideTopic" />
@@ -389,7 +386,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
@@ -416,7 +413,7 @@ import MediaGuideModal from './MediaGuideModal.vue'
 import MediaThumbnailCacheModal from './MediaThumbnailCacheModal.vue'
 import MediaShareCreateModal from './MediaShareCreateModal.vue'
 import MediaFolderBrowser from './MediaFolderBrowser.vue'
-import MediaCategoryManagerModal from './MediaCategoryManagerModal.vue'
+import MediaQuickCreateModal from './MediaQuickCreateModal.vue'
 import MediaViewSwitcher from './MediaViewSwitcher.vue'
 import {
   DEFAULT_MEDIA_ALLOWED_EXTENSIONS,
@@ -425,7 +422,6 @@ import {
 import {
   createAdminMediaCategory,
   deleteAdminMedia,
-  deleteAdminMediaCategory,
   getAdminMediaStatistics,
   getAdminMediaStorageUsage,
   getAdminMediaDeleteRisk,
@@ -436,7 +432,6 @@ import {
   batchMoveAdminMediaCategory,
   moveAdminMediaCategory,
   renameAdminMedia,
-  updateAdminMediaCategory,
   updateAdminSettings,
   getAdminMediaVaultStatus,
   lockAdminMediaVault,
@@ -480,7 +475,6 @@ const resourceLifecycleOptions = [
 const categoryModalVisible = ref(false)
 const categorySubmitting = ref(false)
 const categoryInitialParentId = ref('')
-const categorySaveVersion = ref(0)
 const actionLoadingKey = ref('')
 const settingsModalVisible = ref(false)
 const settingsSaving = ref(false)
@@ -1125,6 +1119,7 @@ async function openUploadModal(category = '') {
   if (vault && !vaultStatus.value.unlocked) return openFolder(preferred)
   if (uploadStore.started && uploadStore.state !== 'success') {
     // 续传需要沿用任务创建时的目标，不能把尚未结束的文件转投到刚打开的目录。
+    message.info(`「${uploadStore.categoryLabel}」还有未完成的上传，请先继续或结束本批次`)
     uploadStore.open()
     return
   }
@@ -1173,9 +1168,9 @@ function handleFolderBatchDelete() {
     getContent: () => (`确认将选中的 ${ids.length} 个媒体资源移入回收站？数据库记录和服务器文件会保留，可在回收站恢复或彻底删除。`),
     okText: '批量移入回收站',
     okType: 'danger',
-    async onOk() {
-      await runAction(() => batchDeleteAdminMedia(ids), {
-        successMessage: `已移入回收站 ${ids.length} 个媒体文件`,
+    async onOk(approvedIds = ids) {
+      await runAction(() => batchDeleteAdminMedia(approvedIds), {
+        successMessage: `已移入回收站 ${approvedIds.length} 个媒体文件`,
         errorMessage: '批量删除失败',
         onSuccess: async () => {
           clearFolderSelection()
@@ -1441,9 +1436,9 @@ function handleBatchDelete() {
     getContent: () => (`确认将选中的 ${ids.length} 个媒体资源移入回收站？数据库记录和服务器文件会保留，可在回收站恢复或彻底删除。`),
     okText: '批量移入回收站',
     okType: 'danger',
-    async onOk() {
-      await runAction(() => batchDeleteAdminMedia(ids), {
-        successMessage: `已移入回收站 ${ids.length} 个媒体文件`,
+    async onOk(approvedIds = ids) {
+      await runAction(() => batchDeleteAdminMedia(approvedIds), {
+        successMessage: `已移入回收站 ${approvedIds.length} 个媒体文件`,
         errorMessage: '批量删除失败',
         onSuccess: async () => {
           clearMediaSelection()
@@ -1462,7 +1457,26 @@ async function confirmMediaDelete(ids, options) {
     const risk = await getAdminMediaDeleteRisk(ids)
     if (disposed || current !== deleteRiskRequest) return
     if (risk.items.length !== ids.length) return message.warning('部分文件不可用，请刷新后重试')
-    if (risk.referencedCount > 0) return message.warning('文件仍有使用位置，请先在所属业务移除或替换')
+    if (risk.referencedCount > 0) {
+      const blocked = risk.items.filter((item) => item.referenceCount > 0)
+      const allowed = risk.items.filter((item) => item.referenceCount === 0).map((item) => item.media.id)
+      if (!allowed.length) {
+        message.warning(`${blocked.length} 个文件仍有使用位置，请查看引用详情`)
+        if (blocked.length === 1) openReferenceModal(blocked[0].media)
+        return
+      }
+      const names = blocked.slice(0, 5).map((item) => {
+        const sources = [...new Set(item.references.map((ref) => ref.typeLabel))]
+        return `${item.media.originalName}（${sources.join('、')}）`
+      })
+      return confirmAction({
+        title: `仅将 ${allowed.length} 个无引用文件移入回收站？`,
+        content: `已选 ${ids.length} 个，以下 ${blocked.length} 个将保留。${names.join('、')}${blocked.length > 5 ? '等' : ''}`,
+        okText: '仅移入无引用文件',
+        okType: 'danger',
+        onOk: () => options.onOk(allowed)
+      })
+    }
     return confirmAction({ title: options.title, content: options.getContent?.(risk) || options.content,
       okText: options.okText, okType: options.okType, onOk: options.onOk })
   } catch (error) {
@@ -1501,7 +1515,8 @@ function isVaultCategory(item) {
   return item?.accessMode === 'vault' || item?.builtinKey === 'vault'
 }
 
-async function saveCategoryFromModal(id, input) {
+async function saveCategoryFromModal(input) {
+  if (categorySubmitting.value) return
   if (!String(input?.name || '').trim()) {
     errorMessage.value = '请输入资源分类名称'
     message.warning(errorMessage.value)
@@ -1511,13 +1526,10 @@ async function saveCategoryFromModal(id, input) {
   categorySubmitting.value = true
   errorMessage.value = ''
   try {
-    if (id) {
-      await updateAdminMediaCategory(id, input)
-    } else {
-      await createAdminMediaCategory(input)
-    }
+    await createAdminMediaCategory(input)
+    categoryModalVisible.value = false
+    message.success('文件夹已创建')
     await Promise.all([loadCategories(), loadFolderCategoriesAndItems()])
-    categorySaveVersion.value += 1
   } catch (error) {
     errorMessage.value = error.message || '分类保存失败'
     message.error(errorMessage.value)
@@ -1525,28 +1537,6 @@ async function saveCategoryFromModal(id, input) {
     categorySubmitting.value = false
   }
 }
-
-function removeCategory(item) {
-  const path = getMediaCategoryPath(item, folderCategories.value)
-  confirmAction({
-    title: '删除资源分类',
-    content: `确认删除分类「${path}」？该分类下资源会归入你的“未分类”，原文件保留。含子文件夹的分类需要先整理子文件夹。`,
-    okText: '确认删除',
-    okType: 'danger',
-    async onOk() {
-      await runAction(() => deleteAdminMediaCategory(item.id), {
-        successMessage: '分类已删除',
-        errorMessage: '分类删除失败',
-        onSuccess: async () => {
-          await Promise.all([loadCategories(), loadFolderCategoriesAndItems()])
-          categorySaveVersion.value += 1
-          tableRef.value?.refresh()
-        }
-      })
-    }
-  }).catch(() => {})
-}
-
 
 watch(() => route.fullPath, () => {
   const nextView = route.query.view === 'list' ? 'list' : 'folders'
@@ -1568,6 +1558,12 @@ watch(() => route.fullPath, () => {
   folderKeyword.value = nextKeyword
   folderPage.value = 1
   if (nextView === 'folders') loadFolderItems()
+})
+
+// 从独立分类页切回缓存的资源页时，刷新目录和当前列表。
+let initialized = false
+onActivated(() => {
+  if (initialized) handleUploadCompleted().catch((error) => message.error(error.message || '资源刷新失败'))
 })
 
 onMounted(async () => {
@@ -1594,6 +1590,8 @@ onMounted(async () => {
   } catch (error) {
     errorMessage.value = error.message || '媒体页初始化失败'
     message.error(errorMessage.value)
+  } finally {
+    initialized = true
   }
 })
 

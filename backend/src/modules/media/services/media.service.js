@@ -414,10 +414,11 @@ export async function getMediaReferences(id, actor = null) {
  * 校验访问范围后取得媒体图片的 WebP 缩略图。
  * @param {string|object} id 媒体 ID。
  * @param {object|null} actor 当前登录用户及其密码箱会话状态。
- * @returns {Promise<{media: object, filePath: string, size: number}>} 授权媒体记录、缩略图路径和字节数。
+ * @param {boolean} highQuality 是否为特殊格式按需生成高清预览。
+ * @returns {Promise<object>} 授权媒体记录、缩略图路径或高清数据和字节数。
  * @throws {Error} 媒体不存在、不可见或不是图片时抛出对应 HTTP 业务错误。
  */
-export async function getMediaThumbnail(id, actor = null) {
+export async function getMediaThumbnail(id, actor = null, highQuality = false) {
   const media = await Media.findOne({ _id: id, deletedAt: null, ...getMediaAccessQuery(actor) }).lean()
   if (!media) {
     const error = new Error('媒体文件不存在')
@@ -434,6 +435,10 @@ export async function getMediaThumbnail(id, actor = null) {
 
   if (media.accessScope === 'private') await authorizeResourceRead(media, actor)
 
+  if (highQuality && ['image/heic', 'image/heif', 'image/tiff', 'image/bmp'].includes(media.mimeType)) {
+    const data = await getMediaThumbnailFile(media, true)
+    return { media, data, size: data.length }
+  }
   const filePath = await getMediaThumbnailFile(media)
   const stats = await fs.stat(filePath)
   return { media, filePath, size: stats.size }
@@ -658,16 +663,13 @@ async function deleteMediaLocked(id, user) {
 }
 
 async function assertMediaHasNoBusinessReferences(media) {
-  const activeShares = await findBlockingMediaShares(media._id)
-  if (activeShares.length > 0) {
-    const error = new Error(`该资源仍被 ${activeShares.length} 个有效资源分享引用，不能删除`)
-    error.statusCode = 409
-    error.code = 'MEDIA_ACTIVE_SHARE_REFERENCE'
-    throw error
+  const references = await findMediaReferences(media)
+  const activeShares = references.filter((item) => item.type === 'resourceShare')
+  if (activeShares.length) {
+    throw Object.assign(new Error(`该资源仍被 ${activeShares.length} 个有效资源分享引用，不能删除`), {
+      statusCode: 409, code: 'MEDIA_ACTIVE_SHARE_REFERENCE'
+    })
   }
-
-  const references = (await findMediaReferences(media))
-    .filter((reference) => reference.type !== 'resourceShare')
   if (references.length === 0) return
 
   const error = new Error(`该资源仍被 ${references.length} 处业务引用，不能删除`)
@@ -779,7 +781,7 @@ async function permanentDeleteMediaLocked(id, actor, { journalCleanup = false } 
 
   const blockingShares = await findBlockingMediaShares(media._id)
   if (blockingShares.length > 0) {
-    const error = new Error(`该资源仍被 ${blockingShares.length} 个未撤销分享引用，请先撤销相关分享`)
+    const error = new Error(`该资源仍被 ${blockingShares.length} 个有效分享引用，请先撤销相关分享`)
     error.statusCode = 409
     error.code = 'MEDIA_ACTIVE_SHARE_REFERENCE'
     error.details = {
@@ -834,7 +836,7 @@ export async function permanentlyDeleteWorkJournalMedia(id, actor) {
   if (!media) return { deleted: false, fileRemoved: false }
   const blockingShares = await findBlockingMediaShares(media._id)
   if (blockingShares.length > 0) {
-    const error = new Error('该工作日志图片仍被未撤销分享引用，请先撤销相关分享')
+    const error = new Error('该工作日志图片仍被有效分享引用，请先撤销相关分享')
     error.statusCode = 409
     error.code = 'MEDIA_ACTIVE_SHARE_REFERENCE'
     throw error

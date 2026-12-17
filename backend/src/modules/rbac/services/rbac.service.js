@@ -58,6 +58,7 @@ const DEFAULT_MENUS = [
   { code: 'content.categories', name: '分类体系', icon: 'FolderOutlined', routePath: '/console/manage/categories', routeKey: 'admin.category.list', parentCode: 'content.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 20 },
   { code: 'content.tags', name: '标签体系', icon: 'TagsOutlined', routePath: '/console/manage/tags', routeKey: 'admin.tag.list', parentCode: 'content.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 30 },
   { code: 'content.media', name: '媒体资产', icon: 'PictureOutlined', routePath: '/console/manage/media', routeKey: 'admin.media.list', parentCode: 'content.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 40 },
+  { code: 'content.mediaCategories', name: '资源分类', icon: 'FolderOutlined', routePath: '/console/manage/media-categories', routeKey: 'admin.media-category.list', parentCode: 'content.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 42 },
   { code: 'content.mediaShares', name: '资源分享', icon: 'ShareAltOutlined', routePath: '/console/manage/media-shares', routeKey: 'admin.media-share.list', parentCode: 'content.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 45 },
   { code: 'content.articleShares', name: '共享阅读', icon: 'LinkOutlined', routePath: '/console/manage/article-shares', routeKey: 'admin.article-share.list', parentCode: 'content.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 47 },
   { code: 'content.migration', name: '迁移配置', icon: 'SwapOutlined', routePath: '/console/manage/migration', routeKey: 'admin.migration', parentCode: 'content.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 50 },
@@ -290,6 +291,7 @@ let rbacSeedPromise = null
 
 async function runRbacSeed(forceBuiltinSync = false) {
   const codeToMenu = new Map()
+  let mediaCategoryMenuCreated = false
   let mediaShareMenuCreated = false
   let articleShareMenuCreated = false
   let workJournalMenuCreated = false
@@ -307,6 +309,7 @@ async function runRbacSeed(forceBuiltinSync = false) {
       if (menuInput.code === 'knowledge.feedback') feedbackMenuCreated = true
       if (menuInput.code.toLowerCase() === 'knowledge.workjournal') workJournalMenuCreated = true
       if (menuInput.code.toLowerCase().startsWith('knowledge.workjournal.')) workJournalChildCreated = true
+      if (menuInput.code === 'content.mediaCategories') mediaCategoryMenuCreated = true
       if (menuInput.code === 'content.mediaShares') mediaShareMenuCreated = true
       if (menuInput.code === 'content.articleShares') articleShareMenuCreated = true
       menu = await Menu.create({
@@ -406,6 +409,11 @@ async function runRbacSeed(forceBuiltinSync = false) {
     )
   }
   const mediaMenu = allMenus.find((menu) => menu.code === 'content.media')
+  const mediaCategoryMenu = allMenus.find((menu) => menu.code === 'content.mediacategories')
+  if (mediaCategoryMenuCreated && mediaMenu && mediaCategoryMenu) {
+    // 仅首次拆分时继承已有媒体角色，尊重管理员此后的独立授权。
+    await Role.updateMany({ menuIds: mediaMenu._id }, { $addToSet: { menuIds: mediaCategoryMenu._id } })
+  }
   const mediaShareMenu = allMenus.find((menu) => menu.code === 'content.mediashares')
   if (mediaShareMenuCreated && mediaMenu && mediaShareMenu) {
     // 新菜单上线时继承一次原媒体权限，避免已有管理员升级后突然失去分享管理能力。

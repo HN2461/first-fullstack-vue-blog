@@ -1,178 +1,175 @@
 <template>
-  <a-modal
-    :open="open"
-    :footer="null"
-    width="min(960px, calc(100vw - 32px))"
-    :body-style="{ maxHeight: '72vh', overflow: 'hidden', paddingBottom: '16px' }"
-    @update:open="emit('update:open', $event)"
-    @cancel="emit('update:open', false)"
-  >
-    <template #title>
-      <div class="media-category-manager__modal-title">
-        <span>文件夹管理</span>
-        <a-tooltip title="查看文件夹规则">
-          <a-button type="text" size="small" aria-label="查看文件夹规则" @click="emit('guide')">
-            <template #icon><QuestionCircleOutlined /></template>
+  <div class="media-category-manager">
+    <aside class="media-category-manager__tree-pane">
+      <div class="media-category-manager__tree-header">
+        <div>
+          <strong>资源分类</strong>
+          <a-tooltip title="查看文件夹规则">
+            <a-button type="text" size="small" aria-label="查看文件夹规则" @click="emit('guide')">
+              <template #icon><QuestionCircleOutlined /></template>
+            </a-button>
+          </a-tooltip>
+          <span>{{ categories.length }} 个位置</span>
+        </div>
+        <a-tooltip title="新建顶层文件夹">
+          <a-button type="primary" size="small" aria-label="新建顶层文件夹" @click="startCreate()">
+            <template #icon><PlusOutlined /></template>
           </a-button>
         </a-tooltip>
       </div>
-    </template>
+      <a-input v-model:value="keyword" allow-clear placeholder="搜索文件夹名称或路径" aria-label="搜索文件夹" />
+      <a-empty v-if="!categoryTree.length && keyword.trim()" description="没有匹配的文件夹，请更换关键词" />
+      <a-empty v-else-if="!categoryTree.length" class="media-category-manager__empty" description="暂无文件夹" />
+      <div v-else ref="treeScrollElement" class="media-category-manager__tree-scroll">
+        <a-tree
+          class="media-category-manager__tree"
+          block-node
+          :height="treeHeight || undefined"
+          :item-height="36"
+          :tree-data="categoryTree"
+          :field-names="{ title: 'name', key: 'id', children: 'children' }"
+          :selected-keys="selectedCategoryId ? [selectedCategoryId] : []"
+          :expanded-keys="expandedCategoryIds"
+          :auto-expand-parent="true"
+          :show-line="{ showLeafIcon: false }"
+          @expand="expandedCategoryIds = $event"
+          @select="selectCategory"
+        >
+          <template #title="{ id, name, owner, system, virtual, accessMode, builtinKey, count }">
+            <div class="media-category-manager__tree-node">
+              <div class="media-category-manager__tree-node-main">
+                <LockOutlined v-if="isVault({ accessMode, builtinKey })" />
+                <FolderOutlined v-else-if="system || virtual" />
+                <FolderOpenOutlined v-else />
+                <strong :title="name">{{ name }}</strong>
+                <span v-if="system" class="media-category-manager__tree-badge">系统</span>
+                <span v-else-if="virtual" class="media-category-manager__tree-badge">待归档</span>
+              </div>
+              <div class="media-category-manager__tree-node-actions">
+                <span class="media-category-manager__tree-count">{{ count || 0 }}</span>
+                <a-tooltip v-if="canCreateChild({ id, owner, system, virtual, accessMode, builtinKey })" title="新建子文件夹">
+                  <a-button
+                    class="media-category-manager__tree-add"
+                    type="text"
+                    size="small"
+                    :aria-label="`在${name}下新建子文件夹`"
+                    @click.stop="startCreate(id)"
+                  >
+                    <template #icon><PlusOutlined /></template>
+                  </a-button>
+                </a-tooltip>
+              </div>
+            </div>
+          </template>
+        </a-tree>
+      </div>
+    </aside>
 
-    <div class="media-category-manager">
-      <aside class="media-category-manager__tree-pane">
-        <div class="media-category-manager__tree-header">
+    <section class="media-category-manager__detail-pane" :class="{ 'is-form': formMode }">
+      <template v-if="formMode">
+        <div class="media-category-manager__detail-header">
           <div>
-            <strong>文件夹</strong>
-            <span>{{ categories.length }} 个位置</span>
+            <strong>{{ formMode === 'edit' ? '编辑文件夹' : (draft.parentId ? '新建子文件夹' : '新建顶层文件夹') }}</strong>
+            <span v-if="draft.parentId">位置：{{ draftParentPath }} · 最多三级</span>
+            <span v-else>将在根目录新建文件夹</span>
           </div>
-          <a-tooltip title="新建顶层文件夹">
-            <a-button type="primary" size="small" aria-label="新建顶层文件夹" @click="startCreate()">
-              <template #icon><PlusOutlined /></template>
+          <a-button size="small" @click="cancelForm">返回</a-button>
+        </div>
+        <a-form layout="vertical" class="media-category-manager__form">
+          <a-form-item label="文件夹名称" required>
+            <a-input v-model:value="draft.name" autofocus maxlength="40" placeholder="输入文件夹名称" />
+          </a-form-item>
+          <a-form-item label="上级文件夹">
+            <a-select
+              v-model:value="draft.parentId"
+              allow-clear
+              show-search
+              option-filter-prop="label"
+              placeholder="根目录"
+              :options="parentOptions"
+              @change="updateParent"
+            />
+          </a-form-item>
+          <a-form-item label="用途说明">
+            <a-textarea v-model:value="draft.description" :rows="3" maxlength="200" placeholder="可选" />
+          </a-form-item>
+          <div class="media-category-manager__actions">
+            <a-button @click="cancelForm">取消</a-button>
+            <a-button type="primary" :loading="submitting" @click="submitForm">
+              {{ formMode === 'edit' ? '保存更改' : '创建文件夹' }}
             </a-button>
-          </a-tooltip>
-        </div>
-        <a-empty v-if="!categoryTree.length" class="media-category-manager__empty" description="暂无文件夹" />
-        <div v-else ref="treeScrollElement" class="media-category-manager__tree-scroll">
-          <a-tree
-            class="media-category-manager__tree"
-            block-node
-            :height="treeHeight || undefined"
-            :item-height="36"
-            :tree-data="categoryTree"
-            :field-names="{ title: 'name', key: 'id', children: 'children' }"
-            :selected-keys="selectedCategoryId ? [selectedCategoryId] : []"
-            :expanded-keys="expandedCategoryIds"
-            :auto-expand-parent="true"
-            :show-line="{ showLeafIcon: false }"
-            @expand="expandedCategoryIds = $event"
-            @select="selectCategory"
-          >
-            <template #title="{ id, name, owner, system, virtual, accessMode, builtinKey, count }">
-              <div class="media-category-manager__tree-node">
-                <div class="media-category-manager__tree-node-main">
-                  <LockOutlined v-if="isVault({ accessMode, builtinKey })" />
-                  <FolderOutlined v-else-if="system || virtual" />
-                  <FolderOpenOutlined v-else />
-                  <strong :title="name">{{ name }}</strong>
-                  <span v-if="system" class="media-category-manager__tree-badge">系统</span>
-                  <span v-else-if="virtual" class="media-category-manager__tree-badge">待归档</span>
-                </div>
-                <div class="media-category-manager__tree-node-actions">
-                  <span class="media-category-manager__tree-count">{{ count || 0 }}</span>
-                  <a-tooltip v-if="canCreateChild({ id, owner, system, virtual, accessMode, builtinKey })" title="新建子文件夹">
-                    <a-button
-                      class="media-category-manager__tree-add"
-                      type="text"
-                      size="small"
-                      :aria-label="`在${name}下新建子文件夹`"
-                      @click.stop="startCreate(id)"
-                    >
-                      <template #icon><PlusOutlined /></template>
-                    </a-button>
-                  </a-tooltip>
-                </div>
-              </div>
-            </template>
-          </a-tree>
-        </div>
-      </aside>
+          </div>
+        </a-form>
+      </template>
 
-      <section class="media-category-manager__detail-pane" :class="{ 'is-form': formMode }">
-        <template v-if="formMode">
-          <div class="media-category-manager__detail-header">
+      <template v-else-if="selectedCategory">
+        <div class="media-category-manager__detail-header">
+          <div class="media-category-manager__selected-title">
+            <LockOutlined v-if="isVault(selectedCategory)" />
+            <FolderOpenOutlined v-else />
             <div>
-              <strong>{{ formMode === 'edit' ? '编辑文件夹' : (draft.parentId ? '新建子文件夹' : '新建顶层文件夹') }}</strong>
-              <span v-if="draft.parentId">位置：{{ draftParentPath }} · 最多三级</span>
-              <span v-else>将在根目录新建文件夹</span>
+              <strong>{{ selectedCategory.name }}</strong>
+              <span>{{ getMediaCategoryPath(selectedCategory, categories) }}</span>
             </div>
-            <a-button size="small" @click="cancelForm">返回</a-button>
           </div>
-          <a-form layout="vertical" class="media-category-manager__form">
-            <a-form-item label="文件夹名称" required>
-              <a-input v-model:value="draft.name" autofocus maxlength="40" placeholder="输入文件夹名称" />
-            </a-form-item>
-            <a-form-item label="上级文件夹">
-              <a-select
-                v-model:value="draft.parentId"
-                allow-clear
-                show-search
-                option-filter-prop="label"
-                placeholder="根目录"
-                :options="parentOptions"
-                @change="updateParent"
-              />
-            </a-form-item>
-            <a-form-item label="用途说明">
-              <a-textarea v-model:value="draft.description" :rows="3" maxlength="200" placeholder="可选" />
-            </a-form-item>
-            <div class="media-category-manager__actions">
-              <a-button @click="cancelForm">取消</a-button>
-              <a-button type="primary" :loading="submitting" @click="submitForm">
-                {{ formMode === 'edit' ? '保存更改' : '创建文件夹' }}
-              </a-button>
-            </div>
-          </a-form>
-        </template>
-
-        <template v-else-if="selectedCategory">
-          <div class="media-category-manager__detail-header">
-            <div class="media-category-manager__selected-title">
-              <LockOutlined v-if="isVault(selectedCategory)" />
-              <FolderOpenOutlined v-else />
-              <div>
-                <strong>{{ selectedCategory.name }}</strong>
-                <span>{{ getMediaCategoryPath(selectedCategory, categories) }}</span>
-              </div>
-            </div>
-            <a-tag v-if="selectedCategory.system" :bordered="false" color="blue">系统文件夹</a-tag>
-            <a-tag v-else-if="isVault(selectedCategory)" :bordered="false" color="orange">密码保护</a-tag>
-            <a-tag v-else-if="selectedCategory.virtual" :bordered="false" color="orange">待归档</a-tag>
-          </div>
-          <p class="media-category-manager__description">
-            {{ selectedCategory.description || (selectedCategory.system ? '由对应业务上传和维护。' : '个人资源文件夹。') }}
-          </p>
-          <dl class="media-category-manager__stats">
-            <div><dt>资源</dt><dd>{{ selectedCategory.count || 0 }}</dd></div>
-            <div><dt>子文件夹</dt><dd>{{ selectedCategory.childCount || 0 }}</dd></div>
-            <div v-if="selectedCategory.ownerName"><dt>所属用户</dt><dd>{{ selectedCategory.ownerName }}</dd></div>
-          </dl>
-          <div class="media-category-manager__detail-actions">
-            <a-button v-if="canCreateChild(selectedCategory)" @click="startCreate(selectedCategory.id)">
-              <template #icon><PlusOutlined /></template>
-              新建子文件夹
-            </a-button>
-            <a-button v-if="canEdit(selectedCategory)" @click="startEdit(selectedCategory)">
-              <template #icon><EditOutlined /></template>
-              编辑
-            </a-button>
-            <a-tooltip v-if="canEdit(selectedCategory) && hasChildren(selectedCategory)" title="请先移动或删除子文件夹">
-              <a-button danger disabled>
-                <template #icon><DeleteOutlined /></template>
-                删除
-              </a-button>
-            </a-tooltip>
-            <a-button v-else-if="canDelete(selectedCategory)" danger @click="emit('delete', selectedCategory)">
+          <a-tag v-if="selectedCategory.system" :bordered="false" color="blue">系统文件夹</a-tag>
+          <a-tag v-else-if="isVault(selectedCategory)" :bordered="false" color="orange">密码保护</a-tag>
+          <a-tag v-else-if="selectedCategory.virtual" :bordered="false" color="orange">待归档</a-tag>
+        </div>
+        <p class="media-category-manager__description">
+          {{ selectedCategory.description || (selectedCategory.system ? '由对应业务上传和维护。' : '个人资源文件夹。') }}
+        </p>
+        <dl class="media-category-manager__stats">
+          <div><dt>资源</dt><dd>{{ selectedCategory.count || 0 }}</dd></div>
+          <div><dt>子文件夹</dt><dd>{{ selectedCategory.childCount || 0 }}</dd></div>
+          <div v-if="selectedCategory.ownerName"><dt>所属用户</dt><dd>{{ selectedCategory.ownerName }}</dd></div>
+        </dl>
+        <div class="media-category-manager__detail-actions">
+          <a-button v-if="canView && !selectedCategory.virtual && !isVault(selectedCategory)" @click="emit('browse', selectedCategory)">
+            查看资源
+          </a-button>
+          <a-button v-if="canCreateChild(selectedCategory)" @click="startCreate(selectedCategory.id)">
+            <template #icon><PlusOutlined /></template>
+            新建子文件夹
+          </a-button>
+          <a-button v-if="canEdit(selectedCategory)" @click="startEdit(selectedCategory)">
+            <template #icon><EditOutlined /></template>
+            编辑或移动
+          </a-button>
+          <a-tooltip v-if="canEdit(selectedCategory) && hasChildren(selectedCategory)" title="请先移动或删除子文件夹">
+            <a-button danger disabled>
               <template #icon><DeleteOutlined /></template>
               删除
             </a-button>
-          </div>
-          <p v-if="canEdit(selectedCategory) && hasChildren(selectedCategory)" class="media-category-manager__hint">
-            删除前请先移动或删除子文件夹。
-          </p>
-        </template>
-
-        <div v-else class="media-category-manager__welcome">
-          <FolderOpenOutlined />
-          <strong>管理个人文件夹</strong>
-          <span>从左侧选择文件夹查看内容，或新建顶层文件夹。</span>
-          <a-button type="primary" @click="startCreate()">
-            <template #icon><PlusOutlined /></template>
-            新建顶层文件夹
+          </a-tooltip>
+          <a-button v-else-if="canDelete(selectedCategory)" danger @click="emit('delete', selectedCategory)">
+            <template #icon><DeleteOutlined /></template>
+            删除
           </a-button>
         </div>
-      </section>
-    </div>
-  </a-modal>
+        <p v-if="canEdit(selectedCategory) && hasChildren(selectedCategory)" class="media-category-manager__hint">
+          删除前请先移动或删除子文件夹。
+        </p>
+        <div v-if="children.length" class="media-category-children">
+          <strong>直属子文件夹</strong>
+          <button v-for="child in children" :key="child.id" type="button" @click="selectChild(child.id)">
+            <FolderOutlined /><span>{{ child.name }}</span><span>{{ child.count || 0 }} 个资源</span>
+          </button>
+        </div>
+      </template>
+
+      <div v-else class="media-category-manager__welcome">
+        <FolderOpenOutlined />
+        <strong>管理个人文件夹</strong>
+        <span>从左侧选择文件夹查看内容，或新建顶层文件夹。</span>
+        <a-button type="primary" @click="startCreate()">
+          <template #icon><PlusOutlined /></template>
+          新建顶层文件夹
+        </a-button>
+      </div>
+    </section>
+  </div>
+
 </template>
 
 <script setup>
@@ -193,7 +190,7 @@ import {
 } from './mediaCategoryOptions'
 
 const props = defineProps({
-  open: { type: Boolean, default: false },
+  canView: Boolean,
   categories: { type: Array, default: () => [] },
   currentUserId: { type: String, default: '' },
   submitting: { type: Boolean, default: false },
@@ -201,7 +198,7 @@ const props = defineProps({
   saveVersion: { type: Number, default: 0 }
 })
 
-const emit = defineEmits(['update:open', 'create', 'update', 'delete', 'guide'])
+const emit = defineEmits(['browse', 'create', 'update', 'delete', 'guide'])
 const selectedCategoryId = ref('')
 const expandedCategoryIds = ref([])
 const treeScrollElement = ref(null)
@@ -212,7 +209,33 @@ const draft = ref({ name: '', description: '', parentId: null })
 const pendingSave = ref(null)
 let treeResizeObserver
 
-const categoryTree = computed(() => buildCategoryTree(props.categories))
+const keyword = ref('')
+const children = computed(() => props.categories.filter((item) => String(item.parentId || '') === selectedCategoryId.value && item.parentId))
+const categoryTree = computed(() => {
+  const term = keyword.value.trim().toLowerCase()
+  if (!term) return buildCategoryTree(props.categories)
+  // 搜索保留命中项的祖先，便于辨认不同路径下的同名文件夹。
+  const byId = new Map(props.categories.map((item) => [String(item.id), item]))
+  const visible = new Set()
+  for (const item of props.categories) {
+    if (!getMediaCategoryPath(item, props.categories).toLowerCase().includes(term)) continue
+    let current = item
+    while (current && !visible.has(current)) {
+      visible.add(current)
+      current = byId.get(String(current.parentId))
+    }
+  }
+  return buildCategoryTree(props.categories.filter((item) => visible.has(item)))
+})
+watch(keyword, (value) => {
+  if (value.trim()) expandedCategoryIds.value = props.categories.filter(hasChildren).map((item) => String(item.id))
+})
+
+function selectChild(id) {
+  keyword.value = ''
+  selectCategory([id])
+  expandAncestors(id)
+}
 const selectedCategory = computed(() => props.categories.find((item) => String(item.id) === selectedCategoryId.value) || null)
 const parentOptions = computed(() => getMediaCategoryParentOptions(
   props.categories,
@@ -251,12 +274,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', updateTreeHeight)
 })
 
-watch(() => props.open, async (open) => {
-  if (!open) return
-  await nextTick()
-  observeTreeContainer()
-})
-
 watch(() => categoryTree.value.length, async (count) => {
   if (!count) {
     treeResizeObserver?.disconnect()
@@ -267,8 +284,7 @@ watch(() => categoryTree.value.length, async (count) => {
   observeTreeContainer()
 })
 
-watch(() => [props.open, props.initialParentId], ([open, parentId]) => {
-  if (!open) return
+watch(() => props.initialParentId, (parentId) => {
   selectedCategoryId.value = String(parentId || '')
   if (parentId) startCreate(parentId)
   else cancelForm()
@@ -278,6 +294,7 @@ watch(() => [props.open, props.initialParentId], ([open, parentId]) => {
 watch(() => props.saveVersion, (value, previous) => {
   if (value === previous || !pendingSave.value) return
   const saved = pendingSave.value
+  keyword.value = ''
   const category = saved.id
     ? props.categories.find((item) => String(item.id) === saved.id)
     : props.categories.find((item) => item.name === saved.name &&
@@ -338,12 +355,13 @@ function canDelete(category) {
 }
 
 function selectCategory(keys) {
-  if (formMode.value) return
+  if (formMode.value || props.submitting) return
   selectedCategoryId.value = String(keys[0] || '')
   resetDraft()
 }
 
 function startCreate(parentId = '') {
+  if (props.submitting) return
   const nextParentId = String(parentId || '')
   if (nextParentId && !getMediaCategoryParentOptions(props.categories, props.currentUserId)
     .some((item) => String(item.id) === nextParentId)) {
@@ -357,7 +375,7 @@ function startCreate(parentId = '') {
 }
 
 function startEdit(category) {
-  if (!canEdit(category)) return
+  if (props.submitting || !canEdit(category)) return
   selectedCategoryId.value = String(category.id)
   editingCategoryId.value = String(category.id)
   draft.value = {
@@ -385,6 +403,7 @@ function cancelForm() {
 }
 
 function submitForm() {
+  if (props.submitting) return
   const name = String(draft.value.name || '').trim()
   if (!name) {
     message.warning('请输入文件夹名称')
@@ -401,15 +420,37 @@ function submitForm() {
 </script>
 
 <style scoped>
-.media-category-manager__modal-title {
-  display: flex;
+.media-category-children {
+  display: grid;
+  gap: 4px;
+  margin-top: 20px;
+  color: var(--console-text);
+}
+
+.media-category-children button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 2px;
+  gap: 10px;
+  padding: 10px 4px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--console-border);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.media-category-children button:hover {
+  color: var(--console-primary);
+  background: var(--console-surface-muted);
 }
 
 .media-category-manager {
   display: grid;
-  height: min(62vh, 560px);
+  height: 100%;
   min-height: 0;
   grid-template-columns: minmax(250px, 0.78fr) minmax(0, 1.22fr);
   overflow: hidden;
@@ -733,13 +774,11 @@ function submitForm() {
 
 @media (max-width: 768px) {
   .media-category-manager {
-    height: min(68vh, 620px);
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(160px, 30vh) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 38%) minmax(0, 1fr);
   }
 
   .media-category-manager__tree-pane {
-    max-height: 30vh;
     border-right: 0;
     border-bottom: 1px solid var(--console-border);
     padding: 8px;

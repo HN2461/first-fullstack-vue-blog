@@ -3,11 +3,12 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import sharp from 'sharp'
+import { processMediaImage, pixelLimitError } from './mediaImage.service.js'
 import { decodeUploadFilename } from '#utils/uploadFilename.js'
 import { resourceError } from '../constants/resourceScenes.js'
 import { inferMimeType } from '../utils/mediaInventory.util.js'
 
-const rasterExtensions = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif', '.bmp'])
+const rasterExtensions = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif', '.bmp', '.heic', '.heif', '.jfif', '.tiff', '.tif'])
 const imageMime = { jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif' }
 
 /**
@@ -26,17 +27,26 @@ export async function validateResourceFile(file, policy) {
   let mimeType = String(file.mimetype || 'application/octet-stream')
   if (mimeType === 'application/octet-stream') mimeType = inferMimeType(originalName)
   const source = file.buffer || file.path
-  if (policy.imageFormats || rasterExtensions.has(extension) || mimeType.startsWith('image/') && mimeType !== 'image/svg+xml') {
+  const limitInputPixels = policy.maxPixels || 40_000_000
+  if (policy.maxPixels && ['.bmp', '.heic', '.heif'].includes(extension)) {
+    await processMediaImage(source, extension === '.bmp' ? 'bmp' : 'heif', limitInputPixels)
+    mimeType = 'image/' + extension.slice(1)
+  } else if (policy.imageFormats || rasterExtensions.has(extension) || mimeType.startsWith('image/') && mimeType !== 'image/svg+xml') {
     try {
-      const metadata = await sharp(source, { limitInputPixels: 40000000 }).metadata()
+      const metadata = await sharp(source, { limitInputPixels }).metadata()
       const format = metadata.format === 'heif' && metadata.compression === 'av1' ? 'avif' : metadata.format
-      if (!(policy.imageFormats || Object.keys(imageMime)).includes(format) || !imageMime[format]) throw new Error('format')
+      const allowed = policy.maxPixels ? { ...imageMime, tiff: 'image/tiff' } : imageMime
+      if (!allowed[format] || (policy.imageFormats && !policy.imageFormats.includes(format))) {
+        throw resourceError(400, 'RESOURCE_IMAGE_INVALID', policy.imageFormats?.length === 1 ? '仅支持有效的 JPG 图片' : '当前用途不支持这种图片编码，请转换为 JPG 或 PNG')
+      }
       // 实际解码可拒绝只有正确文件头、内容截断或像素数量异常的图片。
-      await sharp(source, { limitInputPixels: 40000000 }).resize(1, 1).toBuffer()
-      mimeType = imageMime[format]
+      await sharp(source, { limitInputPixels }).resize(1, 1).toBuffer()
+      mimeType = allowed[format]
       extension = format === 'jpeg' ? '.jpg' : `.${format}`
-    } catch {
-      throw resourceError(400, 'RESOURCE_IMAGE_INVALID', policy.imageFormats?.length === 1 ? '仅支持有效的 JPG 图片' : '请选择完整有效的图片文件')
+    } catch (error) {
+      if (error.statusCode) throw error
+      if (/pixel limit/i.test(error.message)) throw pixelLimitError(limitInputPixels)
+      throw resourceError(400, 'RESOURCE_IMAGE_INVALID', policy.imageFormats?.length === 1 ? '仅支持有效的 JPG 图片' : '图片内容损坏或无法解码，请检查原件后重试')
     }
   }
   const hash = crypto.createHash('sha256')

@@ -406,6 +406,26 @@ describe('media resource package sharing', () => {
     expect(await Media.findById(media._id)).not.toBeNull()
   })
 
+  it('已过期、撤销和无可用会话的耗尽分享只保留历史，最后一个有效会话仍阻止删除', async () => {
+    const media = await createMedia(superAdmin, 'history.txt')
+    const expired = await createShare(app, superToken, [media._id], { name: '已过期' })
+    const revoked = await createShare(app, superToken, [media._id], { name: '已撤销' })
+    const last = await createShare(app, superToken, [media._id], { name: '最后名额', maxAccessCount: 1 })
+    await MediaSharePackage.updateOne({ _id: expired.id }, { expiresAt: new Date(Date.now() - 1) })
+    await MediaSharePackage.updateOne({ _id: revoked.id }, { status: 'revoked' })
+    await request(app).post(`/api/public/media-shares/${last.publicId}/claim`).expect(200)
+    const url = `/api/admin/media/${media._id}`
+    const refs = async () => (await request(app).get(url + '/references').set('Authorization', `Bearer ${superToken}`).expect(200)).body.data
+    expect((await refs()).history).toHaveLength(2)
+    await request(app).delete(url).set('Authorization', `Bearer ${superToken}`).expect(409)
+    await MediaSharePackage.updateOne({ _id: last.id }, { $inc: { accessVersion: 1 } })
+    const detail = await refs()
+    expect(detail.history).toHaveLength(3)
+    expect(detail.summary.referenceCount).toBe(0)
+    await request(app).delete(url).set('Authorization', `Bearer ${superToken}`).expect(200)
+    await request(app).delete(url + '/permanent').set('Authorization', `Bearer ${superToken}`).expect(200)
+  })
+
   it('keeps shared media available in trash and blocks permanent deletion until shares are revoked', async () => {
     const media = await createMedia(superAdmin, 'protected-delete.txt')
     const created = await createShare(app, superToken, [media._id])

@@ -179,7 +179,14 @@ adminRouter.use('/articles', (req, res, next) => {
 })
 adminRouter.use('/comments', canAccessComments)
 adminRouter.use('/media/trash', canAccessTrash)
-adminRouter.use('/media', canAccessMedia)
+const canManageFolders = requireMenuAccess('/console/manage/media-categories')
+const canCreateFolder = requireAnyMenuAccess(['/console/manage/media', '/console/manage/media-categories'])
+adminRouter.use('/media', (req, res, next) => {
+  // 资源页保留文件夹读取和快速新建，编辑与删除须单独拥有分类管理权限。
+  if (/^\/categories\/?$/i.test(req.path) && ['GET', 'HEAD', 'POST'].includes(req.method)) return canCreateFolder(req, res, next)
+  if (/^\/categories\/[^/]+\/?$/i.test(req.path) && ['PATCH', 'DELETE'].includes(req.method)) return canManageFolders(req, res, next)
+  return canAccessMedia(req, res, next)
+})
 adminRouter.use('/media', (req, _res, next) => {
   attachMediaVaultAccess(req).then(() => next()).catch(next)
 })

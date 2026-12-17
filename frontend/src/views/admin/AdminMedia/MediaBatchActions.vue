@@ -24,9 +24,10 @@
               </a-menu-item>
             </a-menu-item-group>
             <a-menu-divider />
-            <a-menu-item key="delete" danger :disabled="deleteDisabled" :title="deleteDisabled ? '选择中仍有使用位置' : ''">
-              <DeleteOutlined />
-              <span>移入回收站</span>
+            <a-menu-item key="delete" danger>
+              <a-tooltip placement="left" :title="deleteDisabled ? '部分文件有使用位置，点击核对可删除范围' : '移入回收站，可恢复'">
+                <span style="display: block"><DeleteOutlined /> 移入回收站</span>
+              </a-tooltip>
             </a-menu-item>
           </a-menu>
         </template>
@@ -66,7 +67,7 @@ const props = defineProps({
 const emit = defineEmits(['download', 'move', 'share', 'delete', 'clear'])
 
 function handleMenuClick({ key }) {
-  if ((key === 'move' && props.moveDisabled) || (key === 'delete' && props.deleteDisabled) || (key === 'share' && props.shareDisabled)) return
+  if ((key === 'move' && props.moveDisabled) || (key === 'share' && props.shareDisabled)) return
   emit(key)
 }
 </script>

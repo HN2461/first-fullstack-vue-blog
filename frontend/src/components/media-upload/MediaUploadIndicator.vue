@@ -1,5 +1,5 @@
 <template>
-  <a-popover v-if="store.hasHistory && store.remainingCount && store.ownerId === authStore.user?.id && authStore.canAccessPath('/console/manage/media')" placement="bottomRight" trigger="click">
+  <a-popover v-model:open="open" v-if="!store.modalOpen && store.hasHistory && store.remainingCount && store.ownerId === authStore.user?.id && authStore.canAccessPath('/console/manage/media')" placement="bottomRight" trigger="click">
     <template #content>
       <div class="media-upload-indicator__panel">
         <TransferProgressPanel
@@ -13,12 +13,12 @@
         <div class="media-upload-indicator__actions">
           <a-button v-if="store.running" size="small" @click="store.pause">暂停</a-button>
           <a-button v-else size="small" :disabled="store.clearing" @click="store.start">继续上传</a-button>
-          <a-button type="primary" size="small" @click="store.open()">查看详情</a-button>
+          <a-button type="primary" size="small" @click="showDetails">查看详情</a-button>
         </div>
       </div>
     </template>
     <a-tooltip :title="`资源上传：${store.statusText}${store.running ? ` ${store.progress.percent}%` : ''}，点击查看`">
-      <a-button class="enterprise-icon-action media-upload-indicator" :aria-label="`资源上传：${store.statusText}，${store.progress.percent}%`" @click="store.open()">
+      <a-button class="enterprise-icon-action media-upload-indicator" :aria-label="`资源上传：${store.statusText}，${store.progress.percent}%`">
         <a-progress type="circle" :size="30" :stroke-width="7" :percent="store.progress.percent" :status="store.state === 'error' ? 'exception' : 'normal'">
           <template #format>
             <ExclamationOutlined v-if="store.state === 'error'" />
@@ -32,6 +32,7 @@
 </template>
 
 <script setup>
+import { ref, watch } from 'vue'
 import { ExclamationOutlined, PauseOutlined, UploadOutlined } from '@ant-design/icons-vue'
 import TransferProgressPanel from '@/components/TransferProgressPanel.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -39,6 +40,16 @@ import { useMediaUploadStore } from '@/stores/mediaUpload'
 
 const authStore = useAuthStore()
 const store = useMediaUploadStore()
+const open = ref(false)
+
+function showDetails() {
+  open.value = false
+  store.open()
+}
+
+watch(() => store.modalOpen || !store.remainingCount, (hidden) => {
+  if (hidden) open.value = false
+})
 </script>
 
 <style scoped>

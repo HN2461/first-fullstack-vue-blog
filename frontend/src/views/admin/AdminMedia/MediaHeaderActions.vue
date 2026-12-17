@@ -9,7 +9,7 @@
       <template #overlay>
         <a-menu class="media-action-menu" @click="handleMenuClick">
           <a-menu-item-group title="组织与配置">
-            <a-menu-item key="categories">
+            <a-menu-item v-if="canManageCategories" key="categories">
               <FolderOpenOutlined />
               <span>资源分类</span>
             </a-menu-item>
@@ -61,6 +61,7 @@ import {
 } from '@ant-design/icons-vue'
 
 defineProps({
+  canManageCategories: Boolean,
   canAccessTrash: { type: Boolean, default: false },
   showUpload: { type: Boolean, default: true },
   superAdmin: {

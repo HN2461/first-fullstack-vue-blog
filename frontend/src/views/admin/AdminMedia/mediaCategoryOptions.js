@@ -90,7 +90,9 @@ export function getMediaActionRestrictions(record = {}) {
     Boolean(record.scene && record.scene !== 'admin-library') || SYSTEM_CATEGORY_NAMES.includes(record.category)
   return {
     moveReason: managed ? '由所属业务维护，请到对应业务修改' : '',
-    deleteReason: record.usage?.referenceCount > 0 ? '仍有使用位置，请先在所属业务移除或替换' : ''
+    deleteReason: record.usage?.referenceCount > 0
+      ? `${record.usage.pendingCount ? '含待核对引用，' : ''}${record.usage.sources?.join('、') || '仍有使用位置'}，请查看引用详情`
+      : ''
   }
 }
 

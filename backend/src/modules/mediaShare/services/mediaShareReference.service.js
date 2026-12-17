@@ -1,5 +1,35 @@
 import { Media } from '#modules/media/models/Media.js'
 import { MediaSharePackage } from '../models/MediaSharePackage.js'
+import { MediaShareSession } from '../models/MediaShareSession.js'
+
+/**
+ * 计算访问资格，读取和删除保护共用相同的过期边界。
+ * @param {object} share 含有效期和领取次数的分享记录。
+ * @param {Date} now 整批核对时间。
+ * @returns {string} 已撤销、过期、名额用尽或有效状态。
+ * @throws {Error} 纯计算，无到期日或名额上限时忽略对应限制。
+ */
+export function getShareStatus(share, now = new Date()) {
+  if (share.status === 'revoked') return 'revoked'
+  if (share.expiresAt && share.expiresAt <= now) return 'expired'
+  if (share.maxAccessCount !== null && share.accessCount >= share.maxAccessCount) return 'exhausted'
+  return 'active'
+}
+
+// 名额耗尽只会拒绝新访客。已领取且版本仍有效的会话在到期前仍能下载。
+async function classifyShares(shares) {
+  const now = new Date()
+  const exhausted = shares.filter((share) => getShareStatus(share, now) === 'exhausted')
+  const sessions = exhausted.length ? await MediaShareSession.find({
+    share: { $in: exhausted.map((item) => item._id) }, expiresAt: { $gt: now }
+  }).select('share accessVersion').lean() : []
+  const active = new Set(sessions.map((session) => `${session.share}:${session.accessVersion}`))
+  return shares.map((share) => {
+    const status = getShareStatus(share, now)
+    const blocking = status === 'active' || (status === 'exhausted' && active.has(`${share._id}:${share.accessVersion}`))
+    return { ...share, status, blocking }
+  })
+}
 
 function toMediaShareReference(share) {
   return {
@@ -15,6 +45,7 @@ function toMediaShareReference(share) {
       keyword: share.name
     },
     status: share.status,
+    blocking: share.blocking,
     updatedAt: share.updatedAt
   }
 }
@@ -22,11 +53,11 @@ function toMediaShareReference(share) {
 export async function findMediaShareReferences(mediaId) {
   if (!mediaId) return []
   const shares = await MediaSharePackage.find({ 'entries.media': mediaId })
-    .select('name publicId status createdBy updatedAt')
+    .select('name publicId status createdBy updatedAt accessVersion expiresAt accessCount maxAccessCount')
     .sort({ updatedAt: -1 })
     .lean()
 
-  return shares.map(toMediaShareReference)
+  return (await classifyShares(shares)).map(toMediaShareReference)
 }
 
 /**
@@ -41,10 +72,11 @@ export async function countMediaShareReferencesByMediaIds(mediaIds = []) {
   if (uniqueIds.length === 0) return counts
 
   const shares = await MediaSharePackage.find({ 'entries.media': { $in: uniqueIds } })
-    .select('entries.media')
+    .select('entries.media status accessVersion expiresAt accessCount maxAccessCount')
     .lean()
 
-  for (const share of shares) {
+  for (const share of await classifyShares(shares)) {
+    if (!share.blocking) continue
     const referencedIds = new Set((share.entries || []).map((entry) => entry.media?.toString?.()).filter(Boolean))
     for (const id of referencedIds) {
       if (counts.has(id)) counts.set(id, counts.get(id) + 1)
@@ -55,9 +87,10 @@ export async function countMediaShareReferencesByMediaIds(mediaIds = []) {
 }
 
 export async function findBlockingMediaShares(mediaId) {
-  return MediaSharePackage.find({ status: 'active', 'entries.media': mediaId })
-    .select('name publicId')
+  const shares = await MediaSharePackage.find({ 'entries.media': mediaId })
+    .select('name publicId status accessVersion expiresAt accessCount maxAccessCount')
     .lean()
+  return (await classifyShares(shares)).filter((share) => share.blocking)
 }
 
 export async function attachShareEntryAvailability(share) {

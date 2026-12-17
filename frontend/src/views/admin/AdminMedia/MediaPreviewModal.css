@@ -790,3 +790,26 @@
     min-width: 42px !important;
   }
 }
+
+.media-preview-quality {
+  position: absolute;
+  z-index: 3;
+  inset: 12px 12px auto auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 12px;
+  color: #fff;
+  background: rgba(15, 23, 42, .82);
+  border: 1px solid rgba(255, 255, 255, .48);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.media-preview-quality:focus-visible {
+  outline: 2px solid var(--console-primary);
+  outline-offset: 2px;
+}

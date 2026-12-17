@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick } from 'vue'
-import MediaCategoryManagerModal from './MediaCategoryManagerModal.vue'
+import MediaCategoryWorkspace from './MediaCategoryWorkspace.vue'
 
 let app
 let host
@@ -73,7 +73,7 @@ function mountModal(props, handlers = {}) {
   })
   const buttonStub = createButtonStub()
   app = createApp({
-    render: () => h(MediaCategoryManagerModal, {
+    render: () => h(MediaCategoryWorkspace, {
       ...props,
       onCreate: (value) => emitted.create?.(value),
       onUpdate: (id, value) => emitted.update?.(id, value),
@@ -97,7 +97,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('文件夹管理弹窗', () => {
+describe('分类管理工作区', () => {
   it('从当前目录进入时直接创建子文件夹并显示完整父目录路径', () => {
     const root = { id: '111111111111111111111111', name: '项目资料', owner: 'admin', count: 0, childCount: 1 }
     const parent = { id: '222222222222222222222222', name: '博客系统', owner: 'admin', parentId: root.id, count: 0 }
@@ -128,7 +128,7 @@ describe('文件夹管理弹窗', () => {
       submitting: false
     }, { create })
 
-    const nameInput = host.querySelector('input')
+    const nameInput = host.querySelector('input[placeholder="输入文件夹名称"]')
     nameInput.value = '页面截图'
     nameInput.dispatchEvent(new Event('input', { bubbles: true }))
     await nextTick()

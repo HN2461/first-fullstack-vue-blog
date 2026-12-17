@@ -60,6 +60,8 @@ export const useMediaUploadStore = defineStore('mediaUpload', () => {
     // 快速关闭再打开时，界面监听器可能还没清理上一批成功记录。
     if (state.value === 'success' && !running.value && !remainingCount.value) void clear()
     if (!started.value) {
+      // 新入口不得将上批未提交的清单带到另一个目录。
+      if (options.categoryId && options.categoryId !== categoryId.value) void clear()
       if (options.rules) rules.value = { ...options.rules }
       if (options.categoryOptions) categoryOptions.value = options.categoryOptions.map((option) => ({ ...option }))
       ownerId.value = options.ownerId || ownerId.value
@@ -195,26 +197,33 @@ export const useMediaUploadStore = defineStore('mediaUpload', () => {
     controller?.abort()
   }
 
+  /**
+   * 结束本批上传，等待已发出的入库确认，保留服务器已保存的文件。
+   * @returns {Promise<void>} 界面复位后返回。旧分片异步释放，超时由服务端回收。
+   * @throws {Error} 再次点击时忽略，单个文件的失败不会阻碍关闭。
+   */
   async function cancel() {
     if (clearing.value) return
     clearing.value = true
     stopMode = 'cancelled'
     controller?.abort()
-    await runPromise
     try {
-      const unfinished = tasks.value.filter((task) => task.status !== 'success')
-      await Promise.allSettled(unfinished.map((task) => discardMediaUpload(task.uploadId)))
-      unfinished.forEach((task) => {
-        task.status = 'cancelled'
-        task.loaded = 0
-        task.uploadId = createUploadId()
-        task.error = ''
-      })
-      state.value = remainingCount.value ? 'cancelled' : 'success'
-      refreshProgress()
+      await runPromise
     } finally {
       clearing.value = false
+      finish()
     }
+  }
+
+  // 同一批次的异步回执只允许清理自己的上传编号，不回写后续批次。
+  function finish() {
+    if (running.value || clearing.value) return
+    modalOpen.value = false
+    void clear()
+    categoryId.value = undefined
+    categoryOptions.value = []
+    categoryName.value = ''
+    categoryLabel.value = ''
   }
 
   /**
@@ -259,11 +268,12 @@ export const useMediaUploadStore = defineStore('mediaUpload', () => {
   return {
     tasks, modalOpen, running, clearing, started, ownerId, rules, categoryOptions, categoryId, categoryName, categoryLabel,
     errorMessage, state, progress, completedVersion, totalSize, successCount, failedCount, remainingCount,
-    currentTask, hasHistory, statusText, updateCategory, open, addFile, removeFile, start, pause, cancel, clear, resetForUser
+    currentTask, hasHistory, statusText, updateCategory, open, addFile, removeFile, start, pause, cancel, finish, clear, resetForUser
   }
 })
 
 function formatUploadError(error) {
+  if (error.code === 'RESOURCE_SIZE_LIMIT' || error.code === 'MEDIA_UPLOAD_TOTAL_LIMIT') return error.message
   if (error.status === 408) return '服务器接收超时，可重试继续已确认的进度'
   if (error.status === 413) return '上传大小超过服务或网关限制，请检查上传配置'
   if (error.status === 429) return '上传任务较多，请稍后重试'

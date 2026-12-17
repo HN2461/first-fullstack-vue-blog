@@ -29,7 +29,7 @@ export const RESOURCE_SCENES = Object.freeze({
   'article-cover': { ...image, maxBytes: 20 * MB, label: '文章封面', accessScope: 'public', category: '文章封面', reusable: true },
   'article-content': { ...image, maxBytes: 20 * MB, maxFiles: 20, label: '文章正文图片', accessScope: 'public', category: '文章正文临时图片', reusable: true },
   'article-resource': { maxBytes: 1024 * MB, maxFiles: 20, label: '文章附件', accessScope: 'public', category: '文章资源', reusable: true },
-  'admin-library': { maxBytes: 1024 * MB, maxFiles: 20, label: '媒体素材', accessScope: 'public', category: '默认素材', reusable: true }
+  'admin-library': { maxPixels: 64_000_000, maxBytes: 1024 * MB, maxFiles: 20, label: '媒体素材', accessScope: 'public', category: '默认素材', reusable: true }
 })
 
 /**

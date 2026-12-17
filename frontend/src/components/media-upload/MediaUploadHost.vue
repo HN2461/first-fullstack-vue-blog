@@ -25,7 +25,7 @@ watch(
   [() => store.state, () => store.modalOpen, () => store.clearing],
   ([state, open, clearing], [previous]) => {
     if (!store.ownerId || store.ownerId !== authStore.user?.id) return
-    if ((state === 'idle' && open) || state === 'active' || (previous === 'error' && state !== 'error')) {
+    if ((state === 'error' && open) || (state === 'idle' && open) || state === 'active' || (previous === 'error' && state !== 'error')) {
       notification.close(resultKey)
     }
     if (state === 'success') {
@@ -38,14 +38,15 @@ watch(
           duration: 3
         })
       }
-      if (!open && !clearing) void store.clear()
-    } else if (state === 'error' && previous === 'active') {
+      if (!clearing) store.finish()
+    } else if (state === 'error' && previous === 'active' && !open && !clearing) {
+      const firstId = store.tasks[0]?.id
       notification.warning({
         key: resultKey,
         message: store.statusText,
         description: `已完成 ${store.successCount} 个，${store.remainingCount} 个未完成。点击查看并重试。`,
         onClick: () => {
-          if (store.state === 'error' && store.ownerId === authStore.user?.id) store.open()
+          if (store.state === 'error' && store.tasks[0]?.id === firstId && store.ownerId === authStore.user?.id) store.open()
         },
         duration: 0
       })

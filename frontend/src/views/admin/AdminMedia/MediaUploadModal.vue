@@ -6,7 +6,7 @@
     wrap-class-name="media-upload-modal-wrap"
     :mask-closable="false"
     :body-style="{ overflow: 'hidden', display: 'flex', flexDirection: 'column' }"
-    @cancel="store.modalOpen = false"
+    @cancel="closeUpload"
   >
     <div class="media-upload-modal">
       <div class="media-upload-modal__destination">
@@ -101,16 +101,19 @@
       <div class="media-upload-modal__footer">
         <span class="media-upload-modal__footer-hint">{{ footerHint }}</span>
         <div class="media-upload-modal__footer-actions">
-          <a-popconfirm v-if="store.started && store.remainingCount" title="取消未完成的上传？已入库资源会保留。" @confirm="store.cancel">
-            <a-button danger :disabled="store.clearing">取消上传</a-button>
-          </a-popconfirm>
-          <a-button v-if="store.running" @click="store.pause">暂停</a-button>
-          <a-button v-if="store.running" type="primary" @click="store.modalOpen = false">后台上传</a-button>
+          <a-button v-if="store.started && store.remainingCount" danger :loading="store.clearing" @click="confirmEnd">
+            {{ store.running ? '取消上传' : '结束本批次' }}
+          </a-button>
+          <template v-if="store.running">
+            <a-button :disabled="store.clearing" @click="store.pause">暂停</a-button>
+            <a-button type="primary" :disabled="store.clearing" @click="store.modalOpen = false">后台上传</a-button>
+          </template>
           <template v-else>
-            <a-button @click="store.modalOpen = false">{{ store.state === 'success' ? '完成' : '关闭' }}</a-button>
-            <a-button v-if="store.started && !store.remainingCount" type="primary" :loading="store.clearing" @click="store.clear">继续添加文件</a-button>
-            <a-button v-else type="primary" :disabled="!store.tasks.length || !store.remainingCount || store.clearing" @click="store.start">
-              {{ store.started ? '继续未完成文件' : `开始上传${store.tasks.length ? `（${store.tasks.length}）` : ''}` }}
+            <a-button v-if="!store.started || store.state === 'paused'" :disabled="store.clearing" @click="closeUpload">
+              {{ store.state === 'paused' ? '保留进度' : '取消' }}
+            </a-button>
+            <a-button type="primary" :disabled="!store.remainingCount || store.clearing" @click="store.start">
+              {{ store.state === 'error' ? `重试未完成文件（${store.remainingCount}）` : store.started ? '继续上传' : `开始上传${store.tasks.length ? `（${store.tasks.length}）` : ''}` }}
             </a-button>
           </template>
         </div>
@@ -121,7 +124,8 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { Modal } from 'ant-design-vue'
 import { CloseOutlined, FileOutlined, FolderOpenOutlined, PictureOutlined, QuestionCircleOutlined } from '@ant-design/icons-vue'
 import TransferProgressPanel from '@/components/TransferProgressPanel.vue'
 import { UPLOAD_STATE_LABELS, useMediaUploadStore } from '@/stores/mediaUpload'
@@ -142,9 +146,37 @@ const uploadAccept = computed(() => buildMediaUploadAccept(store.rules.allowedEx
 const progressSubtitle = computed(() => `${store.categoryLabel} · 已完成 ${store.successCount}/${store.tasks.length}${store.failedCount ? ` · ${store.failedCount} 个失败` : ''}`)
 const footerHint = computed(() => {
   if (store.running) return '关闭弹窗后继续上传，可从右上角查看进度'
-  if (store.state === 'success') return '继续添加文件将沿用本次目录'
+  if (store.state === 'error') return '结束后保留已上传的文件'
   if (store.started) return '继续上传时，未完成的文件将保存到原目录'
   return `确认后上传到「${store.categoryLabel}」`
+})
+
+function confirmEnd() {
+  if (store.clearing) return
+  const firstId = store.tasks[0]?.id
+  Modal.confirm({
+    title: '结束本次上传？',
+    content: `已入库文件会保留，未完成的 ${store.remainingCount} 个文件将从清单移除。正在确认入库的文件以服务器结果为准。`,
+    okText: '确认结束',
+    okType: 'danger',
+    cancelText: '返回',
+    onOk: () => {
+      if (firstId && firstId === store.tasks[0]?.id) return store.cancel()
+    }
+  })
+}
+
+function closeUpload() {
+  if (store.clearing) return
+  if (store.running || store.state === 'paused') store.modalOpen = false
+  else if (store.state === 'error') confirmEnd()
+  else store.finish()
+}
+
+watch(() => store.modalOpen, (open) => {
+  if (open) return
+  helpOpen.value = false
+  dragging.value = false
 })
 
 function handleSelection(event) {
@@ -183,7 +215,7 @@ function addSelection(files) {
   }
   const reasons = []
   if (unsupported.size) {
-    reasons.push(`不支持 ${[...unsupported].slice(0, 3).join('、')}`)
+    reasons.push(`不支持或上传设置未启用 ${[...unsupported].slice(0, 3).join('、')}`)
     if ((unsupported.has('.heic') || unsupported.has('.heif')) && acceptedTypes.value.has('.jpg')) reasons.push('请转为 JPG 后添加')
   }
   if (tooLarge) reasons.push(`${tooLarge} 个超过 ${maxFileSizeMB} MB`)

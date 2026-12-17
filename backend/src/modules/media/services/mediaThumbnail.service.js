@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
+import { processMediaImage } from './mediaImage.service.js'
 import { Media } from '#modules/media/models/Media.js'
 import { resolveLegacyUploadRoot, resolveUploadRoot } from '#utils/uploadPath.js'
 import { getVaultStorageRoot } from './mediaVault.service.js'
@@ -79,7 +80,7 @@ function withLimitedConcurrency(task) {
   })
 }
 
-async function generateThumbnail(media) {
+async function generateThumbnail(media, highQuality = false) {
   const sourcePath = media.storageKey ? await resolveResourcePath(media) : path.resolve(media.storagePath)
   const allowedRoots = [
     resolveUploadRoot(),
@@ -105,6 +106,16 @@ async function generateThumbnail(media) {
     throw error
   }
 
+  const heif = ['image/heic', 'image/heif'].includes(media.mimeType)
+  if (highQuality) {
+    if (heif || media.mimeType === 'image/bmp') {
+      return processMediaImage(sourcePath, heif ? 'heif' : 'bmp', 64_000_000, 'preview')
+    }
+    return sharp(sourcePath, { limitInputPixels: 64_000_000 }).rotate()
+      .resize(4096, 4096, { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 92 }).timeout({ seconds: 30 }).toBuffer()
+  }
+
   const cacheDirectory = getThumbnailCacheDirectory()
   await fs.mkdir(cacheDirectory, { recursive: true })
   const cacheDirectoryStats = await fs.lstat(cacheDirectory)
@@ -125,7 +136,10 @@ async function generateThumbnail(media) {
 
   const temporaryPath = `${cachedPath}.${randomUUID()}.tmp`
   try {
-    await sharp(sourcePath, { failOn: 'none', limitInputPixels: 80_000_000 })
+    if (heif || media.mimeType === 'image/bmp') {
+      const data = await processMediaImage(sourcePath, heif ? 'heif' : 'bmp', 64_000_000, 'thumbnail')
+      await fs.writeFile(temporaryPath, data)
+    } else await sharp(sourcePath, { failOn: 'none', limitInputPixels: 80_000_000 })
       .rotate()
       .resize(THUMBNAIL_SIZE, THUMBNAIL_SIZE, { fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 78, effort: 3 })
@@ -146,10 +160,12 @@ async function generateThumbnail(media) {
 /**
  * 为已通过媒体访问校验的图片生成或读取 WebP 缩略图。
  * @param {object} media 已授权的媒体数据库记录。
- * @returns {Promise<string>} 缓存缩略图的绝对路径。
+ * @param {boolean} highQuality 非浏览器原生格式可请求高清派生图。
+ * @returns {Promise<string|Buffer>} 缓存路径或按需生成的高清图，不覆盖原件。
  * @throws {Error} 图片不存在、存储路径越界或当前图片格式无法转换时抛出带状态码的业务错误。
  */
-export async function getMediaThumbnailFile(media) {
+export async function getMediaThumbnailFile(media, highQuality = false) {
+  if (highQuality) return withLimitedConcurrency(() => generateThumbnail(media, true))
   if (cacheMaintenancePending > 0) await waitForCacheMaintenance()
   const mediaId = media._id.toString()
   if (activeJobs.has(mediaId)) return activeJobs.get(mediaId)

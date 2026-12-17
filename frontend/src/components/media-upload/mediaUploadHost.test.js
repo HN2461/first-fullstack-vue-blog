@@ -40,15 +40,16 @@ afterEach(() => {
 })
 
 describe('上传完成通知与新批次', () => {
-  it('前台可确认本批结果，关闭后释放任务，再次上传会撤掉旧提示并显示新路径', async () => {
+  it('前台成功后自动关闭并释放任务，再次上传会撤掉旧提示并显示新路径', async () => {
     uploadMediaFile.mockResolvedValueOnce({ id: '1' }).mockResolvedValueOnce({ id: '2' })
     await store.start()
     await nextTick()
     const notice = notification.success.mock.lastCall[0]
     expect(notice.description).toContain('项目甲 / 截图')
     expect(notice.onClick).toBeUndefined()
-    expect(store.state).toBe('success')
-    store.modalOpen = false
+    expect(store.state).toBe('idle')
+    expect(store.modalOpen).toBe(false)
+    expect(store.categoryId).toBeUndefined()
     await nextTick()
     expect(store.hasHistory).toBe(false)
     expect(store.tasks).toHaveLength(0)

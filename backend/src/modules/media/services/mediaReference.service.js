@@ -62,6 +62,7 @@ function includesUrl(value, url) {
 
 function getReferenceLabel(type) {
   const labels = {
+    discussionAttachment: '讨论附件',
     articleContent: '文章正文',
     articleCover: '文章封面',
     articleResource: '文章关联资源',
@@ -113,13 +114,15 @@ function addReferenceCount(counts, mediaId, type, ownerId) {
   entry.countByType[type] = (entry.countByType[type] || 0) + 1
 }
 
-function summarizeReferenceCounts(countByType) {
+function summarizeReferenceCounts(countByType, refs) {
   const referenceCount = Object.values(countByType).reduce((sum, count) => sum + count, 0)
   const usageStatus = referenceCount > 0 ? 'referenced' : 'unreferenced'
   return {
     usageStatus,
     usageStatusLabel: usageStatus === 'referenced' ? '已引用' : '疑似未引用',
     referenceCount,
+    sources: Object.entries(countByType).filter(([, count]) => count).map(([type, count]) => `${getReferenceLabel(type)} ${count} 处`),
+    pendingCount: refs.filter((item) => item.status === 'pending').length,
     countByType
   }
 }
@@ -340,12 +343,21 @@ export function summarizeMediaReferences(references = []) {
     countByType[item.type] = (countByType[item.type] || 0) + 1
   })
 
-  return summarizeReferenceCounts(countByType)
+  return summarizeReferenceCounts(countByType, references)
 }
 
-export async function findMediaReferences(media) {
+/**
+ * 合并业务记录、旧地址和待核对索引，失效分享仅供详情追溯。
+ * @param {object} media 已授权的文件记录或待核对地址。
+ * @param {Array|null} inactiveShares 可选的历史分享输出列表。
+ * @returns {Promise<Array>} 需要保护的引用。
+ * @throws {Error} 任意来源核对失败均向上传递，禁止按无引用继续操作。
+ */
+export async function findMediaReferences(media, inactiveShares = null) {
   const [legacy, indexed] = await Promise.all([findLegacyMediaReferences(media), getIndexedResourceReferences(media?._id)])
-  const refs = mergeResourceReferences(legacy, indexed)
+  // 先剔除失效分享，再检查工作稿和版本。历史分享不能让兜底扫描提前返回。
+  if (inactiveShares) inactiveShares.push(...legacy.filter((item) => item.blocking === false))
+  const refs = mergeResourceReferences(legacy.filter((item) => item.blocking !== false), indexed)
   if (refs.length || !media?._id) return refs
   // 删除判断的最后一道检查：新引用索引缺失时，直接向工作稿、历史正文核实。
   const variants = getMediaUrlVariants(media)
@@ -374,7 +386,7 @@ export async function findMediaReferences(media) {
 async function findLegacyMediaReferences(media) {
   // 反馈关闭后仍保留沟通凭证；资源管理不能将其当成未引用图片删除。
   if (media?.feedback) {
-    return [{
+    return [...await findMediaShareReferences(media._id), {
       type: 'feedbackAttachment', typeLabel: '意见反馈图片',
       ownerId: String(media.feedback), ownerTitle: '意见反馈', ownerSubtitle: '',
       routePath: '/console/manage/feedback', routeQuery: { id: String(media.feedback) },
@@ -537,13 +549,16 @@ async function summarizeBatch(mediaItems) {
     const countByType = { ...scanned.countByType }
     const remaining = filterIndexedResourceReferences(indexed.get(String(media._id)) || [], scanned.keys)
     for (const reference of remaining) countByType[reference.type] = (countByType[reference.type] || 0) + 1
-    return { ...media.toSafeJSON(), usage: summarizeReferenceCounts(countByType) }
+    const usage = summarizeReferenceCounts(countByType, remaining)
+    return { ...media.toSafeJSON(), usage }
   })
 }
 
 export async function getMediaReferenceDetail(media) {
-  const references = await findMediaReferences(media)
+  const history = []
+  const references = await findMediaReferences(media, history)
   return {
+    history,
     media: media.toSafeJSON(),
     references,
     summary: summarizeMediaReferences(references)
