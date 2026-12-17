@@ -1684,6 +1684,7 @@ onUnmounted(() => {
 /* ===== 查询状态带：读取顺序为搜索 -> 条件 -> 类型 -> 选中操作 ===== */
 .media-cloud__list-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   min-height: 52px;
@@ -1694,6 +1695,7 @@ onUnmounted(() => {
 
 .media-cloud__type-filter {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   min-width: 0;

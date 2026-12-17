@@ -555,6 +555,8 @@ function handleImagePointerMove(event) {
     const [first, second] = Array.from(imagePointers.values()).slice(0, 2)
     const nextScale = clampImageScale(imagePinchStart.scale * pointerDistance(first, second) / imagePinchStart.distance)
     imageScale.value = nextScale
+    // 双指放大和工具栏使用同一原图请求，避免反复拉伸预览小图。
+    if (nextScale > 1) requestOriginalImage()
     if (nextScale <= 1) {
       imagePosition.value = { x: 0, y: 0 }
       return
@@ -616,7 +618,7 @@ function pointerMidpoint(first, second) {
 
 function handleImageDoubleClick() {
   if (imageScale.value === 1) {
-    imageScale.value = 1.8
+    changeImageScale(0.8)
     return
   }
   resetImageViewport()

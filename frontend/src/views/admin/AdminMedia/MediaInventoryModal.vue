@@ -2,9 +2,7 @@
   <a-modal
     :open="open"
     width="960px"
-    centered
-    :footer="null"
-    :body-style="{ maxHeight: '72vh', overflow: 'hidden' }"
+    :body-style="{ display: 'flex', flexDirection: 'column', maxHeight: '72dvh', overflow: 'hidden' }"
     @update:open="emit('update:open', $event)"
     @cancel="emit('update:open', false)"
   >
@@ -25,7 +23,7 @@
           v-model:value="keyword"
           allow-clear
           placeholder="搜索路径或文件名"
-          style="width: 240px"
+          class="media-inventory__search"
           @search="reload"
         />
         <a-select
@@ -33,7 +31,7 @@
           allow-clear
           show-search
           placeholder="类型"
-          style="width: 132px"
+          class="media-inventory__type"
           :options="fileClassOptions"
           option-filter-prop="label"
           @change="reload"
@@ -76,7 +74,9 @@
       />
 
       <a-pagination
+        v-if="pageState.total > 10"
         class="media-inventory__pagination"
+        responsive
         :current="pageState.current"
         :page-size="pageState.pageSize"
         :total="pageState.total"
@@ -85,7 +85,9 @@
         :page-size-options="['10', '20', '50', '100']"
         @change="handlePageChange"
       />
+    </div>
 
+    <template #footer>
       <div class="media-inventory__footer">
         <a-button @click="emit('update:open', false)">关闭</a-button>
         <a-popconfirm
@@ -121,8 +123,7 @@
           </a-button>
         </a-popconfirm>
       </div>
-    </div>
-
+    </template>
   </a-modal>
 
   <MediaInventoryDetailModal v-model:open="detailVisible" :record="detailRecord" />
@@ -153,6 +154,7 @@ const fileClass = ref(undefined)
 const suspectOnly = ref(false)
 const items = ref([])
 const selectedRowKeys = ref([])
+let scanVersion = 0
 const totalSize = ref(0)
 const detailVisible = ref(false)
 const detailRecord = ref(null)
@@ -183,6 +185,8 @@ watch(
     if (visible) {
       reload()
     } else {
+      scanVersion += 1
+      loading.value = false
       clearSelection()
     }
   }
@@ -194,6 +198,9 @@ async function reload() {
 }
 
 async function loadItems() {
+  // 批量登记只处理当前页，翻页或重新筛选后不能保留上一页的选择和迟到结果。
+  const current = ++scanVersion
+  clearSelection()
   loading.value = true
   try {
     const result = await listUnregisteredAdminMedia({
@@ -203,6 +210,12 @@ async function loadItems() {
       fileClass: fileClass.value || undefined,
       suspectOnly: suspectOnly.value || undefined
     })
+    if (current !== scanVersion || !props.open) return
+    const lastPage = Math.max(1, Math.ceil(result.total / pageState.value.pageSize))
+    if (pageState.value.current > lastPage) {
+      pageState.value.current = lastPage
+      return loadItems()
+    }
     items.value = result.items
     pageState.value.total = result.total
     pageState.value.registerableCount = result.registerableCount || 0
@@ -211,9 +224,10 @@ async function loadItems() {
     pageState.value.unreferencedAvatarCount = result.unreferencedAvatarCount || 0
     totalSize.value = result.totalSize || 0
   } catch (error) {
+    if (current !== scanVersion || !props.open) return
     message.error(error.message || '未登记资源扫描失败')
   } finally {
-    loading.value = false
+    if (current === scanVersion) loading.value = false
   }
 }
 
@@ -359,15 +373,17 @@ function formatFileSize(size = 0) {
 <style scoped>
 .media-inventory {
   display: grid;
+  /* 限定隐式列的最小宽度，防止统计、分页或长文件名把整个弹窗横向撑开。 */
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
   gap: 12px;
-  max-height: min(62vh, 620px);
+  min-width: 0;
+  min-height: 0;
+  max-height: min(62dvh, 620px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding-right: 2px;
-  scrollbar-width: none;
-}
-
-.media-inventory::-webkit-scrollbar {
-  display: none;
+  scrollbar-width: thin;
 }
 
 .media-inventory__modal-title {
@@ -382,20 +398,30 @@ function formatFileSize(size = 0) {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  min-width: 0;
   gap: 12px;
 }
 
 .media-inventory__toolbar {
   justify-content: flex-start;
-  flex-wrap: wrap;
+}
+
+.media-inventory__search {
+  width: 240px;
+}
+
+.media-inventory__type {
+  width: 132px;
 }
 
 .media-inventory__summary {
   display: flex;
   align-items: center;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 4px 14px;
   min-width: 0;
-  color: var(--text-secondary);
+  color: var(--console-text-secondary);
   font-size: 13px;
 }
 
@@ -411,10 +437,10 @@ function formatFileSize(size = 0) {
 .media-inventory__batch {
   min-height: 42px;
   padding: 8px 12px;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--console-border);
   border-radius: 8px;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
+  background: var(--console-surface-muted);
+  color: var(--console-text);
 }
 
 .media-inventory__footer {
@@ -422,7 +448,92 @@ function formatFileSize(size = 0) {
   padding-top: 2px;
 }
 
+.media-inventory__footer :deep(.ant-btn) {
+  margin-inline-start: 0;
+}
+
 .media-inventory__pagination {
   justify-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  row-gap: 6px;
+}
+
+@media (max-width: 760px) {
+  .media-inventory {
+    gap: 10px;
+    max-height: 70dvh;
+  }
+
+  .media-inventory__toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 108px;
+    gap: 8px;
+  }
+
+  .media-inventory__search,
+  .media-inventory__type {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .media-inventory__summary {
+    font-size: 12px;
+    column-gap: 10px;
+  }
+
+  .media-inventory__path {
+    flex: 0 0 100%;
+    text-align: left;
+  }
+
+  .media-inventory__batch {
+    gap: 6px;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+
+  .media-inventory__pagination {
+    justify-content: center;
+    justify-self: center;
+  }
+
+  .media-inventory__pagination :deep(.ant-pagination-options) {
+    display: inline-block;
+    margin-inline-start: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .media-inventory__footer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .media-inventory__footer :deep(.ant-btn) {
+    width: 100%;
+    min-height: 34px;
+    height: auto;
+    white-space: normal;
+    padding-inline: 4px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 360px) {
+  .media-inventory__toolbar {
+    grid-template-columns: minmax(0, 1fr) 92px;
+  }
+
+  .media-inventory__toolbar :deep(.ant-btn) {
+    padding-inline: 4px;
+  }
+
+  .media-inventory__toolbar :deep(.ant-checkbox-wrapper) {
+    font-size: 12px;
+  }
 }
 </style>

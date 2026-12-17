@@ -4,14 +4,13 @@
     title="未登记资源详情"
     :footer="null"
     width="760px"
-    centered
-    :body-style="{ maxHeight: '72vh', overflow: 'hidden' }"
+    :body-style="{ display: 'flex', flexDirection: 'column', maxHeight: '72dvh', overflow: 'hidden' }"
     @update:open="emit('update:open', $event)"
     @cancel="emit('update:open', false)"
   >
-    <a-spin :spinning="loading" tip="正在读取资源详情...">
-      <div v-if="detail" class="inventory-detail__scroll">
-        <div class="inventory-detail">
+    <div class="inventory-detail__scroll">
+      <a-spin :spinning="loading" tip="正在读取资源详情...">
+        <div v-if="detail" class="inventory-detail">
           <div class="inventory-detail__summary">
             <div>
               <strong>{{ detail.originalName }}</strong>
@@ -59,8 +58,8 @@
             <a-empty v-else description="当前没有扫描到业务引用" :image-style="{ height: '48px' }" />
           </section>
         </div>
-      </div>
-    </a-spin>
+      </a-spin>
+    </div>
   </a-modal>
 </template>
 
@@ -145,12 +144,15 @@ function formatDate(value) {
 <style scoped>
 .inventory-detail {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
 .inventory-detail__scroll {
-  max-height: min(62vh, 560px);
+  min-height: 0;
+  max-height: min(62dvh, 560px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding-right: 2px;
   scrollbar-width: none;
 }
@@ -177,6 +179,7 @@ function formatDate(value) {
 .inventory-detail__summary > div,
 .inventory-detail__reference-item > div {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 3px;
   min-width: 0;
 }
@@ -184,20 +187,21 @@ function formatDate(value) {
 .inventory-detail__summary strong,
 .inventory-detail__reference-item strong,
 .inventory-detail__section-title {
-  color: var(--text-primary);
+  color: var(--console-text);
+  overflow-wrap: anywhere;
   font-weight: 600;
 }
 
 .inventory-detail__summary span,
 .inventory-detail__reference-item span {
-  color: var(--text-secondary);
+  color: var(--console-text-secondary);
   font-size: 12px;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
 .inventory-detail__facts :deep(.ant-descriptions-item-content) {
-  color: var(--text-primary);
+  color: var(--console-text);
   overflow-wrap: anywhere;
 }
 
@@ -223,5 +227,35 @@ function formatDate(value) {
   gap: 10px;
   padding: 10px 12px;
   background: var(--bg-elevated);
+}
+
+@media (max-width: 600px) {
+  .inventory-detail__summary,
+  .inventory-detail__reference-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .inventory-detail__summary > div,
+  .inventory-detail__reference-item > div {
+    width: 100%;
+  }
+
+  /* 文件名、URL 和 MIME 类型可能没有空格，约束表格列宽才能在窄屏完整换行。 */
+  .inventory-detail__facts :deep(table) {
+    table-layout: fixed;
+  }
+
+  .inventory-detail__facts :deep(.ant-descriptions-item-label) {
+    width: 76px;
+    white-space: nowrap;
+  }
+
+  .inventory-detail__facts :deep(.ant-descriptions-item-label),
+  .inventory-detail__facts :deep(.ant-descriptions-item-content) {
+    font-size: 13px;
+    padding: 6px 8px;
+  }
 }
 </style>

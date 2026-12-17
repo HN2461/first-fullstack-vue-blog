@@ -34,7 +34,7 @@
             </div>
             <div class="inventory-row__details">
               <div class="inventory-row__title">
-                <strong>{{ record.originalName }}</strong>
+                <strong :title="record.originalName">{{ record.originalName }}</strong>
                 <a-tag v-if="record.suspectedTest" :bordered="false" color="red">疑似测试</a-tag>
                 <a-tag :bordered="false" :color="getSourceColor(record.source?.type)">
                   {{ record.source?.label || '其他上传目录' }}
@@ -47,18 +47,20 @@
                 </a-tag>
                 <a-tag v-else-if="record.protected" :bordered="false" color="orange">业务目录保护</a-tag>
               </div>
-              <span class="inventory-row__path">{{ record.relativePath }}</span>
+              <span class="inventory-row__path" :title="record.relativePath">{{ record.relativePath }}</span>
             </div>
           </div>
 
-          <div class="inventory-row__type">
-            <a-tag :bordered="false" :color="getFileClassColor(record.fileClass)">
-              {{ getFileClassLabel(record.fileClass) }}
-            </a-tag>
+          <div class="inventory-row__meta">
+            <div class="inventory-row__type">
+              <a-tag :bordered="false" :color="getFileClassColor(record.fileClass)">
+                {{ getFileClassLabel(record.fileClass) }}
+              </a-tag>
+            </div>
+            <span class="inventory-row__size">{{ formatFileSize(record.size) }}</span>
+            <time class="inventory-row__time">{{ formatDate(record.mtime) }}</time>
           </div>
-          <span class="inventory-row__size">{{ formatFileSize(record.size) }}</span>
-          <time class="inventory-row__time">{{ formatDate(record.mtime) }}</time>
-          <a-button type="link" size="small" @click="emit('open-detail', record)">详情</a-button>
+          <a-button class="inventory-row__action" type="link" size="small" @click="emit('open-detail', record)">详情</a-button>
         </article>
       </div>
       <a-empty v-else-if="!loading" description="没有符合条件的未登记资源" :image-style="{ height: '56px' }" />
@@ -252,6 +254,7 @@ function getSourceColor(value) {
 .inventory-row__details {
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 
@@ -282,6 +285,10 @@ function getSourceColor(value) {
   white-space: nowrap;
 }
 
+.inventory-row__meta {
+  display: contents;
+}
+
 .inventory-row__type,
 .inventory-row__size,
 .inventory-row__time {
@@ -294,14 +301,80 @@ function getSourceColor(value) {
   color: var(--console-text-secondary);
 }
 
-@media (max-width: 767px) {
-  .inventory-list {
-    overflow-x: auto;
-  }
-
+@media (max-width: 900px) {
+  /* 详情入口和勾选框保留在同一行，次要字段独立换行，避免触摸屏需要横向拖动。 */
   .inventory-list__head,
   .inventory-row {
-    min-width: 820px;
+    grid-template-columns: 20px minmax(0, 1fr) 44px;
+    column-gap: 6px;
+    padding-inline: 8px;
+  }
+
+  .inventory-list__head > span:not(:first-of-type):not(:last-child) {
+    display: none;
+  }
+
+  .inventory-list__head > span:last-child {
+    text-align: center;
+  }
+
+  .inventory-row {
+    row-gap: 6px;
+  }
+
+  .inventory-row__resource {
+    gap: 6px;
+  }
+
+  .inventory-row__thumb {
+    flex-basis: 32px;
+    width: 32px;
+    height: 32px;
+  }
+
+  .inventory-row__title strong {
+    flex-basis: 100%;
+  }
+
+  .inventory-row__title :deep(.ant-tag) {
+    margin-inline-end: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .inventory-row__action {
+    grid-column: 3;
+    grid-row: 1;
+    min-height: 32px;
+    padding-inline: 2px;
+  }
+
+  .inventory-row__meta {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    min-width: 0;
+  }
+
+  .inventory-row__type :deep(.ant-tag) {
+    margin-inline-end: 0;
+  }
+
+  .inventory-row__time,
+  .inventory-row__size {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 760px), (max-height: 600px) {
+  /* 窄屏和横屏统一由弹窗内部内容区滚动，避免列表与外层竞争触摸手势。 */
+  .inventory-list__body {
+    max-height: none;
+    overflow: visible;
   }
 }
 </style>

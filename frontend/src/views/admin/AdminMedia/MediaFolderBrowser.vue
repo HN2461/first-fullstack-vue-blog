@@ -31,7 +31,7 @@
           @search="submitKeyword"
         />
         <div class="media-folder-browser__actions">
-          <a-tooltip v-if="activeFolder && canManageCurrentFolder" title="新建子文件夹">
+          <a-tooltip v-if="activeFolder && canManageCurrentFolder && activeFolderPath.length < 3" title="新建子文件夹">
             <a-button
               size="small"
               aria-label="新建子文件夹"
