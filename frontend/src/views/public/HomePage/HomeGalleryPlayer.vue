@@ -114,7 +114,7 @@ function advance(manual = false) {
     return
   }
   const next = props.config.mode === 'shuffle'
-    ? drawHomeGalleryWork(ids, readState(), Math.random, id => works.get(id)?.category)
+    ? drawHomeGalleryWork(ids, readState(), Math.random, id => works.get(id)?.category, 'builtin-' + (props.config.weatherScene || ''))
     : { id: ids[0], state: null }
   const work = works.get(next.id)
 

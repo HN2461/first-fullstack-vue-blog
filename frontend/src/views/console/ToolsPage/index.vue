@@ -33,7 +33,7 @@
                 <div class="tools-help">
                   <p>{{ activeTool?.description || '按名称、用途或分类查找工具，也可以查看收藏和最近使用。' }}</p>
                   <p>点击当前工具名称，或按 Ctrl / ⌘ + K，打开工具切换面板。专注模式可扩大当前工作区。</p>
-                  <p>直接切换普通工具时暂留最近 8 项的当前输入，密码与 JWT 除外。需要留存的结果请复制后保存。</p>
+                  <p>直接切换普通工具时暂留最近 8 项的当前输入，密码、JWT 及出行天气工具除外。需要留存的结果请复制后保存。</p>
                 </div>
               </template>
               <a-tooltip title="查看使用说明"><a-button type="text" shape="circle" aria-label="查看使用说明"><template #icon><CircleHelp :size="17" /></template></a-button></a-tooltip>
@@ -98,7 +98,7 @@ const workspaceActive = ref(true)
 const categoryOptions = TOOL_CATEGORIES.map(({ key, label }) => ({ value: key, label }))
 const directoryViews = [{ key: 'all', label: '全部' }, { key: 'favorites', label: '收藏' }, { key: 'recent', label: '最近' }]
 const activeTool = computed(() => getToolByKey(route.params.toolKey))
-const sensitiveTool = computed(() => ['password', 'jwt'].includes(activeTool.value?.key))
+const sensitiveTool = computed(() => ['password', 'jwt', 'route', 'weather'].includes(activeTool.value?.key))
 const filteredTools = computed(() => queryTools(TOOL_CATALOG, {
   query: searchQuery.value, category: selectedCategory.value, view: selectedView.value,
   favoriteKeys: favoriteKeys.value, recentKeys: recentKeys.value

@@ -45,6 +45,7 @@
             <template #icon><SearchOutlined /></template>
           </a-button>
         </a-tooltip>
+        <WeatherTrigger v-if="weatherEnabled" ref="weatherTrigger" :key="authStore.user.id" :mobile="appStore.isMobile" :term="solarTerm" />
         <span id="festival-countdown-action" class="enterprise-topnav-action-slot"></span>
         <a-tooltip v-if="!appStore.isMobile && createActions.length" title="新建内容">
           <a-button class="enterprise-icon-action" @click="createModalVisible = true">
@@ -69,6 +70,10 @@
           </a-button>
           <template #overlay>
             <a-menu class="enterprise-mobile-more-menu" @click="handleMobileMoreAction">
+              <a-menu-item v-if="weatherEnabled" key="weather">
+                <template #icon><CloudSun :size="16" /></template>
+                天气
+              </a-menu-item>
               <a-menu-item key="search">
                 <template #icon><SearchOutlined /></template>
                 全文检索
@@ -264,7 +269,7 @@
     </a-layout>
   </a-layout>
   <AnnouncementPopup />
-  <FestivalEffectHost />
+  <FestivalEffectHost @solar-term="solarTerm = $event" />
   <ReadingHistoryDrawer v-model:open="readingHistoryOpen" />
 
   <a-modal
@@ -391,6 +396,8 @@ import ReadingHistoryDrawer from '@/components/reading-history/ReadingHistoryDra
 import { Menu, message } from 'ant-design-vue'
 import { Moon, SquarePen, Sun } from '@lucide/vue'
 import { useAppStore } from '@/stores/app'
+import WeatherTrigger from '@/components/weather/WeatherTrigger.vue'
+import { CloudSun } from '@lucide/vue'
 import { useAuthStore } from '@/stores/auth'
 import { useSiteStore } from '@/stores/site'
 import { getKnowledgeMenu, listPublicArticles } from '@/services/public'
@@ -440,6 +447,9 @@ const categories = ref([])
 const articles = ref([])
 const siderCollapsed = ref(false)
 const siderFullLabels = ref(readSiderFullLabelsPreference())
+const weatherTrigger = ref(null)
+const solarTerm = ref('')
+const weatherEnabled = computed(() => authStore.user && authStore.user.weather?.mode !== 'off')
 const mobileMenuOpen = ref(false)
 const createModalVisible = ref(false)
 const readingHistoryOpen = ref(false)
@@ -929,6 +939,11 @@ async function handleThemeToggle() {
 }
 
 function handleMobileMoreAction({ key }) {
+  if (key === 'weather') {
+    weatherTrigger.value?.show()
+    return
+  }
+
   if (key === 'search') {
     router.push('/console/search')
     return

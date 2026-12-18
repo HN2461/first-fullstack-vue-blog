@@ -28,7 +28,9 @@ import {
   HeartPulse,
   CalendarDays,
   FileSpreadsheet,
-  Sparkles
+  Sparkles,
+  CloudSun,
+  Route
 } from '@lucide/vue'
 
 export const TOOL_CATEGORIES = [
@@ -38,7 +40,8 @@ export const TOOL_CATEGORIES = [
   { key: 'text', label: '文本处理' },
   { key: 'math', label: '计算与转换' },
   { key: 'time', label: '日期与时间' },
-  { key: 'fun', label: '随机与娱乐' }
+  { key: 'fun', label: '随机与娱乐' },
+  { key: 'travel', label: '生活与出行' }
 ]
 
 export const TOOL_CATALOG = [
@@ -265,6 +268,22 @@ export const TOOL_CATALOG = [
     description: '计算两个日期之间相差多少天',
     icon: CalendarDays,
     component: defineAsyncComponent(() => import('./tools/DateDiffTool.vue'))
+  },
+  {
+    key: 'weather',
+    category: 'travel',
+    name: '天气查询',
+    description: '查询区县预报，对比关注城市的天气',
+    icon: CloudSun,
+    component: defineAsyncComponent(() => import('./tools/WeatherTool.vue'))
+  },
+  {
+    key: 'route',
+    category: 'travel',
+    name: '路线规划',
+    description: '确认起终点，在高德地图查看出行路线',
+    icon: Route,
+    component: defineAsyncComponent(() => import('./tools/RouteTool.vue'))
   },
   {
     key: 'coin',

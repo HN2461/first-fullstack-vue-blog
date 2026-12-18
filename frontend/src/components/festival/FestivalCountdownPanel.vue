@@ -111,6 +111,8 @@
               <span class="festival-countdown__body">
                 <strong>{{ item.displayName || item.name }}</strong>
                 <small>{{ getFestivalLabel(item) }} · {{ formatFestivalDate(item) }}</small>
+              <TripWeather v-if="open && item.destination && item.daysUntil >= 0 && item.daysUntil <= 3"
+                :city="item.destination" :date="item.date" compact />
               </span>
               <span class="festival-countdown__days">
                 {{ formatDistance(item) }}
@@ -126,6 +128,7 @@
 
 <script setup>
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import TripWeather from '@/components/weather/TripWeather.vue'
 import { CalendarOutlined } from '@ant-design/icons-vue'
 import { MAJOR_FESTIVAL_LABEL } from '@/utils/festival/festivalCalendar'
 import './FestivalCountdownPanel.css'

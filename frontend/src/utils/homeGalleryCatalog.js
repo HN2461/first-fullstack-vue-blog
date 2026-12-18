@@ -152,7 +152,7 @@ function shuffled(ids, lastId, random) {
  * 从 ids 抽一件作品，可传入上次返回的 previousState、[0,1) 随机函数及按 id 取分类的 categoryOf。
  * 返回 { id, state }。空池返回空编号；过期或损坏的存储会重新洗牌，单作品池允许重复。
  */
-export function drawHomeGalleryWork(ids, previousState = null, random = Math.random, categoryOf = () => null) {
+export function drawHomeGalleryWork(ids, previousState = null, random = Math.random, categoryOf = () => null, preferredId = '') {
   const pool = uniqueWorkIds(ids)
   // 工作池按集合识别，后台只改变勾选顺序时继续当前一轮。
   const poolKey = [...pool].sort().join('|')
@@ -174,7 +174,9 @@ export function drawHomeGalleryWork(ids, previousState = null, random = Math.ran
   order.forEach((id, index) => {
     const category = categoryOf(id)
     if (!category || category === lastCategory || id === lastId) return
-    if (counts.get(category) > bestCount) {
+    // 只在同优先级候选中偏向天气作品，保持时段、分类交替和每轮不重复的约束。
+    if (counts.get(category) > bestCount ||
+        (counts.get(category) === bestCount && id === preferredId && random() < 0.7)) {
       pickedIndex = index
       bestCount = counts.get(category)
     }

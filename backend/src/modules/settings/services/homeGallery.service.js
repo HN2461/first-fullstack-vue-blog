@@ -1,3 +1,4 @@
+import { getGalleryScene } from '#modules/location/services/amap.service.js'
 import { Setting } from '../models/Setting.js'
 import { HOME_GALLERY_KEY, HOME_GALLERY_BUILTINS, HOME_GALLERY_BINDING } from '../constants/homeGallery.js'
 import { readHomeGalleryConfig } from './setting.service.js'
@@ -35,13 +36,14 @@ export async function getHomeGallery() {
  * @throws {Error} 数据库不可用时抛出；单张失效的图片从公开清单排除。
  */
 export async function getPublicHomeGallery() {
-  const { mode, fixedId, intervalMinutes, selectedIds, schedules, works } = await readHomeGalleryConfig()
+  const { mode, fixedId, intervalMinutes, selectedIds, schedules, works, weatherCity } = await readHomeGalleryConfig()
   const shuffle = mode === 'shuffle'
   const ids = new Set(mode === 'fixed' ? [fixedId] : shuffle ? [...selectedIds, ...schedules.flatMap((slot) => slot.selectedIds)] : [])
   const visible = await addImageUrls(works.filter((work) => ids.has(work.id)), true)
   const known = new Set([...HOME_GALLERY_BUILTINS, ...visible.map((item) => item.id)])
   return {
     mode, intervalMinutes, fixedId: mode === 'fixed' && known.has(fixedId) ? fixedId : '',
+    ...(shuffle && weatherCity && { weatherScene: getGalleryScene(weatherCity) }),
     works: visible,
     selectedIds: shuffle ? selectedIds.filter((id) => known.has(id)) : [],
     schedules: shuffle ? schedules.map((slot) => ({ ...slot, selectedIds: slot.selectedIds.filter((id) => known.has(id)) })) : []

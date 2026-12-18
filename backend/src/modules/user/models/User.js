@@ -95,7 +95,16 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: ''
     },
+    weather: {
+      city: { type: String, default: '' },
+      favorites: [String],
+      mode: { type: String, enum: ['off', 'icon', 'temperature'], default: 'icon' },
+      motion: { type: Boolean, default: true },
+      tint: { type: Boolean, default: true },
+      trips: { type: Boolean, default: true }
+    },
     personalDates: [{
+      destination: { type: String, default: '' },
       name: { type: String, required: true, trim: true, maxlength: 40 },
       type: { type: String, enum: ['family-birthday', 'wedding-anniversary', 'trip', 'custom'], default: 'custom' },
       date: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
@@ -232,8 +241,17 @@ userSchema.methods.toSafeJSON = function toSafeJSON(options = {}) {
     articleAuthorCardEnabled: this.articleAuthorCardEnabled === true,
     themePreference: ['light', 'dark'].includes(this.themePreference) ? this.themePreference : 'default',
     lastBirthEffectDate: this.lastBirthEffectDate || '',
+    ...(options.permissions && { weather: {
+      city: this.weather?.city || '',
+      favorites: this.weather?.favorites || [],
+      mode: this.weather?.mode || 'icon',
+      motion: this.weather?.motion !== false,
+      tint: this.weather?.tint !== false,
+      trips: this.weather?.trips !== false
+    } }),
     personalDates: Array.isArray(this.personalDates) ? this.personalDates.map((item) => ({
       id: item._id?.toString?.() || '', name: item.name, type: item.type, date: item.date,
+      ...(item.type === 'trip' && item.destination && { destination: item.destination }),
       calendar: item.calendar || 'solar', repeatYearly: item.repeatYearly !== false, enabled: item.enabled !== false
     })) : [],
     entranceEffect: {

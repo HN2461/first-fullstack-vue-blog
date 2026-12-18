@@ -24,6 +24,9 @@
                 <a-radio-button value="shuffle">随机轮播</a-radio-button>
               </a-radio-group>
             </a-form-item>
+            <a-form-item v-if="config.mode === 'shuffle'" label="天气参考城市" extra="清空即可关闭。仅调整轮播顺序，访客看不到城市。">
+              <CityPicker v-model="config.weatherCity" placeholder="按天气优先播放匹配的作品（可选）" />
+            </a-form-item>
             <a-form-item v-if="config.mode === 'fixed'" label="指定作品" required>
               <a-select v-model:value="config.fixedId" show-search option-filter-prop="label" placeholder="按名称或分类搜索作品" :options="workOptions" />
             </a-form-item>
@@ -111,6 +114,7 @@ import http from '@/services/http'
 import { useSiteStore } from '@/stores/site'
 import { BUILTIN_HOME_WORKS, HOME_GALLERY_SOURCES, drawHomeGalleryWork, resolveHomeGalleryPool } from '@/utils/homeGalleryCatalog'
 import GalleryScene from '@/views/public/HomePage/GalleryScene.vue'
+import CityPicker from '@/components/weather/CityPicker.vue'
 import HomeGalleryLibrary from './HomeGalleryLibrary.vue'
 import HomeGalleryWorkEditor from './HomeGalleryWorkEditor.vue'
 

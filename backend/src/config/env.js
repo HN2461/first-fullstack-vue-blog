@@ -15,6 +15,7 @@ function readNumber(name, fallback) {
 
 export const env = Object.freeze({
   rootDir,
+  amapKey: process.env.AMAP_WEB_SERVICE_KEY?.trim() || '',
   nodeEnv: process.env.NODE_ENV || 'development',
   trustProxy: process.env.TRUST_PROXY || (process.env.NODE_ENV === 'production' ? 'loopback' : false),
   port: readNumber('SERVER_PORT', 3001),

@@ -223,6 +223,7 @@
               v-model="profileForm.themePreference"
               :site-default-theme="appStore.siteDefaultTheme"
             />
+            <WeatherPreference :value="profileForm.weather" />
             <WorkspaceTabsPreference v-model="profileForm.consoleTabsEnabled" />
             <EntranceEffectSettings v-model:value="profileForm.entranceEffect" />
             <SiteEntrancePreference v-model:value="profileForm.closeSiteEntranceEffect" />
@@ -491,7 +492,9 @@
 </template>
 
 <script setup>
-import { reactive, ref, computed, onMounted } from 'vue'
+import { reactive, ref, computed, onMounted, watch } from 'vue'
+import WeatherPreference from './components/WeatherPreference.vue'
+import { weatherPreferences } from '@/components/weather/weather'
 import { message } from 'ant-design-vue'
 import {
   UserOutlined,
@@ -588,6 +591,7 @@ const profileForm = reactive({
   birthdayCalendar: 'solar',
   closeBirthEffect: false,
   personalDates: [],
+  weather: weatherPreferences(),
   closeSiteEntranceEffect: false,
   closeMajorFestivalEffect: false,
   consoleTabsEnabled: true,
@@ -729,6 +733,7 @@ function syncProfileForm(user = {}) {
   profileForm.birthday = user.birthday || ''
   profileForm.birthdayCalendar = user.birthdayCalendar || 'solar'
   profileForm.closeBirthEffect = Boolean(user.closeBirthEffect)
+  profileForm.weather = weatherPreferences(user.weather)
   profileForm.personalDates = Array.isArray(user.personalDates) ? user.personalDates.map((item) => ({ ...item })) : []
   profileForm.closeSiteEntranceEffect = Boolean(user.closeSiteEntranceEffect)
   profileForm.closeMajorFestivalEffect = Boolean(user.closeMajorFestivalEffect)
@@ -809,6 +814,11 @@ function handleCropCancel() {
   cropperSrc.value = ''
 }
 
+// 顶部可以直接更换常用城市，已打开的个人页不能再用旧城市覆盖它。
+watch(() => authStore.user?.weather?.city, city => {
+  profileForm.weather.city = city || ''
+})
+
 async function handleSaveProfile() {
   saving.value = true
   try {
@@ -822,6 +832,7 @@ async function handleSaveProfile() {
       birthdayCalendar: profileForm.birthdayCalendar,
       closeBirthEffect: profileForm.closeBirthEffect,
       personalDates: profileForm.personalDates,
+      ...(activeTab.value === 'preferences' && { weather: profileForm.weather }),
       closeSiteEntranceEffect: profileForm.closeSiteEntranceEffect,
       closeMajorFestivalEffect: profileForm.closeMajorFestivalEffect,
       consoleTabsEnabled: profileForm.consoleTabsEnabled,

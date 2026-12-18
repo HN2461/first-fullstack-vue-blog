@@ -51,6 +51,18 @@ describe('todo routes', () => {
     await disconnectTestDatabase()
   })
 
+  it('仅本人可以编辑出行目的地，改为普通清单时清除目的地', async () => {
+    const auth = 'Bearer ' + token
+    const created = await request(app).post('/api/todos').set('Authorization', auth)
+      .send({ title: '旅行', type: 'travel', destination: '110000' }).expect(201)
+    expect(created.body.data.destination).toBe('110000')
+    const url = '/api/todos/' + created.body.data.id
+    await request(app).patch(url).set('Authorization', 'Bearer ' + otherToken).send({ destination: '110101' }).expect(404)
+    await request(app).patch(url).set('Authorization', auth).send({ destination: '无效' }).expect(400)
+    const result = await request(app).patch(url).set('Authorization', auth).send({ type: 'daily' }).expect(200)
+    expect(result.body.data.destination).toBeUndefined()
+  })
+
   it('filters today before paging and reads only own completed items for a journal date', async () => {
     await TodoList.insertMany(Array.from({ length: 33 }, (_, i) => ({
       title: '旧清单' + i, createdBy: user._id, planDate: new Date('2020-01-01')

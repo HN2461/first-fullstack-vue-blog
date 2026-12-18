@@ -91,7 +91,7 @@ function buildPersonalFestivals(year, personalDates = []) {
         date = getSolarDateFromLunar(`${year}-${pad(lunar.lunarMon)}-${pad(lunar.lunarDay)}`)?.date || ''
       } catch { date = '' }
     }
-    return date ? [item({ id: personal.id || '', name: personal.name, date, type: 'personal', source: '个人日期', personalType: personal.type, isPersonal: true })] : []
+    return date ? [item({ id: personal.id || '', name: personal.name, date, type: 'personal', source: '个人日期', personalType: personal.type, isPersonal: true, destination: personal.type === 'trip' ? personal.destination : undefined })] : []
   })
 }
 

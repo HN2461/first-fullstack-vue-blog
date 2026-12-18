@@ -17,6 +17,7 @@ import { interactionRouter } from '#modules/interaction/routes/interaction.route
 import { ledgerRouter } from '#modules/ledger/routes/ledger.routes.js'
 import { memoRouter } from '#modules/memo/routes/memo.routes.js'
 import { feedbackRouter, feedbackAdminRouter } from '#modules/feedback/routes/feedback.routes.js'
+import { locationRouter } from '#modules/location/routes/location.routes.js'
 import { todoRouter } from '#modules/todo/routes/todo.routes.js'
 import { workJournalRouter } from '#modules/workJournal/routes/workJournal.routes.js'
 import { logRelayRouter } from '#modules/logRelay/routes/logRelay.routes.js'
@@ -84,6 +85,7 @@ export function createApp() {
   app.use(`${API_PREFIX}/ledger`, ledgerRouter)
   app.use(`${API_PREFIX}/memos`, memoRouter)
   app.use(`${API_PREFIX}/feedback`, feedbackRouter)
+  app.use(`${API_PREFIX}/location`, locationRouter)
   app.use(`${API_PREFIX}/todos`, todoRouter)
   app.use(`${API_PREFIX}/work-journal`, workJournalRouter)
   app.use(`${API_PREFIX}/log-relay`, logRelayRouter)

@@ -111,6 +111,12 @@
             </div>
           </div>
 
+          <TripWeather
+            v-if="selectedList.type === 'travel' && selectedList.destination"
+            :key="selectedList.id" :city="selectedList.destination" :date="selectedList.planDate?.slice(0, 10)"
+            :can-suggest="selectedList.status !== 'archived' && !quickItemTitle && !itemSubmitting"
+            :items="items" @suggest="quickItemTitle = $event"
+          />
           <div class="todo-quick-add">
             <PlusOutlined class="todo-quick-add__icon" />
             <a-input
@@ -194,6 +200,9 @@
               <a-input v-model:value="listForm.planDate" type="date" />
             </a-form-item>
           </div>
+          <a-form-item v-if="listForm.type === 'travel'" label="出行目的地">
+            <CityPicker v-model="listForm.destination" placeholder="搜索城市或区县（可选）" />
+          </a-form-item>
           <a-checkbox v-model:checked="listForm.isPinned">置顶这张清单</a-checkbox>
         </a-form>
       </div>
@@ -227,6 +236,8 @@
 </template>
 
 <script setup>
+import CityPicker from '@/components/weather/CityPicker.vue'
+import TripWeather from '@/components/weather/TripWeather.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import {
@@ -289,7 +300,7 @@ const listModalOpen = ref(false)
 const itemModalOpen = ref(false)
 const editingList = ref(null)
 const editingItem = ref(null)
-const listForm = reactive({ title: '', type: 'daily', planDate: '', isPinned: false })
+const listForm = reactive({ destination: '', title: '', type: 'daily', planDate: '', isPinned: false })
 const itemForm = reactive({ title: '', note: '', priority: 'medium' })
 
 const listPage = ref(1)
@@ -385,6 +396,7 @@ async function selectList(id) {
 function resetListForm() {
   listForm.title = ''
   listForm.type = 'daily'
+  listForm.destination = ''
   listForm.planDate = formatDate(new Date())
   listForm.isPinned = false
 }
@@ -394,6 +406,7 @@ function openListModal(list = null) {
   if (list) {
     listForm.title = list.title
     listForm.type = list.type
+    listForm.destination = list.destination || ''
     listForm.planDate = toDateInputValue(list.planDate)
     listForm.isPinned = list.isPinned === true
   } else resetListForm()

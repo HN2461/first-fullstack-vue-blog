@@ -16,6 +16,7 @@ const todoListSchema = new mongoose.Schema(
       enum: TODO_LIST_TYPES,
       default: 'custom'
     },
+    destination: { type: String, default: '' },
     planDate: {
       type: Date,
       default: null
@@ -54,6 +55,7 @@ todoListSchema.methods.toSafeJSON = function toSafeJSON() {
     title: this.title,
     type: this.type,
     planDate: this.planDate,
+    ...(this.type === 'travel' && this.destination && { destination: this.destination }),
     status: this.status,
     isPinned: this.isPinned,
     seedKey: this.seedKey || null,

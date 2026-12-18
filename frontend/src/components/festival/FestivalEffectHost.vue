@@ -69,6 +69,7 @@ import { playBirthdayConfetti, playFestivalConfetti } from '@/utils/festival/con
 import { EFFECT_PRIORITIES, enqueueEffect } from '@/utils/effects/effectQueue'
 
 const FestivalIcon = defineAsyncComponent(() => import('./FestivalIcon.vue'))
+const emit = defineEmits(['solar-term'])
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const serverDate = ref('')
@@ -228,6 +229,7 @@ async function loadFestivalState() {
   activeFestival.value = selectPrimaryFestival(calendar.today)
   festivalEnabled.value = isFestivalEnabled()
   // 先保留当前年度完整数据，再由弹框内部滚动展示，避免生日等较晚节日被前置截断。
+  emit('solar-term', calendar.today.find(item => item.type === 'solar-term')?.name || '')
   const birthdaySchedule = getFestivalSchedule(serverDate.value, Number.POSITIVE_INFINITY, birthdayOptions).filter((item) => item.type === 'birthday')
   const birthdayHistory = getFestivalHistory(serverDate.value, Number.POSITIVE_INFINITY, birthdayOptions).filter((item) => item.type === 'birthday')
   schedule.value = [...calendar.upcoming, ...birthdaySchedule].sort((left, right) => left.daysUntil - right.daysUntil)

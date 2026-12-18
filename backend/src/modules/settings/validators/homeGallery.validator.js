@@ -1,3 +1,4 @@
+import { optionalCity } from '#modules/location/validators/location.validator.js'
 import { z } from 'zod'
 import { HOME_GALLERY_BUILTINS } from '../constants/homeGallery.js'
 
@@ -27,6 +28,7 @@ const work = z.object({
 }).strict().refine((value) => value.kind === 'image' ? value.imageMediaId && !value.linkUrl : value.linkUrl, '请为图片作品选择图片，为链接作品填写网址')
 
 export const homeGallerySchema = z.object({
+  weatherCity: optionalCity,
   mode: z.enum(['classic', 'fixed', 'shuffle']),
   fixedId: z.union([id, z.literal('')]),
   intervalMinutes: z.number().int().min(0).max(1440),

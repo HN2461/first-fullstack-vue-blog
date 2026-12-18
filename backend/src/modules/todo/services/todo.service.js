@@ -144,6 +144,7 @@ export async function createTodoList(userId, input) {
     title: input.title.trim(),
     type: input.type || 'custom',
     planDate: normalizeDate(input.planDate),
+    destination: input.type === 'travel' ? input.destination : '',
     isPinned: input.isPinned === true,
     createdBy: userId
   })
@@ -154,6 +155,8 @@ export async function updateTodoList(id, userId, input) {
   const list = await findOwnedList(id, userId)
   if (input.title !== undefined) list.title = input.title.trim()
   if (input.type !== undefined) list.type = input.type
+  if (list.type !== 'travel') list.destination = ''
+  else if (input.destination !== undefined) list.destination = input.destination
   if (input.planDate !== undefined) list.planDate = normalizeDate(input.planDate)
   if (input.status !== undefined) list.status = input.status
   if (input.isPinned !== undefined) list.isPinned = input.isPinned

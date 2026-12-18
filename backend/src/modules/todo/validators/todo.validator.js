@@ -1,3 +1,4 @@
+import { optionalCity } from '#modules/location/validators/location.validator.js'
 import { z } from 'zod'
 import { TODO_ITEM_PRIORITIES } from '#modules/todo/models/TodoItem.js'
 import { TODO_LIST_STATUSES, TODO_LIST_TYPES } from '#modules/todo/models/TodoList.js'
@@ -13,6 +14,7 @@ export const todoListCreateSchema = z.object({
   title: z.string().trim().min(1, '请输入清单名称').max(80, '清单名称不能超过 80 个字符'),
   type: z.enum(TODO_LIST_TYPES, { invalid_type_error: '清单类型不正确' }).optional(),
   planDate: dateSchema,
+  destination: optionalCity,
   isPinned: z.boolean({ invalid_type_error: '置顶状态必须是布尔值' }).optional()
 }).strict('存在不支持的待办清单字段')
 

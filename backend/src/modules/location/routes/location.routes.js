@@ -1,0 +1,45 @@
+import { Router } from 'express'
+import { requireAuth, requireMenuAccess } from '#middlewares/auth.js'
+import { ok, fail } from '#utils/apiResponse.js'
+import { asyncHandler } from '#utils/asyncHandler.js'
+import { findPlaces, getDistricts, getWeather } from '../services/amap.service.js'
+import { weatherQuerySchema, placeQuerySchema } from '../validators/location.validator.js'
+
+export const locationRouter = Router()
+const windows = new Map()
+
+locationRouter.use(requireAuth, (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store')
+  const id = String(req.user._id)
+  const now = Date.now()
+  const counter = windows.get(id)
+  if (!counter || now >= counter.until) {
+    for (const [key, row] of windows) if (now >= row.until) windows.delete(key)
+    windows.set(id, { count: 1, until: now + 60000 })
+  } else if (++counter.count > 30) {
+    return res.status(429).json(fail('查询过于频繁，请稍后再试', 'LOCATION_RATE_LIMIT'))
+  }
+  next()
+})
+
+/** 获取区划选项，无参数，返回城市与区县数组。上游不可用时返回 503。 */
+locationRouter.get('/districts', asyncHandler(async (_req, res) => {
+  res.json(ok(await getDistricts()))
+}))
+
+/** 根据 city 和可选 refresh 查询实况和预报，区划非法返回 400，服务不可用返回 503。 */
+locationRouter.post('/weather', asyncHandler(async (req, res) => {
+  const input = weatherQuerySchema.safeParse(req.body)
+  if (!input.success) return res.status(400).json(fail('请选择城市或区县', 'INVALID_CITY'))
+  const { city, refresh } = input.data
+  const districts = await getDistricts()
+  if (!districts.some(row => row.value === city)) return res.status(400).json(fail('暂不支持该地区', 'INVALID_CITY'))
+  res.json(ok(await getWeather(city, refresh)))
+}))
+
+/** 通过请求体 address 查询候选地址，避免访问日志记录地址。工具箱无权访问返回 403，输入非法返回 400。 */
+locationRouter.post('/places', requireMenuAccess('/console/tools'), asyncHandler(async (req, res) => {
+  const input = placeQuerySchema.safeParse(req.body)
+  if (!input.success) return res.status(400).json(fail('请填写城市和详细地点', 'INVALID_ADDRESS'))
+  res.json(ok(await findPlaces(input.data.address)))
+}))

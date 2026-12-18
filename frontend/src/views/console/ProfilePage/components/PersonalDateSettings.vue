@@ -4,15 +4,25 @@
     <a-empty v-if="!modelValue.length" description="暂未设置个人日期" />
     <div v-for="(item, index) in modelValue" :key="item.id || index" class="personal-date-row">
       <a-input v-model:value="item.name" placeholder="例如：妈妈生日" :maxlength="40" />
-      <a-select v-model:value="item.type" :options="typeOptions" />
+      <a-select v-model:value="item.type" :options="typeOptions" show-search option-filter-prop="label" @change="changeType(item)" />
       <a-input v-model:value="item.date" type="date" />
-      <a-select v-model:value="item.calendar" :options="calendarOptions" :disabled="item.type === 'trip'" />
-      <a-checkbox v-model:checked="item.repeatYearly">每年提醒</a-checkbox>
+      <a-select v-model:value="item.calendar" :options="calendarOptions" show-search option-filter-prop="label" :disabled="item.type === 'trip'" />
+      <a-checkbox v-model:checked="item.repeatYearly" :disabled="item.type === 'trip'">每年提醒</a-checkbox>
       <a-button danger type="text" @click="removeItem(index)">删除</a-button>
+      <CityPicker v-if="item.type === 'trip'" v-model="item.destination" class="trip-city" placeholder="出行目的地（可选）" />
     </div>
   </section>
 </template>
 <script setup>
+import CityPicker from '@/components/weather/CityPicker.vue'
+
+function changeType(item) {
+  if (item.type === 'trip') {
+    item.calendar = 'solar'
+    item.repeatYearly = false
+  } else delete item.destination
+}
+
 const props = defineProps({ modelValue: { type: Array, default: () => [] } })
 const emit = defineEmits(['update:modelValue'])
 const typeOptions = [{ value: 'family-birthday', label: '家人生日' }, { value: 'wedding-anniversary', label: '结婚纪念日' }, { value: 'trip', label: '出行计划' }, { value: 'custom', label: '其他日期' }]
@@ -29,5 +39,6 @@ function removeItem(index) {
 }
 </script>
 <style scoped>
+.trip-city { grid-column: 1 / -1; }
 .personal-dates { margin: 20px 0; padding-top: 20px; border-top: 1px solid var(--console-border); }.personal-dates__head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }.personal-dates__head strong,.personal-dates__head span { display:block; }.personal-dates__head span { margin-top:4px; color:var(--console-text-secondary); font-size:12px; }.personal-date-row { display:grid; grid-template-columns:1.2fr 1fr 1.1fr .8fr auto auto; align-items:center; gap:8px; margin-bottom:8px; }.personal-date-row :deep(.ant-input),.personal-date-row :deep(.ant-select) { min-width:0; } @media (max-width:900px) { .personal-date-row { grid-template-columns:1fr 1fr; }.personal-date-row .ant-checkbox-wrapper { grid-column:span 2; } }
 </style>

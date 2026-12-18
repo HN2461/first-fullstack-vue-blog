@@ -4,6 +4,17 @@ import { TextDecoder, TextEncoder } from 'node:util'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import Antd from 'ant-design-vue'
+import { createPinia } from 'pinia'
+import { routeLocationKey } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+
+vi.mock('@/services/location', () => ({
+  getDistricts: async () => [{ label: '北京市', value: '110000' }],
+  getWeather: async () => ({
+    adcode: '110000', city: '北京市', live: { weather: '晴', temperature: '18', time: '2026-12-18 12:00:00' }, days: []
+  }),
+  findPlaces: async name => [{ name, location: name === '北京站' ? '116.4,39.9' : '116.5,39.9' }]
+}))
 import { EditorView } from '@codemirror/view'
 import { TOOL_CATALOG } from './toolCatalog'
 import { processJson } from './logic/json'
@@ -117,6 +128,21 @@ const textVectors = {
 }
 
 async function exercise(key) {
+  if (key === 'weather') {
+    await vi.waitFor(() => expect(host.textContent).toContain('北京市'))
+    await click('.weather-tool .ant-btn')
+    expect(host.textContent).toContain('18°C')
+    return
+  }
+  if (key === 'route') {
+    await input('.fields label:first-child input', '北京站')
+    await input('.fields label:last-child input', '北京南站')
+    await click()
+    await vi.waitFor(() => expect(host.querySelector('.route-tool a')?.href).toContain('uri.amap.com/navigation'))
+    await click('[aria-label="交换起终点"]')
+    expect(host.querySelector('.route-tool a')).toBeNull()
+    return
+  }
   if (textVectors[key]) {
     const [source, expected] = textVectors[key]
     await input('textarea:not([readonly])', source)
@@ -239,13 +265,16 @@ async function exercise(key) {
   throw new Error('缺少工具 smoke 向量：' + key)
 }
 
-describe('工具目录 29 项真实组件接线', () => {
+describe('工具目录真实组件接线', () => {
   it.each(TOOL_CATALOG)('$key：正常输入与真实操作可得到结果且无应用异常', async (tool) => {
     errors.length = 0
     host = document.createElement('div')
     document.body.appendChild(host)
     app = createApp({ render: () => h(tool.component) })
     app.use(Antd)
+    app.use(createPinia())
+    app.provide(routeLocationKey, { query: {} })
+    useAuthStore().user = { id: 'test', weather: { city: '110000' } }
     app.config.errorHandler = (cause) => errors.push(cause)
     app.mount(host)
     await vi.waitFor(() => expect(host.querySelector('.tool-panel, .tool-text-workspace, .developer-tool-workspace')).not.toBeNull())
