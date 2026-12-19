@@ -24,3 +24,23 @@ export function getWeather(city, refresh = false) {
 export function findPlaces(address) {
   return http.post('/api/location/places', { address })
 }
+
+/** 接收本次授权取得的坐标，返回城市编码与名称；服务端不保留原始坐标。 */
+export function resolveCurrentCity(position) {
+  return http.post('/api/location/current-city', position)
+}
+
+// 用量刷新只读本站数据库，重置成功后让同一会话已打开的天气面板解除当日冷却。
+export const WEATHER_RESET_EVENT = 'weather-daily-reset'
+
+/** 读取本站今日及本月用量，无参数，未授权时返回权限错误。 */
+export function getWeatherUsage() {
+  return http.get('/api/location/usage')
+}
+
+/** 无参数，返回重置后的用量。失败不通知面板，月累计与高德账单不受影响。 */
+export async function resetDailyWeatherUsage() {
+  const usage = await http.post('/api/location/usage/reset-daily')
+  window.dispatchEvent(new Event(WEATHER_RESET_EVENT))
+  return usage
+}

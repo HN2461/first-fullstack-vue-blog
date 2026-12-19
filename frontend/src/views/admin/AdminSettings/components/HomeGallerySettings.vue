@@ -24,7 +24,7 @@
                 <a-radio-button value="shuffle">随机轮播</a-radio-button>
               </a-radio-group>
             </a-form-item>
-            <a-form-item v-if="config.mode === 'shuffle'" label="天气参考城市" extra="清空即可关闭。仅调整轮播顺序，访客看不到城市。">
+            <a-form-item v-if="config.mode === 'shuffle'" label="天气参考城市" extra="仅用已有天气调整轮播顺序，访客看不到城市，也不会触发查询。清空即可关闭。">
               <CityPicker v-model="config.weatherCity" placeholder="按天气优先播放匹配的作品（可选）" />
             </a-form-item>
             <a-form-item v-if="config.mode === 'fixed'" label="指定作品" required>

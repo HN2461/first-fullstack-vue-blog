@@ -86,8 +86,8 @@ async function resolve() {
     }
     chosen.value = [0, 0]
     points.value = rows
-  } catch {
-    if (id === revision) error.value = '地点查询暂不可用，请稍后重试。'
+  } catch (cause) {
+    if (id === revision) error.value = cause.status === 429 ? cause.message : '地点查询暂不可用，请稍后重试。'
   } finally {
     if (id === revision) busy.value = false
   }

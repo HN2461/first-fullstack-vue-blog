@@ -286,6 +286,18 @@ export const router = createRouter({
           meta: { title: '日志中转', requiresAuth: true, requiresMenuAccess: true }
         },
         {
+          path: 'weather-map',
+          name: 'ConsoleWeatherMap',
+          component: () => import('@/views/console/WeatherMapPage.vue'),
+          meta: { title: '天气与地图', requiresAuth: true, requiresMenuAccess: true }
+        },
+        {
+          path: 'weather-quota',
+          name: 'ConsoleWeatherQuota',
+          component: () => import('@/views/console/WeatherQuotaPage.vue'),
+          meta: { title: '高德用量', requiresAuth: true, requiresMenuAccess: true }
+        },
+        {
           path: 'tools',
           name: 'ConsoleTools',
           component: ToolsPage,

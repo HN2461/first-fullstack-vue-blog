@@ -223,7 +223,7 @@
               v-model="profileForm.themePreference"
               :site-default-theme="appStore.siteDefaultTheme"
             />
-            <WeatherPreference :value="profileForm.weather" />
+            <WeatherPreference v-if="authStore.canAccessPath('/console/weather-map')" :value="profileForm.weather" />
             <WorkspaceTabsPreference v-model="profileForm.consoleTabsEnabled" />
             <EntranceEffectSettings v-model:value="profileForm.entranceEffect" />
             <SiteEntrancePreference v-model:value="profileForm.closeSiteEntranceEffect" />
@@ -832,7 +832,7 @@ async function handleSaveProfile() {
       birthdayCalendar: profileForm.birthdayCalendar,
       closeBirthEffect: profileForm.closeBirthEffect,
       personalDates: profileForm.personalDates,
-      ...(activeTab.value === 'preferences' && { weather: profileForm.weather }),
+      ...(activeTab.value === 'preferences' && authStore.canAccessPath('/console/weather-map') && { weather: profileForm.weather }),
       closeSiteEntranceEffect: profileForm.closeSiteEntranceEffect,
       closeMajorFestivalEffect: profileForm.closeMajorFestivalEffect,
       consoleTabsEnabled: profileForm.consoleTabsEnabled,

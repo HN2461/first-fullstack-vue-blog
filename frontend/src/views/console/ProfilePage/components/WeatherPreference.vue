@@ -1,8 +1,8 @@
 <template>
   <section class="weather-settings">
     <strong>天气与出行</strong>
-    <label>常用城市<CityPicker v-model="value.city" /></label>
-    <label>关注城市<CityPicker v-model="value.favorites" multiple placeholder="工具箱对比天气，最多 4 个" /></label>
+    <label><span>常用城市</span><CityPicker v-model="value.city" /></label>
+    <label><span>关注城市</span><CityPicker v-model="value.favorites" multiple placeholder="天气页对比城市，最多 4 个" /></label>
     <div>
       顶部天气
       <a-radio-group v-model:value="value.mode" size="small">
@@ -24,6 +24,13 @@ defineProps({ value: { type: Object, required: true } })
 
 <style scoped>
 .weather-settings { margin: 16px 0; padding: 16px; display: grid; gap: 14px; background: var(--console-surface-muted); border: 1px solid var(--console-border); border-radius: 8px; color: var(--console-text); }
-.weather-settings label, .weather-settings div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-.weather-settings .city-picker { flex: 0 1 340px; }
+.weather-settings > label { display: grid; grid-template-columns: minmax(96px, 1fr) minmax(0, 2fr); align-items: center; gap: 12px; min-width: 0; }
+.weather-settings > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+/* 限定到选择器根节点和可见输入框，不能把内部搜索框、标签容器也变成布局行。 */
+.weather-settings :deep(.ant-select-selector) { width: 100%; }
+.weather-settings :deep(.ant-select.city-picker) { width: 100%; min-width: 0; grid-column: 2; }
+@media (max-width: 640px) {
+  .weather-settings > label { grid-template-columns: minmax(0, 1fr); }
+  .weather-settings :deep(.ant-select.city-picker) { grid-column: 1; }
+}
 </style>

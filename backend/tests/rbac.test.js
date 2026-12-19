@@ -75,6 +75,42 @@ describe('rbac account and permission flows', () => {
     superAdminToken = signAccessToken(superAdmin)
   })
 
+  it('weather tools and quota menu are not assigned to the visitor role by default', async () => {
+    const visitor = await createUserWithRole(BUILTIN_ROLE_CODES.VISITOR)
+    const visitorToken = signAccessToken(visitor)
+    const visitorRole = await Role.findOne({ code: BUILTIN_ROLE_CODES.VISITOR })
+    const weatherMenu = await Menu.findOne({ code: 'personal.weathermap' })
+    const quotaMenu = await Menu.findOne({ code: 'personal.weatherquota' })
+    const visitorMenus = visitorRole.menuIds.map(id => id.toString())
+
+    expect(visitorMenus).not.toContain(weatherMenu._id.toString())
+    expect(visitorMenus).not.toContain(quotaMenu._id.toString())
+    await request(app).get('/api/location/usage')
+      .set('Authorization', 'Bearer ' + visitorToken).expect(403)
+    await request(app).post('/api/location/current-city')
+      .set('Authorization', 'Bearer ' + visitorToken).send({ longitude: 116.4, latitude: 39.8 }).expect(403)
+
+    await request(app).get('/api/location/districts')
+      .set('Authorization', 'Bearer ' + visitorToken).expect(403)
+    await request(app).post('/api/location/usage/reset-daily')
+      .set('Authorization', 'Bearer ' + visitorToken).expect(403)
+    const adminBase = await Role.findOne({ code: BUILTIN_ROLE_CODES.ADMIN_BASE })
+    for (const menu of [weatherMenu, quotaMenu]) {
+      expect(adminBase.menuIds.map(String)).not.toContain(String(menu._id))
+    }
+    // 将来可以只授予查询入口，且不会获得重置用量的权限。
+    await Role.updateOne({ _id: visitorRole._id }, { $addToSet: { menuIds: weatherMenu._id } })
+    await request(app).post('/api/location/places')
+      .set('Authorization', 'Bearer ' + visitorToken).send({ address: '' }).expect(400)
+    await request(app).get('/api/location/usage')
+      .set('Authorization', 'Bearer ' + visitorToken).expect(403)
+
+    const usage = await request(app).get('/api/location/usage')
+      .set('Authorization', 'Bearer ' + superAdminToken).expect(200)
+    expect(usage.body.data.daily.limit).toBe(36)
+    expect(usage.body.data.monthly.limit).toBe(1000)
+  })
+
   afterAll(async () => {
     await disconnectTestDatabase()
   })

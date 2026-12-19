@@ -200,7 +200,7 @@
               <a-input v-model:value="listForm.planDate" type="date" />
             </a-form-item>
           </div>
-          <a-form-item v-if="listForm.type === 'travel'" label="出行目的地">
+          <a-form-item v-if="listForm.type === 'travel' && auth.canAccessPath('/console/weather-map')" label="出行目的地">
             <CityPicker v-model="listForm.destination" placeholder="搜索城市或区县（可选）" />
           </a-form-item>
           <a-checkbox v-model:checked="listForm.isPinned">置顶这张清单</a-checkbox>
@@ -236,6 +236,7 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '@/stores/auth'
 import CityPicker from '@/components/weather/CityPicker.vue'
 import TripWeather from '@/components/weather/TripWeather.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -264,6 +265,7 @@ import {
   updateTodoList
 } from '@/services/todo'
 
+const auth = useAuthStore()
 const viewOptions = [
   { label: '今天', value: 'today', icon: CalendarOutlined },
   { label: '全部清单', value: 'all', icon: UnorderedListOutlined },

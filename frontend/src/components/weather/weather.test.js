@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { forecastLabel, routeUrl, sky, temperatureRange, weatherTip } from './weather'
+import { describe, expect, it, vi } from 'vitest'
+import { forecastLabel, getBrowserPosition, routeUrl, sky, temperatureRange, weatherTip } from './weather'
 
 describe('气象与出行提示', () => {
   it('根据观测时刻区分昼夜，雷雨和雨夹雪优先分类', () => {
@@ -22,5 +22,14 @@ describe('气象与出行提示', () => {
     const url = new URL(routeUrl(start, { location: '117,40', name: '目的地' }, 'walk'))
     expect(url.searchParams.get('from')).toBe('116,39,A&B，站')
     expect(url.searchParams.get('mode')).toBe('walk')
+  })
+  it('首次定位只读取低精度缓存坐标，并把浏览器拒绝转成可恢复错误', async () => {
+    const geolocation = { getCurrentPosition: vi.fn(success => success({ coords: { longitude: 116.4, latitude: 39.8 } })) }
+    await expect(getBrowserPosition(geolocation)).resolves.toEqual({ longitude: 116.4, latitude: 39.8 })
+    expect(geolocation.getCurrentPosition.mock.calls[0][2]).toEqual({
+      maximumAge: 30 * 60 * 1000, timeout: 8000, enableHighAccuracy: false
+    })
+    const denied = { getCurrentPosition: vi.fn((success, failure) => failure({ code: 1 })) }
+    await expect(getBrowserPosition(denied)).rejects.toMatchObject({ code: 'GEO_PERMISSION_DENIED' })
   })
 })

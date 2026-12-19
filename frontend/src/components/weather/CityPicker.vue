@@ -10,6 +10,7 @@
 
 <script setup>
 import { shallowRef, ref, watch } from 'vue'
+import { message } from 'ant-design-vue'
 import { getDistricts } from '@/services/location'
 
 const props = defineProps({
@@ -27,6 +28,10 @@ function matches(input, item) {
 }
 
 function change(value) {
+  if (props.multiple && value?.length > 4) {
+    message.warning('最多关注 4 个城市')
+    return
+  }
   emit('update:modelValue', value || (props.multiple ? [] : ''))
 }
 

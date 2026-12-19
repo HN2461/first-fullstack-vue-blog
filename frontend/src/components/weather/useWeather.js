@@ -1,5 +1,5 @@
-import { ref, onMounted, onUnmounted, watch } from 'vue'
-import { getWeather } from '@/services/location'
+import { ref, onMounted, onUnmounted, onActivated, onDeactivated, watch } from 'vue'
+import { getWeather, WEATHER_RESET_EVENT } from '@/services/location'
 
 // 组件只保留当前城市的数据；切换城市、关闭面板后丢弃迟到响应。
 export function useWeather(city) {
@@ -23,8 +23,8 @@ export function useWeather(city) {
     } catch (cause) {
       if (id !== revision) return
       error.value = ({
-        WEATHER_BUDGET: '今天的天气查询已达上限',
-        DAILY_WEATHER_LIMIT: '今日天气查询已达上限，明天会自动恢复',
+        DAILY_API_LIMIT: '今日高德请求次数已达上限，明天恢复',
+        MONTHLY_API_LIMIT: '本站本月高德请求额度已用完',
         MANUAL_WEATHER_LIMIT: '今日手动刷新次数已达上限',
         MANUAL_WEATHER_COOLDOWN: '刚刷新过这个城市，请稍后再试',
         LOCATION_UNCONFIGURED: '尚未配置高德 Web 服务',
@@ -39,18 +39,34 @@ export function useWeather(city) {
     }
   }
 
+  function resetCooldown() {
+    if (report.value) {
+      report.value = { ...report.value, dailyLimitReached: false, manualLimitReached: false, manualAvailableAt: '' }
+    }
+    error.value = ''
+  }
+
+  let active = true
+  onDeactivated(() => { active = false })
+  onActivated(() => {
+    active = true
+    check()
+  })
+
   function check() {
-    if (city.value && !document.hidden && !loading.value && Date.now() - fetchedAt >= 8 * 60 * 60000) load()
+    if (active && city.value && !document.hidden && !loading.value && Date.now() - fetchedAt >= 12 * 60 * 60000) load()
   }
   watch(city, () => load(), { immediate: true })
   onMounted(() => {
     timer = setInterval(check, 60000)
     document.addEventListener('visibilitychange', check)
+    window.addEventListener(WEATHER_RESET_EVENT, resetCooldown)
   })
   onUnmounted(() => {
     revision++
     clearInterval(timer)
     document.removeEventListener('visibilitychange', check)
+    window.removeEventListener(WEATHER_RESET_EVENT, resetCooldown)
   })
   return { report, error, loading, load }
 }
