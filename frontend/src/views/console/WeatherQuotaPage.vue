@@ -10,6 +10,12 @@
       </a-tooltip>
     </header>
 
+    <a-alert
+      message="预报优先，实况查询已关闭"
+      description="每次天气查询现在只发一个预报请求。预报自动缓存 8 小时，同一服务上的浏览器共用缓存。本站天气与地点请求合计每天最多 36 次、本月最多 1,000 次。"
+      type="info"
+      show-icon
+    />
     <a-alert v-if="usage && !usage.monthly.remaining" type="warning" show-icon message="已达本站月上限，下月恢复。重置今日计数不会恢复月额度。" />
     <a-alert v-else-if="usage && !usage.daily.remaining" type="warning" show-icon message="已达本站日上限，明日恢复。仍可查看缓存的天气。" />
 
@@ -49,7 +55,20 @@
           <span>天气 {{ usage?.monthly.weatherCalls ?? '—' }} 次</span>
           <span>地点与坐标 {{ usage?.monthly.locationCalls ?? '—' }} 次</span>
         </div>
-        <p>每次调用高德接口计 1 次。读取缓存和查看本页不计次，实际费用以高德账单为准。</p>
+        <div class="quota-reference">
+          <strong>高德公开个人月配额参考</strong>
+          <span>天气 {{ usage?.monthly.weatherCalls ?? '—' }} / {{ usage?.amapReference?.weatherMonthlyQuota ?? '5,000' }} 次</span>
+          <a-progress :percent="weatherReferencePercent" :show-info="false" />
+          <span>基础 LBS {{ usage?.monthly.locationCalls ?? '—' }} / {{ usage?.amapReference?.locationMonthlyQuota ?? '150,000' }} 次</span>
+          <a-progress :percent="locationReferencePercent" :show-info="false" />
+          <small>高德将个人非商业天气配额列为 5,000 次/月，按 30 元/万次折算约 15 元。个人优惠注明自认证起一年，具体资格和已用量以账号控制台为准。</small>
+        </div>
+        <div class="quota-price">
+          <span>按标准单价折算的毛费用</span>
+          <strong>约 ¥{{ (usage?.monthly.estimatedStandardCost ?? 0).toFixed(3) }}</strong>
+          <small>本站 1,000 次月上限对应约 ¥3.000 毛费用，尚未扣除个人减免。其他 Key 和应用的用量不在本站统计内。</small>
+        </div>
+        <p>历史天气计数可能含旧版实况与预报。从本次更新起，天气接口只查询预报。<a href="https://lbs.amap.com/upgrade" target="_blank" rel="noopener noreferrer">查看高德官方配额与定价</a>，实际费用以高德账单为准。</p>
       </section>
     </div>
 
@@ -82,6 +101,14 @@ const loading = ref(false)
 const updatedAt = ref(null)
 const dailyPercent = computed(() => percent(usage.value?.daily.used, usage.value?.daily.limit))
 const monthlyPercent = computed(() => percent(usage.value?.monthly.used, usage.value?.monthly.limit))
+const weatherReferencePercent = computed(() => percent(
+  usage.value?.monthly.weatherCalls,
+  usage.value?.amapReference?.weatherMonthlyQuota
+))
+const locationReferencePercent = computed(() => percent(
+  usage.value?.monthly.locationCalls,
+  usage.value?.amapReference?.locationMonthlyQuota
+))
 let timer
 
 function percent(used, limit) {
@@ -159,6 +186,10 @@ onUnmounted(() => {
 .quota-section__heading b { font-size: 20px; font-variant-numeric: tabular-nums; color: var(--console-text); }
 .quota-section__detail, .quota-section p, .quota-actions > span { font-size: 12px; color: var(--console-text-secondary); }
 .quota-section__detail { margin-top: 10px; }
+.quota-reference, .quota-price { display: grid; gap: 7px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--console-border); font-size: 12px; color: var(--console-text-secondary); }
+.quota-reference strong, .quota-price strong { color: var(--console-text); }
+.quota-price strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.quota-reference small, .quota-price small { color: var(--console-text-secondary); line-height: 1.5; }
 .quota-section p { margin: 10px 0 0; }
 .quota-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 @media (max-width: 720px) {

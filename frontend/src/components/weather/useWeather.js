@@ -54,7 +54,7 @@ export function useWeather(city) {
   })
 
   function check() {
-    if (active && city.value && !document.hidden && !loading.value && Date.now() - fetchedAt >= 12 * 60 * 60000) load()
+    if (active && city.value && !document.hidden && !loading.value && Date.now() - fetchedAt >= 8 * 60 * 60000) load()
   }
   watch(city, () => load(), { immediate: true })
   onMounted(() => {

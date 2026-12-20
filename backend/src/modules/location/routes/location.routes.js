@@ -28,7 +28,7 @@ locationRouter.get('/districts', requireMenuAccess('/console/weather-map'), asyn
   res.json(ok(await getDistricts()))
 }))
 
-/** 根据 city 和可选 refresh 查询实况和预报，区划非法返回 400，服务不可用返回 503。 */
+/** 根据 city 和可选 refresh 查询预报，区划非法返回 400，服务不可用返回 503。 */
 locationRouter.post('/weather', requireMenuAccess('/console/weather-map'), asyncHandler(async (req, res) => {
   const input = weatherQuerySchema.safeParse(req.body)
   if (!input.success) return res.status(400).json(fail('请选择城市或区县', 'INVALID_CITY'))

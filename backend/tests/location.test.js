@@ -29,6 +29,9 @@ function upstream(url) {
     return { ok: true, json: async () => ({ status: '1', regeocode: { addressComponent: { adcode: '110101' } } }) }
   }
   const row = { city: '北京市', reporttime: getBusinessDate() + ' 12:00:00' }
+  const nextDate = new Date(getBusinessDate() + 'T00:00:00Z')
+  nextDate.setUTCDate(nextDate.getUTCDate() + 1)
+  const tomorrow = nextDate.toISOString().slice(0, 10)
   const data = {
     status: '1',
     districts: [{ districts: [{ name: '北京市', level: 'province', adcode: '110000', districts: [
@@ -37,7 +40,11 @@ function upstream(url) {
     geocodes: [{ formatted_address: '北京南站', location: '116.4,39.8', level: '火车站', extra: 'skip' }]
   }
   if (link.searchParams.get('extensions') === 'base') data.lives = [{ ...row, weather: '雨', temperature: '0' }]
-  else data.forecasts = [{ ...row, casts: [{ date: '2000-01-01' }, { date: getBusinessDate(), dayweather: '雨' }] }]
+  else data.forecasts = [{ ...row, casts: [
+    { date: '2000-01-01' },
+    { date: getBusinessDate(), dayweather: '雨' },
+    { date: tomorrow, dayweather: '晴' }
+  ] }]
   return { ok: true, json: async () => data }
 }
 
@@ -76,29 +83,32 @@ describe('高德天气与地点服务', () => {
     const fetcher = vi.fn(upstream)
     vi.stubGlobal('fetch', fetcher)
     const [report] = await Promise.all([getWeather('110000'), getWeather('110000')])
-    expect(report.live.temperature).toBe('0')
-    expect(report.days).toHaveLength(1)
-    expect(report.liveCheckedAt).toBeGreaterThan(0)
+    expect(report.live).toBeUndefined()
+    expect(report.days).toHaveLength(2)
+    expect(report.forecastCheckedAt).toBeGreaterThan(0)
     expect(getGalleryScene('110000')).toBe('rain')
     expect(getGalleryScene('000000')).toBe('')
-    expect(fetcher).toHaveBeenCalledTimes(2)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(new URL(fetcher.mock.calls[0][0]).searchParams.get('extensions')).toBe('all')
     const refreshed = await getWeather('110000', true)
     expect(refreshed.manualAvailableAt).toBeTruthy()
     clearWeatherCooldowns()
     expect((await getWeather('110000')).manualAvailableAt).toBe('')
-    expect(fetcher).toHaveBeenCalledTimes(3)
+    expect(fetcher).toHaveBeenCalledTimes(2)
     fetcher.mockRejectedValue(new Error('test-only'))
     vi.advanceTimersByTime(9 * 60 * 60 * 1000)
     await getWeather('110000')
     expect(fetcher).toHaveBeenCalledTimes(3)
-    vi.advanceTimersByTime(4 * 60 * 60 * 1000)
+    vi.advanceTimersByTime(3 * 60 * 60 * 1000)
     expect((await getWeather('110000')).stale).toBe(true)
-    expect(fetcher).toHaveBeenCalledTimes(4)
+    expect(fetcher).toHaveBeenCalledTimes(3)
     await expect(getWeather('110101')).rejects.toMatchObject({ code: 'LOCATION_UNAVAILABLE', message: '高德服务暂不可用，请稍后再试' })
   })
-  it('预报单独失败时保留实况', async () => {
-    vi.stubGlobal('fetch', url => url.includes('extensions=base') ? upstream(url) : { ok: false })
-    expect(await getWeather('110102')).toMatchObject({ days: [], live: { temperature: '0' } })
+  it('预报失败时返回服务错误，不发起第二个天气请求', async () => {
+    const fetcher = vi.fn(async () => ({ ok: false }))
+    vi.stubGlobal('fetch', fetcher)
+    await expect(getWeather('110102')).rejects.toMatchObject({ code: 'LOCATION_UNAVAILABLE' })
+    expect(fetcher).toHaveBeenCalledTimes(1)
   })
   it('偏好对旧用户默认不定位，拒绝无效城市和越界收藏', () => {
     const user = new User()

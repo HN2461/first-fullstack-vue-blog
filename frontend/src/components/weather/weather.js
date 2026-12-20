@@ -33,7 +33,7 @@ export function temperatureRange(day) {
 export function weatherTip(report, term = '') {
   const day = report.days.find(row => row.date === report.today)
   const tomorrow = report.days.find(row => Date.parse(row.date) - Date.parse(report.today) === 86400000)
-  const weather = report.live?.weather || day?.dayweather || ''
+  const weather = day?.dayweather || ''
   const drop = Number(day?.daytemp) - Number(tomorrow?.daytemp)
   const notes = []
   if (term) notes.push('今日' + term + (term.includes('雪') && weather.includes('雪') ? '，恰逢落雪。' :

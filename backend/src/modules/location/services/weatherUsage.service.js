@@ -4,6 +4,9 @@ import { AmapWeatherUsage } from '../models/AmapWeatherUsage.js'
 export const MAX_PROVIDER_CALLS_PER_DAY = 36
 export const MAX_PROVIDER_CALLS_PER_MONTH = 1000
 export const MAX_MANUAL_REFRESHES_PER_DAY = 6
+// 高德公开定价页的个人认证开发者非商业参考配额，免费优惠自注册认证起有效一年。
+export const AMAP_REFERENCE_MONTHLY_QUOTAS = Object.freeze({ weather: 5000, location: 150000 })
+export const AMAP_STANDARD_PRICE_PER_10K = 30
 const MANUAL_CITY_COOLDOWN_MS = 5 * 60 * 1000
 
 function rejected(code, message, retryAt = '') {
@@ -186,7 +189,14 @@ export async function getWeatherUsage() {
       weatherCalls: monthly.weatherCalls,
       locationCalls: monthly.locationCalls,
       limit: MAX_PROVIDER_CALLS_PER_MONTH,
-      remaining: Math.max(0, MAX_PROVIDER_CALLS_PER_MONTH - total(monthly))
+      remaining: Math.max(0, MAX_PROVIDER_CALLS_PER_MONTH - total(monthly)),
+      estimatedStandardCost: Number((total(monthly) * AMAP_STANDARD_PRICE_PER_10K / 10000).toFixed(3))
+    },
+    amapReference: {
+      weatherMonthlyQuota: AMAP_REFERENCE_MONTHLY_QUOTAS.weather,
+      locationMonthlyQuota: AMAP_REFERENCE_MONTHLY_QUOTAS.location,
+      standardPricePer10K: AMAP_STANDARD_PRICE_PER_10K,
+      checkedOn: getBusinessDate()
     }
   }
 }

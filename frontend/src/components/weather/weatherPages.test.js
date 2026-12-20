@@ -19,7 +19,18 @@ vi.mock('@/services/location', () => ({
   WEATHER_RESET_EVENT: 'weather-daily-reset',
   getDistricts: async () => [{ label: '北京市', value: '110000' }],
   getWeather: vi.fn(async city => ({
-    adcode: city, city: '北京市', live: { weather: '晴', temperature: '18', time: '2026-12-18 12:00:00' }, days: []
+    adcode: city,
+    city: '北京市',
+    today: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date()),
+    forecastTime: '2026-12-20 08:00:00',
+    forecastCheckedAt: Date.now(),
+    days: [{
+      date: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date()),
+      dayweather: '晴',
+      nightweather: '多云',
+      daytemp: '18',
+      nighttemp: '12'
+    }]
   })),
   getWeatherUsage: vi.fn(async () => ({
     date: '2026-12-19', month: '2026-12',
@@ -65,11 +76,11 @@ describe('天气与地图、用量管理', () => {
   it('首次授权后只保存城市，不保存坐标', async () => {
     getBrowserPosition.mockResolvedValue({ latitude: 39.8, longitude: 116.4 })
     const auth = mount(WeatherMapPage)
-    await vi.waitFor(() => expect(host.textContent).toContain('18°C'))
+    await vi.waitFor(() => expect(host.textContent).toContain('12° / 18°'))
     expect(auth.user.weather.city).toBe('110000')
     expect(JSON.stringify(updateProfile.mock.calls)).not.toContain('longitude')
     expect(resolveCurrentCity).toHaveBeenCalledTimes(1)
-    host.querySelector('[aria-label="刷新实况"]').click()
+    host.querySelector('[aria-label="更新天气预报"]').click()
     await vi.waitFor(() => expect(getWeather).toHaveBeenCalledWith('110000', true))
   })
   it('拒绝后可手动选城市，重新打开不再自动弹出权限请求', async () => {

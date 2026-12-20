@@ -31,7 +31,7 @@ const enabled = computed(() => auth.canAccessPath('/console/weather-map') && aut
 const destinationName = ref('目的地')
 const { report, error, loading } = useWeather(computed(() => {
   if (!enabled.value) return ''
-  // 远期出行不会有精确预报，避免浪费实况配额。
+  // 远期出行没有可用的高德天气预报，避免无效请求。
   const delta = Date.parse(props.date) - Date.now()
   return delta > 4 * 86400000 || delta < -2 * 86400000 ? '' : props.city
 }))

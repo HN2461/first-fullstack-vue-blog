@@ -4,7 +4,7 @@ import { consumeLocationCall, consumeWeatherCall } from './weatherUsage.service.
 
 const minute = 60000
 const hour = 60 * minute
-const AUTO_REFRESH_MS = 12 * hour
+const AUTO_REFRESH_MS = 8 * hour
 const cache = new Map()
 const pending = new Map()
 
@@ -35,7 +35,7 @@ async function query(path, params, options = {}) {
 }
 
 // 限流只阻止新的上游请求。不要将限额状态写入天气缓存，重置或跨日后可立即重试。
-function cached(key, ttl, maxAge, load, refresh = false) {
+function cached(key, ttl, maxAge, load, refresh = false, failureBackoff = minute) {
   const entry = cache.get(key)
   const age = Date.now() - (entry?.time || 0)
   if (pending.has(key)) return pending.get(key)
@@ -54,7 +54,9 @@ function cached(key, ttl, maxAge, load, refresh = false) {
     return next
   }).catch(error => {
     // 五分钟冷却和日、月预算由数据库负责；只有网络或上游故障才需要短暂退避。
-    if (error.statusCode !== 429) cache.set(key, { ...entry, error, retryAt: Date.now() + minute })
+    if (error.statusCode !== 429) {
+      cache.set(key, { ...entry, error, retryAt: Date.now() + failureBackoff })
+    }
     if (entry?.value && age < maxAge) {
       return { ...entry, stale: true, error, manualAvailableAt: error.retryAt || entry.manualAvailableAt }
     }
@@ -74,12 +76,12 @@ export function clearWeatherCooldowns() {
 
 /**
  * 按参考城市编码读取已缓存的画廊场景，访客访问永远不会发起高德请求。
- * @returns {string} 没有对应实况或缓存过期时返回空字符串，沿用普通轮播。
+ * @returns {string} 没有对应当日预报或缓存过期时返回空字符串，沿用普通轮播。
  */
 export function getGalleryScene(city) {
-  const entry = cache.get('base' + city)
+  const entry = cache.get('all' + city)
   if (!entry?.value || Date.now() - entry.time >= AUTO_REFRESH_MS) return ''
-  const weather = entry.value.weather
+  const weather = entry.value.days.find(day => day.date === getBusinessDate())?.dayweather || ''
   if (/雪/.test(weather)) return 'snow'
   if (/雨/.test(weather)) return 'rain'
   if (/晴/.test(weather)) return 'balloon'
@@ -110,56 +112,49 @@ export async function getDistricts() {
   return result.value
 }
 
-function weatherPart(city, kind, refresh) {
-  const live = kind === 'base'
-  return cached(kind + city, live ? AUTO_REFRESH_MS : 24 * hour, live ? 24 * hour : 48 * hour, async () => {
-    const { data, usage } = await query('weather/weatherInfo', { city, extensions: kind }, {
-      manual: live && refresh
+function weatherForecast(city, refresh) {
+  return cached('all' + city, AUTO_REFRESH_MS, 24 * hour, async () => {
+    const { data, usage } = await query('weather/weatherInfo', { city, extensions: 'all' }, {
+      manual: refresh
     })
-    const row = live ? data.lives?.[0] : data.forecasts?.[0]
-    if (!row?.city || !row.reporttime) throw unavailable()
-    if (live) {
-      const { weather, temperature, humidity, winddirection, windpower } = row
-      if (!weather || !/^-?\d+(\.\d+)?$/.test(temperature)) throw unavailable()
-      return {
-        value: { city: row.city, time: row.reporttime, weather, temperature, humidity, winddirection, windpower },
-        manualAvailableAt: usage.manualAvailableAt || ''
-      }
-    }
-    if (!row.casts?.length) throw unavailable()
+    const forecast = data.forecasts?.[0]
+    if (!forecast?.city || !forecast.reporttime || !forecast.casts?.length) throw unavailable()
     return {
-      city: row.city, time: row.reporttime,
-      days: row.casts.map(({ date, dayweather, nightweather, daytemp, nighttemp }) =>
-        ({ date, dayweather, nightweather, daytemp, nighttemp }))
+      city: forecast.city,
+      time: forecast.reporttime,
+      days: forecast.casts.map(({ date, dayweather, nightweather, daytemp, nighttemp }) =>
+        ({ date, dayweather, nightweather, daytemp, nighttemp })),
+      manualAvailableAt: usage.manualAvailableAt || ''
     }
-  }, refresh)
+  }, refresh, 4 * hour)
 }
 
 /**
- * 按六位行政区编码读取实况与预报。实况缓存 12 小时、预报缓存 24 小时；手动刷新使用独立的日额度和冷却。
+ * 按六位行政区编码读取预报。天气页面只发一次 extensions=all 请求，不额外获取实况。
+ * 预报缓存 8 小时，与高德每天数次的预报发布时间大致对齐。
  * @param {string} city 已由区划目录核验的行政区编码。
- * @param {boolean} refresh 仅用户主动操作时提前更新实况。
+ * @param {boolean} refresh 仅用户主动操作时提前更新预报。
  * @returns {Promise<object>} 天气、本站取数时间、数据源发布时间及额度状态。
  * @throws {Error} 无缓存、上游或全局额度都不可用时返回脱敏服务错误。
  */
 export async function getWeather(city, refresh = false) {
-  const [now, forecast] = await Promise.allSettled([weatherPart(city, 'base', refresh), weatherPart(city, 'all', false)])
-  const issues = [now, forecast].map(item => (item.reason || item.value?.error)?.code)
-  const live = now.value?.value
-  const outlook = forecast.value?.value
+  const result = await weatherForecast(city, refresh)
+  const forecast = result.value
   const today = getBusinessDate()
-  const days = outlook?.days.filter(day => day.date >= today) || []
-  if (!live && !days.length) throw now.reason || unavailable()
+  const days = forecast.days.filter(day => day.date >= today)
+  if (!days.length) throw unavailable()
   return {
-    city: live?.city || outlook.city, adcode: city, today, live: live || null, days,
-    forecastTime: outlook?.time || '',
-    liveCheckedAt: now.value?.time || null,
-    forecastCheckedAt: forecast.value?.time || null,
-    manualAvailableAt: now.value?.manualAvailableAt || '',
-    manualLimitReached: issues.includes('MANUAL_WEATHER_LIMIT'),
-    dailyLimitReached: issues.includes('DAILY_API_LIMIT'),
-    monthlyLimitReached: issues.includes('MONTHLY_API_LIMIT'),
-    stale: Boolean(now.value?.stale || forecast.value?.stale)
+    city: forecast.city,
+    adcode: city,
+    today,
+    days,
+    forecastTime: forecast.time,
+    forecastCheckedAt: result.time,
+    manualAvailableAt: result.manualAvailableAt || '',
+    manualLimitReached: result.error?.code === 'MANUAL_WEATHER_LIMIT',
+    dailyLimitReached: result.error?.code === 'DAILY_API_LIMIT',
+    monthlyLimitReached: result.error?.code === 'MONTHLY_API_LIMIT',
+    stale: result.stale === true
   }
 }
 

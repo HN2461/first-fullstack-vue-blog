@@ -2,8 +2,8 @@
   <div class="weather-panel" :class="{ 'weather-panel--standalone': standalone }">
     <div class="weather-picker">
       <CityPicker :model-value="city" @update:model-value="previewCity" />
-      <a-tooltip title="手动刷新实况，同城间隔 5 分钟">
-        <a-button type="text" aria-label="刷新实况" :loading="busy" :disabled="!city || busy || manualRemaining > 0 || blocked" @click="refresh">
+      <a-tooltip title="手动更新预报，同城间隔 5 分钟">
+        <a-button type="text" aria-label="更新天气预报" :loading="busy" :disabled="!city || busy || manualRemaining > 0 || blocked" @click="refresh">
           <template #icon><RefreshCw :size="16" /></template>
         </a-button>
       </a-tooltip>
@@ -21,8 +21,8 @@
         </a-button>
       </template>
     </a-alert>
-    <span v-if="blocked && shown?.manualLimitReached" class="weather-note">今日手动刷新次数已用完，自动更新仍会继续。</span>
-    <span v-if="blocked && shown?.dailyLimitReached" class="weather-note">本站今日高德额度已用完，明天恢复刷新。</span>
+    <span v-if="blocked && shown?.manualLimitReached" class="weather-note">今日手动更新预报次数已用完。</span>
+    <span v-if="blocked && shown?.dailyLimitReached" class="weather-note">本站今日高德额度已用完，明天恢复更新。</span>
     <span v-if="blocked && shown?.monthlyLimitReached" class="weather-note">本站本月高德额度已用完。</span>
     <span v-if="problem" class="weather-note" role="status">{{ problem }}{{ shown ? '，当前显示上次结果' : '' }}</span>
     <WeatherReport v-if="shown" :report="shown" :term="term" :motion="prefs.motion" :tint="prefs.tint" />
@@ -30,7 +30,7 @@
       <a-button v-if="prefs.city" size="small" @click="city = prefs.city">返回常用城市</a-button>
       <a-button size="small" type="primary" :loading="saving" :disabled="!shown" @click="save">设为常用城市</a-button>
     </div>
-    <small>按需更新，实况每 12 小时一次，预报每 24 小时一次。{{ manualRemaining ? '手动刷新 ' + Math.ceil(manualRemaining / 60) + ' 分钟后可用。' : '' }}</small>
+    <small>只查询天气预报，自动缓存 8 小时。{{ manualRemaining ? '手动更新 ' + Math.ceil(manualRemaining / 60) + ' 分钟后可用。' : '' }}</small>
     <small>在「个人信息 → 界面偏好」中设置温度、动效与关注城市。</small>
   </div>
 </template>

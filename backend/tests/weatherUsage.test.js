@@ -6,6 +6,8 @@ import {
   consumeWeatherCall,
   getWeatherUsage,
   resetDailyWeatherUsage,
+  AMAP_REFERENCE_MONTHLY_QUOTAS,
+  AMAP_STANDARD_PRICE_PER_10K,
   MAX_MANUAL_REFRESHES_PER_DAY,
   MAX_PROVIDER_CALLS_PER_DAY,
   MAX_PROVIDER_CALLS_PER_MONTH
@@ -32,6 +34,9 @@ describe('高德 API 本地配额', () => {
       remaining: 0
     })
     expect(usage.monthly.used).toBe(MAX_PROVIDER_CALLS_PER_DAY)
+    expect(usage.monthly.estimatedStandardCost).toBe(0.108)
+    expect(AMAP_STANDARD_PRICE_PER_10K).toBe(30)
+    expect(AMAP_REFERENCE_MONTHLY_QUOTAS).toEqual({ weather: 5000, location: 150000 })
   })
 
   it('手动天气刷新另有每日上限和同城市冷却', async () => {
