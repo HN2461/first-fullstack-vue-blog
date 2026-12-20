@@ -814,7 +814,7 @@ function handleCropCancel() {
   cropperSrc.value = ''
 }
 
-// 顶部可以直接更换常用城市，已打开的个人页不能再用旧城市覆盖它。
+// 工作台和天气页可以直接更换常用城市，已打开的个人页不能再用旧城市覆盖它。
 watch(() => authStore.user?.weather?.city, city => {
   profileForm.weather.city = city || ''
 })

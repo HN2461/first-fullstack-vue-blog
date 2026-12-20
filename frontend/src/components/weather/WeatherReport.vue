@@ -1,5 +1,5 @@
 <template>
-  <section class="weather-report" :class="tint && today ? sky(today.dayweather, '') : ''" aria-live="polite">
+  <section class="weather-report" :class="{ 'weather-colored': tint && today }" :data-sky="today && sky(today.dayweather)" aria-live="polite">
     <div v-if="today" class="conditions">
       <WeatherIcon :size="54" :motion="motion" :weather="today.dayweather" />
       <div>
@@ -29,6 +29,7 @@
 <script setup>
 import { computed } from 'vue'
 import WeatherIcon from './WeatherIcon.vue'
+import './weatherTint.css'
 import { forecastLabel, sky, temperatureRange, weatherTip } from './weather'
 
 const props = defineProps({
@@ -46,17 +47,21 @@ function formatTime(value) {
 
 <style scoped>
 .weather-report { display: grid; gap: 14px; color: var(--console-text); font-size: 14px; }
-.sun, .partly { --sky: #eca829; }
-.cloud, .fog, .wind { --sky: #86a2ae; }
-.rain { --sky: #478ccd; }
-.snow { --sky: #78bbd8; }
-.night, .storm { --sky: #857fc4; }
-.conditions { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 6px; background: color-mix(in srgb, var(--sky, transparent) 14%, var(--console-surface)); }
+.conditions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid var(--weather-border, var(--console-border));
+  border-inline-start: 4px solid var(--weather-accent, var(--console-border));
+  border-radius: 6px;
+  background: var(--weather-fill, var(--console-surface));
+}
 .conditions strong { font-size: 28px; font-weight: 600; margin-right: 4px; line-height: 1.35; }
 .details, footer { font-size: 12px; color: var(--console-text-secondary); }
 .forecast { display: flex; justify-content: space-around; flex-wrap: wrap; row-gap: 8px; }
 .forecast-day { display: flex; align-items: center; flex-direction: column; gap: 5px; font-size: 12px; flex: 1 0 68px; text-align: center; }
 .forecast-day b { font-variant-numeric: tabular-nums; font-weight: 600; }
-.tip { border-inline-start: 3px solid var(--sky, var(--console-border)); padding-inline: 10px; font-size: 13px; }
+.tip { border-inline-start: 3px solid var(--weather-accent, var(--console-border)); padding-inline: 10px; font-size: 13px; }
 footer { display: flex; flex-wrap: wrap; gap: 4px 10px; padding-top: 10px; border-top: 1px solid var(--console-border); }
 </style>

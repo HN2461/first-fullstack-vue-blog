@@ -71,7 +71,7 @@ function previewCity(code) {
 }
 defineExpose({ previewCity })
 
-// 从顶部或偏好页修改常用城市后，已挂载的页面也应同步，不再展示旧城市。
+// 从工作台或偏好页修改常用城市后，已挂载的页面也应同步，不再展示旧城市。
 watch(() => props.prefs.city, code => previewCity(code))
 const blocked = computed(() => {
   const data = shown.value

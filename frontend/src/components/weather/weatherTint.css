@@ -1,0 +1,13 @@
+/* 用当前主题的表面色调和天气色，关闭配色后只保留气象图标的原色。 */
+.weather-colored[data-sky] {
+  --weather-accent: #8096ac;
+  --weather-fill: color-mix(in srgb, var(--weather-accent) 21%, var(--console-surface));
+  --weather-border: color-mix(in srgb, var(--weather-accent) 54%, var(--console-border));
+}
+.weather-colored[data-sky='sun'],
+.weather-colored[data-sky='partly'] { --weather-accent: #eda329; }
+.weather-colored[data-sky='rain'] { --weather-accent: #478ccd; }
+.weather-colored[data-sky='snow'] { --weather-accent: #60b5d4; }
+.weather-colored[data-sky='wind'] { --weather-accent: #4b9d99; }
+.weather-colored[data-sky='night'],
+.weather-colored[data-sky='storm'] { --weather-accent: #857fc4; }

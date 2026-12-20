@@ -1,3 +1,5 @@
+export const solarTermKey = Symbol('solarTerm')
+
 export function weatherPreferences(saved) {
   return {
     city: '', mode: 'icon', tint: true, motion: true, trips: true, ...saved,

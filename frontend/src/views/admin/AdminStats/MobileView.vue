@@ -17,7 +17,7 @@
       <div class="welcome-content">
         <div class="welcome-text">
           <h1>{{ greeting }}，{{ authStore.user?.username || '管理员' }}</h1>
-          <p>{{ todayFormatted }}</p>
+          <p><span>{{ todayFormatted }}</span><slot name="weather" /></p>
         </div>
         <div class="welcome-actions">
           <a-button v-if="canCreateArticle" type="primary" :loading="loading" @click="$router.push('/console/manage/articles/new')">
@@ -886,6 +886,11 @@ watch(selectedQuickActionPages, (pages) => {
 }
 
 .welcome-text p {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   color: var(--console-text-secondary);
   font-size: 13px;
   margin: 0;
