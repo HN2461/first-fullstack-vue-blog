@@ -8,15 +8,23 @@
     <a-tooltip :title="tooltipTitle">
       <a-button
         class="enterprise-icon-action festival-countdown__trigger"
+        :class="{ 'festival-countdown__trigger--today': todayReminder }"
         type="text"
-        aria-label="节日倒计时"
+        :aria-label="todayReminder ? `节日倒计时，${tooltipTitle}` : '节日倒计时'"
+        :aria-expanded="open"
       >
         <template #icon><CalendarOutlined /></template>
       </a-button>
     </a-tooltip>
 
     <template #content>
-      <section class="festival-countdown__panel" :style="panelStyle">
+      <div v-if="loadState === 'loading'" class="festival-countdown__loading" role="status">
+        <a-spin size="small" /> 正在加载节日倒计时
+      </div>
+      <a-alert v-else-if="loadState === 'error'" type="warning" message="节日倒计时加载失败" show-icon>
+        <template #action><a-button type="link" size="small" @click="$emit('retry')">重试</a-button></template>
+      </a-alert>
+      <section v-else class="festival-countdown__panel" :style="panelStyle">
         <div class="festival-countdown__scroll">
           <header class="festival-countdown__hero">
             <div class="festival-countdown__hero-main">
@@ -137,6 +145,7 @@ import './FestivalCountdownPanel.css'
 const FestivalIcon = defineAsyncComponent(() => import('./FestivalIcon.vue'))
 
 const props = defineProps({
+  loadState: { type: String, default: 'ready' },
   schedule: { type: Array, default: () => [] },
   history: { type: Array, default: () => [] },
   solarSummary: { type: String, default: '' },
@@ -145,7 +154,7 @@ const props = defineProps({
   atmosphereEnabled: { type: Boolean, default: false }
 })
 
-defineEmits(['select', 'toggle-atmosphere'])
+defineEmits(['select', 'toggle-atmosphere', 'retry'])
 
 const open = ref(false)
 const activeFilter = ref('all')
@@ -166,6 +175,10 @@ const filterDefinitions = [
 ]
 
 const nextFestival = computed(() => props.schedule[0] || null)
+// 同一天可能先列出普通节气，提醒需查看当天所有记录，不能只判断第一条。
+const todayReminder = computed(() => props.schedule.find(item =>
+  item.daysUntil === 0 && (item.level === 'major' || item.type === 'birthday' || item.type === 'personal')
+))
 const todayCount = computed(() => props.schedule.filter((item) => item.daysUntil === 0).length)
 const monthCount = computed(() => props.schedule.filter((item) => item.daysUntil <= 30).length)
 const majorCount = computed(() => props.schedule.filter((item) => item.level === 'major').length)
@@ -189,11 +202,12 @@ const panelStyle = computed(() => ({
   '--festival-countdown-tint': nextFestival.value?.tint || '#eff6ff'
 }))
 const nextFestivalSummary = computed(() => {
-  if (!nextFestival.value) return '近 10 个节日'
+  if (!nextFestival.value) return '暂无即将到来的节日'
   if (nextFestival.value.daysUntil === 0) return `${getFestivalLabel(nextFestival.value)} · 今天`
   return `${getFestivalLabel(nextFestival.value)} · ${formatFriendlyDate(nextFestival.value.date)}`
 })
 const tooltipTitle = computed(() => {
+  if (todayReminder.value) return `${todayReminder.value.displayName || todayReminder.value.name} · 今天`
   if (!nextFestival.value) return '节日倒计时'
   return nextFestival.value.daysUntil === 0
     ? `${nextFestival.value.displayName || nextFestival.value.name} · 今天`

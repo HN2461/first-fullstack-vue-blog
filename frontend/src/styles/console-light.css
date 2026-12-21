@@ -128,27 +128,14 @@
 
 :root:not(.dark-theme) .enterprise-topnav-actions .ant-btn.enterprise-icon-action,
 :root:not(.dark-theme) .enterprise-profile-button {
-  border-radius: 8px;
   color: var(--console-menu-text);
   transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
-}
-
-:root:not(.dark-theme) .enterprise-topnav-actions .ant-btn.enterprise-icon-action {
-  width: 36px;
-  height: 36px;
 }
 
 :root:not(.dark-theme) .enterprise-topnav-actions .ant-btn.enterprise-icon-action:hover,
 :root:not(.dark-theme) .enterprise-profile-button:hover {
   color: var(--console-primary);
   background: var(--console-surface-hover);
-}
-
-:root:not(.dark-theme) .enterprise-profile-button {
-  height: 40px;
-  border: 0;
-  padding-right: 12px;
-  background: transparent;
 }
 
 :root:not(.dark-theme) .ant-layout-sider.enterprise-sider {

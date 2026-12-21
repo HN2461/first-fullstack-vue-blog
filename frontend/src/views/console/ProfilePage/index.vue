@@ -814,6 +814,11 @@ function handleCropCancel() {
   cropperSrc.value = ''
 }
 
+// 顶栏会直接保存主题，已打开的个人信息表单也要同步，避免之后保存资料还原旧偏好。
+watch(() => appStore.userThemePreference, preference => {
+  profileForm.themePreference = preference
+})
+
 // 工作台和天气页可以直接更换常用城市，已打开的个人页不能再用旧城市覆盖它。
 watch(() => authStore.user?.weather?.city, city => {
   profileForm.weather.city = city || ''

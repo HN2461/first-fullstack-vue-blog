@@ -34,95 +34,7 @@
         </a-menu-item>
       </a-menu>
 
-      <div class="enterprise-topnav-actions">
-        <a-tooltip title="门户首页">
-          <a-button class="enterprise-icon-action enterprise-topnav-home" @click="router.push('/')">
-            <template #icon><HomeOutlined /></template>
-          </a-button>
-        </a-tooltip>
-        <a-tooltip v-if="!appStore.isMobile" title="全文检索">
-          <a-button class="enterprise-icon-action" @click="router.push('/console/search')">
-            <template #icon><SearchOutlined /></template>
-          </a-button>
-        </a-tooltip>
-        <span id="festival-countdown-action" class="enterprise-topnav-action-slot"></span>
-        <a-tooltip v-if="!appStore.isMobile && createActions.length" title="新建内容">
-          <a-button class="enterprise-icon-action" @click="createModalVisible = true">
-            <template #icon><SquarePen :size="16" /></template>
-          </a-button>
-        </a-tooltip>
-        <span class="enterprise-topnav-notifications"><NotificationBell /></span>
-        <MediaUploadIndicator />
-        <MediaDownloadIndicator />
-        <a-tooltip v-if="!appStore.isMobile" :title="appStore.isDark ? '切换浅色模式' : '切换深色模式'">
-          <a-button class="enterprise-icon-action" @click="handleThemeToggle">
-            <template #icon>
-              <Sun v-if="appStore.isDark" :size="16" />
-              <Moon v-else :size="16" />
-            </template>
-          </a-button>
-        </a-tooltip>
-
-        <a-dropdown v-if="appStore.isMobile" trigger="click">
-          <a-button class="enterprise-icon-action enterprise-mobile-more" aria-label="更多操作" @click.prevent>
-            <template #icon><MoreOutlined /></template>
-          </a-button>
-          <template #overlay>
-            <a-menu class="enterprise-mobile-more-menu" @click="handleMobileMoreAction">
-              <a-menu-item key="search">
-                <template #icon><SearchOutlined /></template>
-                全文检索
-              </a-menu-item>
-              <a-menu-item key="reading-history">
-                <template #icon><HistoryOutlined /></template>
-                最近阅读
-              </a-menu-item>
-              <a-menu-item v-if="createActions.length" key="create">
-                <template #icon><SquarePen :size="16" /></template>
-                新建内容
-              </a-menu-item>
-              <a-menu-item key="theme">
-                <template #icon>
-                  <Sun v-if="appStore.isDark" :size="16" />
-                  <Moon v-else :size="16" />
-                </template>
-                {{ appStore.isDark ? '切换浅色模式' : '切换深色模式' }}
-              </a-menu-item>
-            </a-menu>
-          </template>
-        </a-dropdown>
-
-        <a-dropdown :trigger="profileDropdownTrigger">
-          <button class="enterprise-profile-button" type="button" aria-label="打开用户菜单">
-            <a-avatar class="enterprise-avatar" :src="getUserAvatar(authStore.user)">{{ userInitial }}</a-avatar>
-            <span>
-              <strong>{{ authStore.user?.username || '用户' }}</strong>
-              <small>{{ userRoleLabel }}</small>
-            </span>
-            <DownOutlined />
-          </button>
-          <template #overlay>
-            <a-menu @click="handleProfileAction">
-              <a-menu-item key="profile">
-                <template #icon><UserOutlined /></template>
-                个人信息
-              </a-menu-item>
-              <a-menu-item v-if="authStore.canAccessPath('/console/feedback')" key="feedback">
-                <template #icon><MessageOutlined /></template>
-                意见反馈
-              </a-menu-item>
-              <a-menu-item key="reading-history">
-                <template #icon><HistoryOutlined /></template>
-                最近阅读
-              </a-menu-item>
-              <a-menu-item key="logout" danger>
-                <template #icon><LogoutOutlined /></template>
-                退出登录
-              </a-menu-item>
-            </a-menu>
-          </template>
-        </a-dropdown>
-      </div>
+      <ConsoleHeaderActions @reading-history="readingHistoryOpen = true" />
     </a-layout-header>
 
     <a-layout class="enterprise-console-body">
@@ -267,33 +179,6 @@
   <FestivalEffectHost @solar-term="solarTerm = $event" />
   <ReadingHistoryDrawer v-model:open="readingHistoryOpen" />
 
-  <a-modal
-    v-model:open="createModalVisible"
-    title="新建内容"
-    centered
-    :footer="null"
-    width="420px"
-    wrap-class-name="enterprise-create-modal"
-  >
-    <div class="enterprise-create-panel">
-      <button
-        v-for="item in createActions"
-        :key="item.key"
-        class="enterprise-create-option"
-        type="button"
-        @click="handleCreateAction(item.key)"
-      >
-        <span class="enterprise-create-option__icon">
-          <component :is="item.icon" />
-        </span>
-        <span>
-          <strong>{{ item.label }}</strong>
-          <small>{{ item.description }}</small>
-        </span>
-      </button>
-    </div>
-  </a-modal>
-
   <ArticleExportModal
     v-model:open="articleExportModalVisible"
     :category-options="articleExportCategoryOptions"
@@ -327,7 +212,6 @@ import {
   DeleteOutlined,
   DesktopOutlined,
   DownloadOutlined,
-  DownOutlined,
   ExperimentOutlined,
   ExpandOutlined,
   EyeOutlined,
@@ -341,7 +225,6 @@ import {
   GlobalOutlined,
   HddOutlined,
   HeartOutlined,
-  HistoryOutlined,
   HomeOutlined,
   InboxOutlined,
   ImportOutlined,
@@ -349,7 +232,6 @@ import {
   LayoutOutlined,
   LinkOutlined,
   LockOutlined,
-  LogoutOutlined,
   MailOutlined,
   MenuOutlined,
   MenuFoldOutlined,
@@ -381,15 +263,12 @@ import {
   UserOutlined,
   WalletOutlined
 } from '@ant-design/icons-vue'
-import NotificationBell from '@/components/NotificationBell.vue'
-import MediaUploadIndicator from '@/components/media-upload/MediaUploadIndicator.vue'
-import MediaDownloadIndicator from '@/components/media-upload/MediaDownloadIndicator.vue'
+import ConsoleHeaderActions from './ConsoleHeaderActions.vue'
 import AnnouncementPopup from '@/components/AnnouncementPopup.vue'
 import FestivalEffectHost from '@/components/festival/FestivalEffectHost.vue'
 import ArticleExportModal from './ArticleExportModal.vue'
 import ReadingHistoryDrawer from '@/components/reading-history/ReadingHistoryDrawer.vue'
 import { Menu, message } from 'ant-design-vue'
-import { Moon, SquarePen, Sun } from '@lucide/vue'
 import { useAppStore } from '@/stores/app'
 import { solarTermKey } from '@/components/weather/weather'
 import { useAuthStore } from '@/stores/auth'
@@ -408,7 +287,6 @@ import {
 } from '@/utils/knowledgeMenuSort'
 import { openMenuRoute } from '@/utils/menuNavigation'
 import { isRoutePathMatched } from '@/utils/routeMatch'
-import { getUserAvatar } from '@/utils/avatar'
 import ConsoleWorkspace from '@/components/console-tabs/ConsoleWorkspace.vue'
 
 const ARTICLE_DIRECTORY_PATH = '/console/article-directory'
@@ -445,7 +323,6 @@ const solarTerm = ref('')
 // 工作台复用节日面板已经计算的节气，切换路由无需再查日历。
 provide(solarTermKey, solarTerm)
 const mobileMenuOpen = ref(false)
-const createModalVisible = ref(false)
 const readingHistoryOpen = ref(false)
 const articleExportModalVisible = ref(false)
 const openKeys = ref([])
@@ -461,7 +338,6 @@ if (knowledgeMenuLoaded.value) {
 }
 
 const menuTheme = computed(() => appStore.isDark ? 'dark' : 'light')
-const profileDropdownTrigger = computed(() => appStore.isMobile ? ['click'] : ['hover'])
 const AMenuItem = Menu.Item
 const ASubMenu = Menu.SubMenu
 const iconMap = {
@@ -596,13 +472,6 @@ const selectedKeys = computed(() => {
   if (isArticleTagPath(route.path)) return [route.path]
   return [route.path]
 })
-const userInitial = computed(() => {
-  return (authStore.user?.username || authStore.user?.email || 'U').slice(0, 1).toUpperCase()
-})
-const userRoleLabel = computed(() => {
-  if (authStore.user?.isSuperAdmin || authStore.user?.role === 'super_admin') return '超级管理员'
-  return authStore.isAdmin ? '管理员' : '普通用户'
-})
 const sectionTitle = computed(() => currentRootMenu.value?.name || '控制台')
 const knowledgeCategoryIds = computed(() => new Set(categories.value.map((category) => String(category.id))))
 const uncategorizedArticles = computed(() => {
@@ -622,46 +491,6 @@ const articleExportCategoryOptions = computed(() => {
   }))
 
   return buildNodes(categoryTree.value)
-})
-const createActions = computed(() => {
-  const actions = []
-  if (authStore.canAccessPath('/console/manage/articles/new')) {
-    actions.push({
-      key: 'article',
-      label: '新建文章',
-      description: '进入文章编辑器创建知识库内容',
-      routePath: '/console/manage/articles/new',
-      icon: FileTextOutlined
-    })
-  }
-  if (authStore.canAccessPath('/console/manage/media')) {
-    actions.push({
-      key: 'media',
-      label: '上传媒体资产',
-      description: '进入媒体库上传图片、文档或附件',
-      routePath: '/console/manage/media',
-      icon: PictureOutlined
-    })
-  }
-  if (authStore.canAccessPath('/console/memos')) {
-    actions.push({
-      key: 'memo',
-      label: '新建备忘录',
-      description: '记录临时想法、待办事项和工作线索',
-      routePath: '/console/memos?create=1',
-      icon: FormOutlined
-    })
-  }
-  if (authStore.canAccessPath('/console/todos')) {
-    actions.push({
-      key: 'todo',
-      label: '新建待办清单',
-      description: '安排今天、购物或出行需要完成的事项',
-      routePath: '/console/todos',
-      icon: CheckSquareOutlined
-    })
-  }
-  return actions
 })
 const ConsoleDynamicMenu = defineComponent({
   name: 'ConsoleDynamicMenu',
@@ -901,63 +730,6 @@ function handleMobileSecondaryClick(payload) {
   handleSecondaryClick(payload)
   if (!String(payload.key || '').includes(':')) {
     mobileMenuOpen.value = false
-  }
-}
-
-async function handleProfileAction({ key }) {
-  if (key === 'feedback') {
-    router.push({ path: '/console/feedback', query: { create: '1', from: route.path } })
-    return
-  }
-  if (key === 'profile') {
-    router.push('/console/profile')
-    return
-  }
-
-  if (key === 'reading-history') {
-    readingHistoryOpen.value = true
-    return
-  }
-
-  await authStore.logout()
-  appStore.resetToSiteDefault()
-  router.push('/')
-}
-
-async function handleThemeToggle() {
-  try {
-    await appStore.toggleTheme()
-  } catch (error) {
-    message.error(error.message || '主题偏好保存失败')
-  }
-}
-
-function handleMobileMoreAction({ key }) {
-  if (key === 'search') {
-    router.push('/console/search')
-    return
-  }
-
-  if (key === 'create') {
-    createModalVisible.value = true
-    return
-  }
-
-  if (key === 'reading-history') {
-    readingHistoryOpen.value = true
-    return
-  }
-
-  if (key === 'theme') {
-    handleThemeToggle()
-  }
-}
-
-function handleCreateAction(key) {
-  const action = createActions.value.find((item) => item.key === key)
-  if (action) {
-    createModalVisible.value = false
-    router.push(action.routePath)
   }
 }
 
