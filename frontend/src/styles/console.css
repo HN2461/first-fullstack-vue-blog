@@ -189,18 +189,20 @@ body:has(.enterprise-admin-shell) {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
+  gap: 2px;
   padding-right: 6px;
 }
 
-.enterprise-topnav-action-slot {
-  display: contents;
-}
-
+.enterprise-topnav-action-slot,
 .enterprise-topnav-notifications {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+/* 组内间距 2px，日历前额外留出 6px，区分操作与提醒。 */
+.enterprise-topnav-action-slot {
+  margin-inline-start: 6px;
 }
 
 .enterprise-topnav-actions .ant-btn.enterprise-icon-action {
@@ -216,7 +218,7 @@ body:has(.enterprise-admin-shell) {
 }
 
 .enterprise-topnav-actions .enterprise-icon-action > .anticon {
-  font-size: 18px;
+  font-size: 16px;
 }
 
 .enterprise-topnav-actions .ant-btn-default,
@@ -1432,6 +1434,10 @@ body:has(.enterprise-admin-shell) {
   .enterprise-topnav-actions {
     gap: 0;
     padding-right: 0;
+  }
+
+  .enterprise-topnav-action-slot {
+    margin-inline-start: 0;
   }
 
   .enterprise-topnav-actions .ant-btn.enterprise-icon-action,

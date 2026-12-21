@@ -6,15 +6,12 @@
       </a-button>
     </a-tooltip>
 
-    <!-- 节日面板由 FestivalEffectHost 挂载。切换屏幕宽度时保持同一挂载点。 -->
-    <span id="festival-countdown-action" class="enterprise-topnav-action-slot"></span>
-
     <a-dropdown v-if="createActions.length" :trigger="['click']" placement="bottomRight">
       <a-tooltip :title="compact ? '更多操作' : '快速新建'">
         <a-button class="enterprise-icon-action" :aria-label="compact ? '更多操作' : '快速新建'" aria-haspopup="menu">
           <template #icon>
             <MoreOutlined v-if="compact" />
-            <PlusOutlined v-else />
+            <SquarePen v-else :size="16" />
           </template>
         </a-button>
       </a-tooltip>
@@ -34,6 +31,9 @@
     </a-dropdown>
 
     <MediaTransferCenter ref="transferCenter" />
+    <!-- 临时传输入口放在日历前，任务出现或结束时不挪动日历和通知。 -->
+    <!-- 节日面板由 FestivalEffectHost 挂载。切换屏幕宽度时保持同一挂载点。 -->
+    <span id="festival-countdown-action" class="enterprise-topnav-action-slot"></span>
     <span class="enterprise-topnav-notifications"><NotificationBell /></span>
     <span class="console-action-divider" aria-hidden="true"></span>
 
@@ -103,10 +103,10 @@ import { Menu, message } from 'ant-design-vue'
 import {
   CheckOutlined, CheckSquareOutlined, DesktopOutlined, DownOutlined, DownloadOutlined,
   FileTextOutlined, FormOutlined, HistoryOutlined, HomeOutlined, LogoutOutlined,
-  MessageOutlined, MoreOutlined, PictureOutlined, PlusOutlined, SearchOutlined,
+  MessageOutlined, MoreOutlined, PictureOutlined, SearchOutlined,
   SkinOutlined, UserOutlined
 } from '@ant-design/icons-vue'
-import { Moon, Sun } from '@lucide/vue'
+import { Moon, SquarePen, Sun } from '@lucide/vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 import MediaTransferCenter from '@/components/media-upload/MediaTransferCenter.vue'
 import { useAppStore } from '@/stores/app'
@@ -186,7 +186,7 @@ async function handleProfileAction({ key }) {
 <style scoped>
 .console-action-divider {
   width: 1px;
-  height: 22px;
+  height: 18px;
   margin: 0 8px;
   background: var(--console-border);
 }
