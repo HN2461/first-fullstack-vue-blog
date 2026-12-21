@@ -39,11 +39,12 @@
             type="button"
             class="category-tree-row category-tree-group"
             :class="'is-' + node.kind"
-            :aria-expanded="expandedKeys.includes(node.id)"
+            :aria-expanded="node.expanded"
             @click.stop="toggleGroup(node.id)"
           >
             <SettingOutlined v-if="node.kind === 'system'" aria-hidden="true" />
-            <FolderOpenOutlined v-else aria-hidden="true" />
+            <FolderOpenOutlined v-else-if="node.expanded" aria-hidden="true" />
+            <FolderOutlined v-else aria-hidden="true" />
             <strong>{{ node.name }}</strong>
             <span v-if="node.kind === 'system'" class="category-tree-badge">只读</span>
             <span class="category-tree-count">{{ node.size }} 个</span>
@@ -158,7 +159,8 @@ const categoryTree = computed(() => {
   }
   // 超级管理员也优先看到本人可维护的文件夹，其他账号仍保留原有相对顺序。
   custom.children.sort((a, b) => Number(b.owner === props.currentUserId) - Number(a.owner === props.currentUserId))
-  return [custom, system].filter((group) => group.children.length).concat(vaults)
+  // 密码箱单独置顶，避免展开个人目录后需要滚过全部文件夹才能找到它。
+  return vaults.concat([custom, system].filter((group) => group.children.length))
 })
 
 // 搜索使用临时展开状态，清空关键词时恢复用户手动展开的目录。

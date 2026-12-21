@@ -116,14 +116,14 @@ describe('分类管理工作区', () => {
     await nextTick()
   }
 
-  it('自定义分类优先展开，系统组只切换展开状态，真实系统分类只允许查看', async () => {
+  it('密码箱置顶，自定义分类默认展开，系统分类默认收起且只允许查看', async () => {
     const browse = vi.fn()
     mountModal({ currentUserId: 'admin', categories, canView: true }, { browse })
     const tree = host.querySelector('.category-tree')
     const detail = host.querySelector('.media-category-manager__detail-pane')
     const systemGroup = tree.querySelector('.category-tree-group.is-system')
     expect([...tree.querySelectorAll('strong')].map((title) => title.textContent)).toEqual([
-      '自定义资源分类', '个人资料', '其他资料', '系统资源分类', '密码箱'
+      '密码箱', '自定义资源分类', '个人资料', '其他资料', '系统资源分类'
     ])
     expect(tree.textContent).toContain('甲用户')
     expect(tree.querySelector('[aria-label="在其他资料下新建子文件夹"]')).toBeNull()
@@ -144,6 +144,27 @@ describe('分类管理工作区', () => {
     expect(browse).toHaveBeenCalledWith(categories[0])
     systemGroup.click()
     await vi.waitFor(() => expect(tree.textContent).not.toContain('文章封面'))
+  })
+
+  it('通过标题收起或箭头展开自定义分类时，文件夹图标与实际状态同步', async () => {
+    mountModal({ currentUserId: 'admin', categories })
+    const group = host.querySelector('.category-tree-group.is-custom')
+    expect(group.querySelector('.anticon-folder-open')).toBeTruthy()
+    group.click()
+    await nextTick()
+    expect(group.getAttribute('aria-expanded')).toBe('false')
+    expect(group.querySelector('.anticon-folder')).toBeTruthy()
+    expect(group.querySelector('.anticon-folder-open')).toBeNull()
+    expect([...host.querySelectorAll('.category-tree-row strong')].map((title) => title.textContent)).toEqual([
+      '密码箱', '自定义资源分类', '系统资源分类'
+    ])
+
+    group.closest('.ant-tree-treenode').querySelector('.ant-tree-switcher').click()
+    await nextTick()
+    expect(group.getAttribute('aria-expanded')).toBe('true')
+    expect(group.querySelector('.anticon-folder-open')).toBeTruthy()
+    expect(host.querySelector('.category-tree-row.is-vault .anticon-lock')).toBeTruthy()
+    expect(host.querySelector('.category-tree-group.is-system .anticon-setting')).toBeTruthy()
   })
 
   it.each(['accessMode', 'builtinKey'])('通过 %s 识别独立密码箱，显示锁和密码保护标记，不能编辑或直接浏览', async (field) => {
@@ -170,6 +191,7 @@ describe('分类管理工作区', () => {
     expect(pane.textContent).toContain('文章封面')
     expect(pane.textContent).not.toContain('密码箱')
     await search('个人资料 / 截图')
+    expect(pane.querySelector('.category-tree-group.is-custom .anticon-folder-open')).toBeTruthy()
     expect(pane.textContent).toContain('个人资料')
     expect(pane.textContent).toContain('截图')
     await search('不存在的路径')
@@ -177,6 +199,7 @@ describe('分类管理工作区', () => {
     pane.querySelector('.category-tree-empty button').click()
     await nextTick()
     expect(pane.textContent).toContain('自定义资源分类')
+    expect(pane.querySelector('.category-tree-group.is-custom .anticon-folder')).toBeTruthy()
     expect(pane.textContent).not.toContain('个人资料')
     expect(pane.textContent).not.toContain('文章封面')
     expect(pane.textContent).toContain('密码箱')
