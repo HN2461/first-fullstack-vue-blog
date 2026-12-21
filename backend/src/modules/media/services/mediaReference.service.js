@@ -4,6 +4,7 @@ import { Article } from '#modules/content/models/Article.js'
 import { ArticleRevision } from '#modules/content/models/ArticleRevision.js'
 import { Setting } from '#modules/settings/models/Setting.js'
 import { HOME_GALLERY_KEY } from '#modules/settings/constants/homeGallery.js'
+import { WEATHER_GALLERY_KEY } from '#modules/settings/constants/weatherGallery.js'
 import { User } from '#modules/user/models/User.js'
 import {
   countMediaShareReferencesByMediaIds,
@@ -229,9 +230,9 @@ async function getMediaReferenceCounts(mediaItems = []) {
   }
 
   for (const setting of settings) {
-    if (setting.key === HOME_GALLERY_KEY) {
+    if ([HOME_GALLERY_KEY, WEATHER_GALLERY_KEY].includes(setting.key)) {
       for (const item of setting.value?.works || []) {
-        if (item.imageMediaId) addReferenceCount(counts, item.imageMediaId, 'setting', HOME_GALLERY_KEY)
+        if (item.imageMediaId) addReferenceCount(counts, item.imageMediaId, 'setting', setting.key)
       }
       continue
     }
@@ -490,10 +491,11 @@ async function findLegacyMediaReferences(media) {
   users.forEach((user) => references.push(buildUserReference(user)))
   resumes.forEach((resume) => references.push(buildResumeReference(resume)))
   settings.forEach((setting) => {
-    if (setting.key === HOME_GALLERY_KEY) {
+    if ([HOME_GALLERY_KEY, WEATHER_GALLERY_KEY].includes(setting.key)) {
+      const label = setting.key === WEATHER_GALLERY_KEY ? '天气背景' : '首页作品'
       if (setting.value?.works?.some((item) => item.imageMediaId === String(media._id))) references.push({
-        type: 'setting', typeLabel: '首页作品', ownerId: HOME_GALLERY_KEY, ownerTitle: '首页作品',
-        routePath: '/console/manage/settings', routeQuery: { section: 'experience', settingKey: HOME_GALLERY_KEY }, updatedAt: setting.updatedAt
+        type: 'setting', typeLabel: label, ownerId: setting.key, ownerTitle: label,
+        routePath: '/console/manage/settings', routeQuery: { section: 'experience', settingKey: setting.key }, updatedAt: setting.updatedAt
       })
       return
     }

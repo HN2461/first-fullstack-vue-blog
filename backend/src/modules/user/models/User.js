@@ -103,6 +103,8 @@ const userSchema = new mongoose.Schema(
       tint: { type: Boolean, default: true },
       // 保留独立开关，允许只看固定照片和雨雪效果。旧账号沿用原有的减弱动效偏好。
       sceneryChange: Boolean,
+      // 只接收资料接口校验的个人选择和数值，不保存原图地址。
+      scenery: mongoose.Schema.Types.Mixed,
       trips: { type: Boolean, default: true }
     },
     personalDates: [{
@@ -250,6 +252,7 @@ userSchema.methods.toSafeJSON = function toSafeJSON(options = {}) {
       motion: this.weather?.motion !== false,
       tint: this.weather?.tint !== false,
       sceneryChange: this.weather?.sceneryChange ?? this.weather?.motion !== false,
+      ...(this.weather?.scenery && { scenery: this.weather.scenery }),
       trips: this.weather?.trips !== false
     } }),
     personalDates: Array.isArray(this.personalDates) ? this.personalDates.map((item) => ({

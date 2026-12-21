@@ -5,6 +5,7 @@ import { asyncHandler } from '#utils/asyncHandler.js'
 import { findPlaces, getDistricts, getWeather, resolveCurrentCity, clearWeatherCooldowns } from '../services/amap.service.js'
 import { weatherQuerySchema, placeQuerySchema, currentPositionSchema } from '../validators/location.validator.js'
 import { getWeatherUsage, resetDailyWeatherUsage } from '../services/weatherUsage.service.js'
+import { getWeatherGallery } from '#modules/settings/services/weatherGallery.service.js'
 
 export const locationRouter = Router()
 const windows = new Map()
@@ -22,6 +23,11 @@ locationRouter.use(requireAuth, (req, res, next) => {
   }
   next()
 })
+
+/** 读取可用风景与默认规则，无参数，无天气菜单权限返回 403，不调用高德。 */
+locationRouter.get('/weather-gallery', requireMenuAccess('/console/weather-map'), asyncHandler(async (_req, res) => {
+  res.json(ok(await getWeatherGallery()))
+}))
 
 /** 获取区划选项，无参数，返回城市与区县数组。上游不可用时返回 503。 */
 locationRouter.get('/districts', requireMenuAccess('/console/weather-map'), asyncHandler(async (_req, res) => {

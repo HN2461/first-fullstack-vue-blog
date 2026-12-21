@@ -5,6 +5,9 @@
       :action="action" :status="status" :paused="open" @detail="showDetails"
     >
       <slot />
+      <template #scenery>
+        <SceneryControls v-if="scene?.item" :scene="scene" :gallery="gallery" :prefs="prefs" />
+      </template>
       <template #city>
         <a-popover v-if="canSwitch" v-model:open="picker" trigger="click" placement="bottomRight">
           <button type="button" class="switch-city" :aria-expanded="picker" :aria-label="cityName + '，切换城市'" :title="cityName + ' · 切换城市'">
@@ -27,6 +30,9 @@
     </WeatherBanner>
 
     <a-modal v-model:open="open" title="天气预报" :width="640" :footer="null" :body-style="bodyStyle" destroy-on-close>
+      <a-alert v-if="galleryError" type="warning" message="风景图库加载失败，天气预报仍可查看">
+        <template #action><a-button size="small" @click="reloadGallery">重试</a-button></template>
+      </a-alert>
       <WeatherPanel
         v-if="open" :prefs="prefs" :term="solarTerm" :selected="city" :report="current"
         :loading="loading" :error="error" :scene="scene" :cities="cities"
@@ -44,7 +50,8 @@ import { getDistricts } from '@/services/location'
 import { useWeather } from './useWeather'
 import { solarTermKey, weatherPreferences } from './weather'
 import { weatherDate, weatherScene } from './weatherScene'
-import { useWeatherScenery } from './useWeatherScenery'
+import { useWeatherGallery, useWeatherScenery } from './useWeatherScenery'
+import SceneryControls from './SceneryControls.vue'
 import WeatherBanner from './WeatherBanner.vue'
 import WeatherPanel from './WeatherPanel.vue'
 
@@ -56,7 +63,7 @@ const picker = ref(false)
 const filter = ref('')
 // 工作区最大化时会移到页面顶层，预报和城市下拉框也需要显示在工作区上方。
 const popupTheme = { token: { zIndexPopupBase: 1400 } }
-const bodyStyle = { overflow: 'hidden', display: 'flex', maxHeight: '72dvh' }
+const bodyStyle = { overflow: 'hidden', display: 'flex', flexDirection: 'column', maxHeight: '72dvh' }
 onDeactivated(() => {
   open.value = false
   picker.value = false
@@ -69,7 +76,11 @@ const { report, loading, error, load, now } = useWeather(city)
 // 不把手动查看同步到个人资料。弹窗和欢迎栏始终订阅同一个城市，避免打开详情时重复查询。
 const current = computed(() => report.value?.adcode === city.value ? report.value : null)
 const today = computed(() => current.value?.days.find(day => day.date === weatherDate(now.value)))
-const scene = useWeatherScenery(computed(() => weatherScene(today.value, now.value)), prefs)
+const { gallery, error: galleryError, reload: reloadGallery } = useWeatherGallery()
+const scene = useWeatherScenery(computed(() => {
+  const view = weatherScene(today.value, now.value)
+  return view && { ...view, adcode: city.value }
+}), prefs, gallery)
 const canSwitch = computed(() => codes.value.some(code => code !== city.value))
 const cityName = computed(() => current.value?.city || cities.value.find(item => item.code === city.value)?.name ||
   (city.value ? '当前城市' : canSwitch.value ? '切换城市' : ''))

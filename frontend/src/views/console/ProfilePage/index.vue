@@ -823,6 +823,15 @@ watch(() => appStore.userThemePreference, preference => {
 watch(() => authStore.user?.weather?.city, city => {
   profileForm.weather.city = city || ''
 })
+// 工作台可随时收藏和隐藏，避免缓存的偏好表单在保存时覆盖这些修改。
+watch(() => authStore.user?.weather?.scenery, (next, previous) => {
+  if (!next) return
+  for (const key of ['liked', 'hidden']) {
+    if (JSON.stringify(next[key]) !== JSON.stringify(previous?.[key])) {
+      profileForm.weather.scenery[key] = [...next[key]]
+    }
+  }
+})
 
 async function handleSaveProfile() {
   saving.value = true

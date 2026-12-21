@@ -1,7 +1,7 @@
 <template>
   <section class="weather-report" :class="{ 'weather-colored': tint && today }" :data-sky="today && sky(today.dayweather)" aria-live="polite">
-    <div v-if="!standalone && scene" class="summary" :class="{ scenic: tint }">
-      <WeatherScene v-if="tint" :scene="scene" :motion="motion" />
+    <div v-if="!standalone && scene" class="summary" :class="{ scenic: tint && scene.photo }">
+      <WeatherScene v-if="tint && scene.photo" :scene="scene" :motion="motion" dialog />
       <small>{{ report.city }}　{{ report.today.slice(5).replace('-', '/') }} {{ scene.night ? '夜间预报' : '今日预报' }}</small>
       <div class="forecast-summary">{{ scene.label }} <strong>{{ scene.temperature }}</strong></div>
       <span v-if="tip">{{ tip }}</span>

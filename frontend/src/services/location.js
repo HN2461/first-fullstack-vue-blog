@@ -12,6 +12,11 @@ export function getDistricts() {
   return districts
 }
 
+/** 无参数，返回已授权的天气风景与展示规则。权限或读取错误交给调用方重试，不触发高德查询。 */
+export function getWeatherGallery() {
+  return http.get('/api/location/weather-gallery')
+}
+
 /** 接收城市编码与手动刷新标志，返回逐日预报。仅合并在途请求，错误交给当前面板处理。 */
 export function getWeather(city, refresh = false) {
   if (!pending.has(city)) {

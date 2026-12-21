@@ -37,17 +37,18 @@
     <div>
       <span class="weather-label">
         风景缓慢切换
-        <a-tooltip title="每张照片停留约 18 秒，下一张从左向右渐显，历时约 6 秒。关闭后保留一张对应天气的照片，雨雪动效单独控制。系统减少动态效果时不切换。">
+        <a-tooltip title="停留时间和渐显速度可在个人设置中调整。关闭后保留一张照片，系统减少动态效果时暂停切换。">
           <button type="button" aria-label="查看风景切换说明"><QuestionCircleOutlined /></button>
         </a-tooltip>
       </span>
-      <a-switch v-model:checked="value.sceneryChange" :disabled="!value.tint || value.mode === 'off'" aria-label="风景缓慢切换" />
+      <a-switch :checked="value.sceneryChange" @change="changeRotation" :disabled="!value.tint || value.mode === 'off'" aria-label="风景缓慢切换" />
     </div>
+    <a-alert v-if="error" type="warning" :message="error"><template #action><a-button size="small" @click="reload">重试</a-button></template></a-alert>
+    <SceneryPreference v-else-if="!loading" :prefs="value" :gallery="gallery" />
     <div class="weather-sample">
-      <span>欢迎栏预览（保存后生效）</span>
-      <a-select v-if="value.mode !== 'off'" v-model:value="sample" aria-label="预览天气" :options="examples" show-search option-filter-prop="label" size="small" style="width: 114px" />
-      <span v-if="value.mode === 'off'">已隐藏</span>
-      <WeatherBanner v-else preview :prefs="value" :scene="scene" username="访客" city-name="示例城市" />
+      <span v-if="value.mode === 'off'">欢迎栏天气已隐藏</span>
+      <a-spin v-else-if="loading" />
+      <SceneryPreview v-else :gallery="gallery" :prefs="value" />
     </div>
     <div>
       <span class="weather-label">
@@ -63,26 +64,18 @@
 
 <script setup>
 import { QuestionCircleOutlined } from '@ant-design/icons-vue'
-import { computed, ref } from 'vue'
 import CityPicker from '@/components/weather/CityPicker.vue'
-import WeatherBanner from '@/components/weather/WeatherBanner.vue'
-import { useWeatherScenery } from '@/components/weather/useWeatherScenery'
-import { weatherScene } from '@/components/weather/weatherScene'
+import SceneryPreference from '@/components/weather/SceneryPreference.vue'
+import SceneryPreview from '@/components/weather/SceneryPreview.vue'
+import { useWeatherGallery } from '@/components/weather/useWeatherScenery'
 
 const props = defineProps({ value: { type: Object, required: true } })
-const examples = ['晴', '多云', '阴', '小雨', '雷阵雨', '中雪', '雾', '黄昏', '晴夜', '雨夜', '雪夜'].map(label => ({ label, value: label }))
-const sample = ref('小雨')
-// 固定样例的时段和温度，预览不读取用户位置，也不会额外消耗天气额度。
-const example = computed(() => {
-  if (props.value.mode === 'off') return null
-  const sky = ({ 黄昏: '晴', 晴夜: '晴', 雨夜: '小雨', 雪夜: '小雪' })[sample.value] || sample.value
-  const hour = sample.value.endsWith('夜') ? 21 : sample.value === '黄昏' ? 17 : 10
-  const cold = sky.includes('雪')
-  return weatherScene({
-    dayweather: sky, nightweather: sky, daytemp: cold ? '-9' : '16', nighttemp: cold ? '-18' : '9'
-  }, (hour - 8) * 3600000)
-})
-const scene = useWeatherScenery(example, computed(() => props.value))
+const { gallery, loading, error, reload } = useWeatherGallery()
+function changeRotation(enabled) {
+  props.value.sceneryChange = enabled
+  const choice = props.value.scenery
+  if (choice?.custom && choice.playback) choice.playback.rotate = enabled
+}
 </script>
 
 <style scoped>

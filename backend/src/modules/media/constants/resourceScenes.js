@@ -14,13 +14,14 @@ export function galleryImageQuery(ownPendingUpload = false) {
     mimeType: { $in: ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif'] },
     feedback: null, workJournalLog: null,
     lifecycleStatus: { $nin: ownPendingUpload ? ['deleting'] : ['pending', 'deleting'] },
-    scene: { $in: [null, '', 'admin-library', 'article-content', 'article-cover', 'article-resource', 'home-gallery-image'] }
+    scene: { $in: [null, '', 'admin-library', 'article-content', 'article-cover', 'article-resource', 'home-gallery-image', 'weather-gallery-image'] }
   }
 }
 
 // 场景限制由服务器维护；客户端只能选择场景，不能自行声明公开范围或存储目录。
 export const RESOURCE_SCENES = Object.freeze({
   'home-gallery-image': { ...image, maxBytes: 20 * MB, label: '首页展览图片', accessScope: 'public', category: '首页展览图片', reusable: true },
+  'weather-gallery-image': { ...image, maxBytes: 20 * MB, label: '天气背景图片', accessScope: 'public', category: '天气背景图片', reusable: true },
   'user-avatar': { ...image, label: '用户头像', accessScope: 'public', category: '用户头像' },
   'resume-photo': { ...image, imageFormats: ['jpeg'], label: '简历照片', accessScope: 'private', category: '简历照片' },
   'discussion-attachment': { maxBytes: 5 * MB, maxFiles: 1, label: '讨论附件', accessScope: 'private', category: '讨论附件' },

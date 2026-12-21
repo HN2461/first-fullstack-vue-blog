@@ -14,7 +14,8 @@ import { resolveResourcePath, describeResourcePath } from './resourceStorage.ser
 import { resolveUploadRoot } from '#utils/uploadPath.js'
 import { getResourceScene, galleryImageQuery } from '../constants/resourceScenes.js'
 import { Setting } from '#modules/settings/models/Setting.js'
-import { HOME_GALLERY_KEY, HOME_GALLERY_BINDING } from '#modules/settings/constants/homeGallery.js'
+import { HOME_GALLERY_BINDING } from '#modules/settings/constants/homeGallery.js'
+import { WEATHER_GALLERY_BINDING } from '#modules/settings/constants/weatherGallery.js'
 import { inferMimeType, inferFileClass } from '../utils/mediaInventory.util.js'
 import { extractArticleContentMediaUrls } from './articleContentMedia.service.js'
 import { getResourceId, getResourcePath, getResourceAliases } from './resourceIdentity.service.js'
@@ -197,16 +198,18 @@ export async function reconcileResources({ apply = false } = {}) {
       if (media) await bind(media, 'work-log', log._id, `evidence:${evidence._id}`, log.createdBy, log.deletedAt ? 'retained' : 'active')
     }
   }
-  const gallery = await Setting.findOne({ key: HOME_GALLERY_KEY }).select('value.works updatedBy').lean()
-  const imageIds = new Set((gallery?.value?.works || []).map((item) => item.imageMediaId).filter(Boolean))
-  for (const id of imageIds) {
-    await attempt('home-gallery:' + id, async () => {
-      // 引用索引丢失时，待绑定状态也可能属于已保存作品；仅按权威字段补录公开原件。
-      const media = await Media.findOne({ _id: id, ...galleryImageQuery(true) }).select('_id').lean()
-      if (!media) throw new Error('首页作品的公开图片不存在或不可复用')
-      const binding = HOME_GALLERY_BINDING
-      await bind(media, binding.targetType, binding.targetId, binding.field, gallery.updatedBy)
-    })
+  const galleries = [HOME_GALLERY_BINDING, WEATHER_GALLERY_BINDING]
+  for (const binding of galleries) {
+    const gallery = await Setting.findOne({ key: binding.targetId }).select('value.works updatedBy').lean()
+    const imageIds = new Set((gallery?.value?.works || []).map((item) => item.imageMediaId).filter(Boolean))
+    for (const id of imageIds) {
+      await attempt(binding.targetType + ':' + id, async () => {
+        // 引用索引丢失时，待绑定状态也可能属于已保存作品；仅按权威字段补录公开原件。
+        const media = await Media.findOne({ _id: id, ...galleryImageQuery(true) }).select('_id').lean()
+        if (!media) throw new Error('图库的公开图片不存在或不可复用')
+        await bind(media, binding.targetType, binding.targetId, binding.field, gallery.updatedBy)
+      })
+    }
   }
   async function bindArticleContent(article, source, field) {
     const urls = [article.cover, ...extractArticleContentMediaUrls(article.contentMarkdown), ...(article.resources || []).map((item) => item.url), article.document?.originalUrl, article.document?.previewUrl]
@@ -243,7 +246,7 @@ export async function reconcileResources({ apply = false } = {}) {
   }
   // 只有完整读取所有来源且没有异常时才移除过时索引，避免把未知状态当成未引用。
   if (!result.errors.length) {
-    const reconciledTypes = ['media-version', 'user', 'resume', 'discussion-message', 'feedback', 'work-log', 'article', HOME_GALLERY_BINDING.targetType]
+    const reconciledTypes = ['media-version', 'user', 'resume', 'discussion-message', 'feedback', 'work-log', 'article', ...galleries.map(row => row.targetType)]
     for (const ref of refs) {
       if (!reconciledTypes.includes(ref.targetType)) continue
       if (!expectedKeys.has(`${ref.mediaId}:${ref.targetType}:${ref.targetId}:${ref.field}`)) {

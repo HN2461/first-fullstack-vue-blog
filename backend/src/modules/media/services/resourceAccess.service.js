@@ -21,9 +21,9 @@ async function canAccessMenu(actor, route) {
  */
 export async function authorizeResourceUpload(scene, targetId, actor) {
   getResourceScene(scene)
-  if (scene === 'home-gallery-image') {
+  if (['home-gallery-image', 'weather-gallery-image'].includes(scene)) {
     const safe = await hydrateUserPermissions(actor)
-    if (!safe?.isSuperAdmin && actor?.role !== 'super_admin') throw resourceError(403, 'RESOURCE_SCENE_FORBIDDEN', '只有超级管理员可以管理首页作品')
+    if (!safe?.isSuperAdmin && actor?.role !== 'super_admin') throw resourceError(403, 'RESOURCE_SCENE_FORBIDDEN', '只有超级管理员可以管理站点图库')
     return
   }
   if (scene === 'user-avatar') return

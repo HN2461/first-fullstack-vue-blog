@@ -27,7 +27,7 @@ export async function createResource(file, actor, options = {}) {
   const { scene, targetId = '', retained = false, categoryId, category: categoryName, mediaId, accessScope, ...business } = options
   const policy = { ...getResourceScene(scene) }
   let prebuild = false
-  if (scene.startsWith('article-') || scene === 'admin-library' || scene === 'home-gallery-image') {
+  if (scene.startsWith('article-') || ['admin-library', 'home-gallery-image', 'weather-gallery-image'].includes(scene)) {
     const settings = await getSettings()
     prebuild = settings.mediaPrebuildThumbnail === true && scene === 'admin-library'
     policy.maxBytes = Math.min(policy.maxBytes, (Number(settings.mediaMaxFileSizeMB) || 20) * 1024 * 1024)

@@ -4,6 +4,7 @@ export function weatherPreferences(saved) {
   return {
     city: '', mode: 'icon', tint: true, motion: true, trips: true, ...saved,
     sceneryChange: saved?.sceneryChange ?? saved?.motion !== false,
+    scenery: { custom: false, liked: [], hidden: [], ...JSON.parse(JSON.stringify(saved?.scenery || {})) },
     favorites: [...(saved?.favorites || [])]
   }
 }

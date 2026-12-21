@@ -184,6 +184,8 @@
             <template v-if="authStore.isSuperAdmin">
               <div class="section-divider"></div>
               <HomeGallerySettings id="setting-homeGallery" />
+              <div class="section-divider"></div>
+              <WeatherGallerySettings id="setting-weatherGallery" />
             </template>
           </section>
         </a-tab-pane>
@@ -231,6 +233,7 @@ import { useAdminActions, useUnsavedChanges } from '@/composables/useAdminUi'
 import { useSiteStore } from '@/stores/site'
 import { useAuthStore } from '@/stores/auth'
 import HomeGallerySettings from './components/HomeGallerySettings.vue'
+import WeatherGallerySettings from './components/WeatherGallerySettings.vue'
 import SiteEntranceEffectSettings from './components/SiteEntranceEffectSettings.vue'
 import FestivalSettings from './components/FestivalSettings.vue'
 import AccountRecoverySettings from './components/AccountRecoverySettings.vue'
@@ -304,7 +307,8 @@ watch(() => [route.query.section, route.query.settingKey], async ([section, key]
     commentEnabled: 'experience',
     defaultTheme: 'experience',
     siteEntranceEffect: 'experience',
-    homeGallery: 'experience'
+    homeGallery: 'experience',
+    weatherGallery: 'experience'
   }
   if (validSections.includes(settingSection)) {
     activeSection.value = settingSection

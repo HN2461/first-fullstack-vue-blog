@@ -1,4 +1,5 @@
 import { Setting } from '#modules/settings/models/Setting.js'
+import { WEATHER_GALLERY_KEY } from '../constants/weatherGallery.js'
 import { DEFAULT_SITE_ENTRANCE_EFFECT } from '#modules/settings/constants/siteEntranceEffects.js'
 import { defaultHomeGallery, HOME_GALLERY_KEY } from '#modules/settings/constants/homeGallery.js'
 import { homeGallerySchema } from '#modules/settings/validators/homeGallery.validator.js'
@@ -26,7 +27,7 @@ const DEFAULT_SETTINGS = {
 }
 
 export async function getSettings() {
-  const settings = await Setting.find({ key: { $ne: HOME_GALLERY_KEY } })
+  const settings = await Setting.find({ key: { $nin: [HOME_GALLERY_KEY, WEATHER_GALLERY_KEY] } })
   return {
     ...DEFAULT_SETTINGS,
     ...Object.fromEntries(settings.map((item) => [item.key, item.value]))
@@ -47,8 +48,8 @@ export async function readHomeGalleryConfig() {
 
 export async function updateSettings(input, user) {
   // 从服务边界阻止内部调用误过专用校验和资源绑定。
-  if (Object.hasOwn(input, HOME_GALLERY_KEY)) {
-    throw Object.assign(new Error('请通过首页作品设置接口保存'), { statusCode: 400, code: 'SETTING_KEY_RESERVED' })
+  if ([HOME_GALLERY_KEY, WEATHER_GALLERY_KEY].some(key => Object.hasOwn(input, key))) {
+    throw Object.assign(new Error('请通过对应的图库设置接口保存'), { statusCode: 400, code: 'SETTING_KEY_RESERVED' })
   }
   const entries = Object.entries(input)
 

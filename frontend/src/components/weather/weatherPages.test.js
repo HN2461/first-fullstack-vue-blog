@@ -9,6 +9,7 @@ import { useAppStore } from '@/stores/app'
 import { updateProfile } from '@/services/http'
 import { getBrowserPosition, solarTermKey, weatherPreferences } from './weather'
 import { useWeatherScenery } from './useWeatherScenery'
+import { galleryFrom } from './weatherGallery'
 import { getWeather, getWeatherUsage, resolveCurrentCity } from '@/services/location'
 import WeatherMapPage from '@/views/console/WeatherMapPage.vue'
 import AdminStats from '@/views/admin/AdminStats/index.vue'
@@ -27,6 +28,7 @@ vi.mock('@/services/readingProgress', () => ({ listArticleReadingProgress: async
 vi.mock('@/services/http', async original => ({ ...await original(), updateProfile: vi.fn(async data => data) }))
 vi.mock('@/services/location', () => ({
   WEATHER_RESET_EVENT: 'weather-daily-reset',
+  getWeatherGallery: async () => ({ configured: false }),
   getDistricts: async () => [{ label: '北京市', value: '110000' }, { label: '上海市', value: '310000' }, { label: '浙江省 / 杭州市', value: '330100' }],
   getWeather: vi.fn(async city => ({
     adcode: city,
@@ -88,6 +90,61 @@ afterEach(() => {
 })
 
 describe('天气与地图、用量管理', () => {
+  it('使用配置的停留与过渡时长，暂停后可手动切换，失效图片不会继续展示', async () => {
+    vi.useFakeTimers()
+    const pending = []
+    vi.stubGlobal('Image', class { constructor() { pending.push(this) } })
+    const gallery = ref(galleryFrom())
+    Object.assign(gallery.value.playback, { stay: 7, transition: 2, direction: 'left' })
+    let view
+    app = createApp({
+      setup() {
+        view = useWeatherScenery(ref({ landscape: 'rain' }), ref(weatherPreferences()), gallery)
+        return () => null
+      }
+    })
+    app.mount(host)
+    await nextTick()
+    vi.advanceTimersByTime(6999)
+    expect(pending).toHaveLength(0)
+    vi.advanceTimersByTime(1)
+    pending[0].onload()
+    expect(view.value.nextItem.id).toBe('west-lake')
+    vi.advanceTimersByTime(1999)
+    expect(view.value.item.id).toBe('canal')
+    vi.advanceTimersByTime(1)
+    expect(view.value.item.id).toBe('west-lake')
+    view.value.pause()
+    await nextTick()
+    vi.advanceTimersByTime(20000)
+    expect(pending).toHaveLength(1)
+    view.value.next()
+    pending[1].onload()
+    expect(view.value.item.id).toBe('valley')
+    view.value.onError(view.value.photo)
+    await nextTick()
+    expect(view.value.count).toBe(2)
+    expect(view.value.item.id).toBe('canal')
+  })
+
+  it('横条查看照片地点，收藏只保存编号并可以隐藏', async () => {
+    const auth = mount(AdminStats)
+    auth.user.weather = weatherPreferences({ city: '110000' })
+    auth.user.permissions = { menuPaths: ['/console', '/console/weather-map'] }
+    await vi.waitFor(() => expect(host.querySelector('.scenery-controls button')).toBeTruthy())
+    host.querySelector('.scenery-controls button').click()
+    const info = () => document.querySelector('.scenery-info')
+    await vi.waitFor(() => expect(info()?.textContent).toContain('图中地点'))
+    expect(info().textContent).not.toContain('管理这张风景')
+    info().querySelector('button').click()
+    await vi.waitFor(() => expect(auth.user.weather.scenery.liked).toHaveLength(1))
+    const id = auth.user.weather.scenery.liked[0]
+    expect(JSON.stringify(updateProfile.mock.calls)).not.toContain('.webp')
+    info().querySelectorAll('button')[1].click()
+    await vi.waitFor(() => expect(auth.user.weather.scenery.hidden).toEqual([id]))
+    expect(auth.user.weather.scenery.liked).toEqual([])
+  })
+
   it('切景在图片就绪后渐显，关闭、隐藏、加载失败或减少动态效果时不继续替换', async () => {
     vi.useFakeTimers()
     const pending = []
@@ -202,7 +259,7 @@ describe('天气与地图、用量管理', () => {
     const value = reactive(weatherPreferences({ mode: 'temperature' }))
     mount(WeatherPreference, {}, { value })
     const sample = host.querySelector('.weather-sample')
-    expect(sample.textContent).toContain('9 ~ 16°C')
+    await vi.waitFor(() => expect(sample.textContent).toContain('9 ~ 16°C'))
     expect(sample.querySelector('.weather-scene.moving .rain')).toBeTruthy()
     host.querySelector('[aria-label="风景缓慢切换"]').click()
     await nextTick()
@@ -217,6 +274,29 @@ describe('天气与地图、用量管理', () => {
     expect(sample.textContent).toContain('已隐藏')
     expect(getBrowserPosition).not.toHaveBeenCalled()
     expect(getWeather).not.toHaveBeenCalled()
+  })
+
+  it('个人风景弹窗取消不改变表单，完成后仅提交本人隐藏和喜欢的编号', async () => {
+    const value = reactive(weatherPreferences())
+    mount(WeatherPreference, {}, { value })
+    const button = text => [...document.querySelectorAll('button')].find(item => item.textContent.replace(/\s/g, '') === text)
+    await vi.waitFor(() => expect(button('自定义风景与切换效果')).toBeTruthy())
+    button('自定义风景与切换效果').click()
+    await vi.waitFor(() => expect(button('喜欢')).toBeTruthy())
+    button('喜欢').click()
+    await nextTick()
+    button('取消').click()
+    await nextTick()
+    expect(value.scenery.liked).toEqual([])
+    button('自定义风景与切换效果').click()
+    await vi.waitFor(() => expect(button('不再显示')).toBeTruthy())
+    button('不再显示').click()
+    await nextTick()
+    button('完成').click()
+    await nextTick()
+    expect(value.scenery.hidden).toEqual(['west-lake'])
+    expect(value.scenery.liked).toEqual([])
+    expect(updateProfile).not.toHaveBeenCalled()
   })
 
   it('首次授权后只保存城市，不保存坐标', async () => {

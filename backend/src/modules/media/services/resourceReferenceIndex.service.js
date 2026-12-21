@@ -3,6 +3,7 @@ import { MediaReference } from '../models/MediaReference.js'
 const types = {
   'media-version': ['mediaVersion', '文件版本', '/console/manage/media'],
   'home-gallery': ['setting', '首页作品', '/console/manage/settings'],
+  'weather-gallery': ['setting', '天气背景', '/console/manage/settings'],
   user: ['userAvatar', '用户头像', '/console/manage/users'],
   resume: ['resumePhoto', '简历照片', '/console/resumes'],
   'discussion-message': ['discussionAttachment', '讨论附件', '/console/discussions'],
@@ -28,9 +29,10 @@ function describeReference(ref) {
   const routePath = ref.targetType === 'resume' ? '/console/resumes/editor'
     : ref.targetType === 'article' ? `/console/manage/articles/${ref.targetId}/read` : basePath
   return {
-    type, typeLabel, ownerId: ref.targetId, ownerTitle: `${typeLabel}（${ref.field}）`,
+    type, typeLabel, ownerId: ref.targetId, ownerTitle: type === 'setting' ? typeLabel : `${typeLabel}（${ref.field}）`,
     ownerSubtitle: ref.targetId, ownerUserId: ref.ownerId?.toString() || '', routePath,
-    routeQuery: ref.targetType === 'resume' ? { id: ref.targetId } : {},
+    routeQuery: type === 'setting' ? { section: 'experience', settingKey: ref.targetId }
+      : ref.targetType === 'resume' ? { id: ref.targetId } : {},
     status: ref.state, updatedAt: ref.updatedAt
   }
 }

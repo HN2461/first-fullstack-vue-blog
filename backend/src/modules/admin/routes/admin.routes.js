@@ -26,6 +26,8 @@ import { createProjectTimelineRecord, exportProjectTimelineRecords, importProjec
 import { getSettings, updateSettings } from '#modules/settings/services/setting.service.js'
 import { getHomeGallery, updateHomeGallery } from '#modules/settings/services/homeGallery.service.js'
 import { homeGallerySchema } from '#modules/settings/validators/homeGallery.validator.js'
+import { weatherGallerySchema } from '#modules/settings/validators/weatherGallery.validator.js'
+import { getWeatherGallery, updateWeatherGallery } from '#modules/settings/services/weatherGallery.service.js'
 import { getAdminDashboardContext, getAdminStats } from '#modules/dashboard/services/stats.service.js'
 import { getMediaFileExtension, isMediaExtensionAllowed, normalizeAllowedMediaExtensions } from '#modules/media/constants/mediaUpload.constants.js'
 import { batchDeleteTags, batchUpdateTagStatus, createTag, deleteTag, listTags, updateTag } from '#modules/content/services/tag.service.js'
@@ -933,6 +935,17 @@ adminRouter.delete('/announcements/:id', asyncHandler(async (req, res) => {
 
 adminRouter.get('/settings', requireSuperAdmin, asyncHandler(async (req, res) => {
   res.json(ok(await getSettings()))
+}))
+
+/** 读取全站天气风景，无参数，返回完整管理配置，非超级管理员返回 403。 */
+adminRouter.get('/settings/weather-gallery', requireSuperAdmin, asyncHandler(async (_req, res) => {
+  res.set('Cache-Control', 'no-store').json(ok(await getWeatherGallery(true)))
+}))
+
+/** 保存天气展示参数、图库和分组，返回最新配置，引用或参数不合法时拒绝保存。 */
+adminRouter.put('/settings/weather-gallery', requireSuperAdmin, asyncHandler(async (req, res) => {
+  const input = parseBody(weatherGallerySchema, req.body)
+  res.json(ok(await updateWeatherGallery(input, req.user), '天气背景配置已保存'))
 }))
 
 adminRouter.get('/settings/home-gallery', requireSuperAdmin, asyncHandler(async (_req, res) => {

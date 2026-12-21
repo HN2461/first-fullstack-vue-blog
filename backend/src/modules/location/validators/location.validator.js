@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { personalScenerySchema } from '#modules/settings/validators/weatherGallery.validator.js'
 
 const city = z.string().regex(/^[1-9]\d{5}$/, '城市编码不正确')
 export const optionalCity = z.union([city, z.literal('')]).optional()
@@ -15,5 +16,6 @@ export const weatherPreferenceSchema = z.object({
   motion: z.boolean(),
   tint: z.boolean(),
   sceneryChange: z.boolean().optional(),
+  scenery: personalScenerySchema.optional(),
   trips: z.boolean()
 }).strict()

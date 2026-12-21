@@ -2,6 +2,7 @@
   <section class="welcome-section" :class="{ sample: preview }">
     <div class="welcome-content" :class="{ scenic, enabled: prefs }">
       <WeatherScene v-if="scenic" :scene="scene" :motion="prefs.motion && !paused" />
+      <slot v-if="scenic" name="scenery" />
       <div class="welcome-text">
         <h1 :title="username">{{ greeting }}，{{ username || '管理员' }}</h1>
         <time>{{ dateLabel }} <span>{{ weekday }}</span></time>
@@ -45,7 +46,7 @@ const props = defineProps({
   action: { type: String, default: '天气详情' }, status: String
 })
 defineEmits(['detail'])
-const scenic = computed(() => Boolean(props.scene && props.prefs?.tint))
+const scenic = computed(() => Boolean(props.scene?.photo && props.prefs?.tint))
 const showTemperature = computed(() => props.prefs?.mode === 'temperature')
 const date = computed(() => new Date(props.now))
 const dateLabel = computed(() => date.value.getFullYear() + '年' + (date.value.getMonth() + 1) + '月' + date.value.getDate() + '日')
@@ -96,7 +97,8 @@ const greeting = computed(() => {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: 'intro weather' 'actions weather';
   align-content: center;
-  min-height: 140px;
+  min-height: 146px;
+  padding-block: 16px 32px;
 }
 .enabled .welcome-text { grid-area: intro; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 16px; }
 .enabled .welcome-actions { grid-area: actions; }
@@ -154,7 +156,8 @@ const greeting = computed(() => {
   .welcome-content { justify-content: center; text-align: center; padding: 16px 12px; }
   .enabled {
     grid-template-areas: 'intro weather' 'actions actions';
-    gap: 32px 6px;
+    gap: 42px 6px;
+    padding-block: 14px 16px;
     min-height: 184px;
     text-align: left;
   }
