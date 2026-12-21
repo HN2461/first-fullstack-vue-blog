@@ -204,14 +204,19 @@ body:has(.enterprise-admin-shell) {
 }
 
 .enterprise-topnav-actions .ant-btn.enterprise-icon-action {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 0;
+  border-radius: 6px;
   padding: 0;
   box-shadow: none;
+}
+
+.enterprise-topnav-actions .enterprise-icon-action > .anticon {
+  font-size: 18px;
 }
 
 .enterprise-topnav-actions .ant-btn-default,
@@ -244,7 +249,7 @@ body:has(.enterprise-admin-shell) {
   gap: 10px;
   border: 0;
   border-radius: 8px;
-  padding: 0 10px 0 6px;
+  padding: 0 12px 0 6px;
   color: var(--console-text);
   background: transparent;
   box-shadow: none;
@@ -261,7 +266,7 @@ body:has(.enterprise-admin-shell) {
   line-height: 32px;
 }
 
-.enterprise-profile-button span:not(.enterprise-avatar) {
+.enterprise-profile-button .enterprise-profile-copy {
   min-width: 0;
   display: grid;
   text-align: left;
@@ -277,7 +282,7 @@ body:has(.enterprise-admin-shell) {
 
 .enterprise-profile-button strong {
   color: var(--console-text);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 18px;
 }
@@ -286,67 +291,6 @@ body:has(.enterprise-admin-shell) {
   color: var(--console-text-secondary);
   font-size: 12px;
   line-height: 16px;
-}
-
-.enterprise-create-modal .ant-modal-body {
-  padding-top: 12px;
-}
-
-.enterprise-create-panel {
-  display: grid;
-  gap: 10px;
-}
-
-.enterprise-create-option {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
-  padding: 12px;
-  border: 1px solid var(--console-border);
-  border-radius: 8px;
-  background: var(--console-surface);
-  color: var(--console-text);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease;
-}
-
-.enterprise-create-option:hover {
-  border-color: var(--console-primary);
-  background: var(--console-surface-muted);
-}
-
-.enterprise-create-option__icon {
-  width: 40px;
-  height: 40px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  color: var(--console-primary);
-  background: color-mix(in srgb, var(--console-primary) 10%, transparent);
-}
-
-.enterprise-create-option strong,
-.enterprise-create-option small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.enterprise-create-option strong {
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.enterprise-create-option small {
-  margin-top: 2px;
-  color: var(--console-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
 }
 
 .enterprise-avatar,
@@ -1480,7 +1424,7 @@ body:has(.enterprise-admin-shell) {
 
   .enterprise-topnav-brand small,
   .enterprise-primary-menu,
-  .enterprise-profile-button span:not(.enterprise-avatar),
+  .enterprise-profile-button .enterprise-profile-copy,
   .enterprise-profile-button .anticon-down {
     display: none;
   }
@@ -1665,15 +1609,9 @@ body:has(.enterprise-admin-shell) {
   }
 }
 
-/* 320px 等极窄视口下，品牌区与右侧操作区没有足够空间并排放置。
- * 门户首页入口仍可从侧栏/菜单进入，因此在此断点收起该非核心图标，
- * 让品牌标题保持可读且不覆盖通知、更多和头像。 */
+/* 极窄视口优先保留独立日历、通知和头像，传输任务出现时允许品牌文字省略。 */
 @media (max-width: 360px) {
   :root[data-device='mobile'] {
-    .enterprise-topnav-actions .ant-btn.enterprise-topnav-home {
-      display: none !important;
-    }
-
     .enterprise-topnav-brand {
       gap: 6px;
       padding-inline: 4px;
@@ -1688,12 +1626,5 @@ body:has(.enterprise-admin-shell) {
       width: 36px;
       min-width: 36px;
     }
-  }
-}
-
-@media (max-width: 420px) {
-  /* 顶栏空间不足时收起门户入口，避免首页图标与品牌标题重叠。 */
-  .enterprise-topnav-actions .ant-btn.enterprise-topnav-home {
-    display: none !important;
   }
 }

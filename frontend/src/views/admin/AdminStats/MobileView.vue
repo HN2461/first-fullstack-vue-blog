@@ -13,25 +13,7 @@
     </a-alert>
 
     <!-- 欢迎区域 -->
-    <div class="welcome-section">
-      <div class="welcome-content">
-        <div class="welcome-text">
-          <h1>{{ greeting }}，{{ authStore.user?.username || '管理员' }}</h1>
-          <p>{{ todayFormatted }}</p>
-        </div>
-        <div class="welcome-actions">
-          <a-button v-if="canCreateArticle" type="primary" :loading="loading" @click="$router.push('/console/manage/articles/new')">
-            <template #icon><PlusOutlined /></template>
-            新建文章
-          </a-button>
-          <a-button @click="$router.push('/console/articles')">
-            <template #icon><BookOutlined /></template>
-            知识库
-          </a-button>
-          <ContinueReadingButton />
-        </div>
-      </div>
-    </div>
+    <slot name="welcome" :loading="loading" />
 
     <!-- 统计卡片 -->
     <div class="stats-grid">
@@ -379,7 +361,6 @@ import {
   WalletOutlined, UpOutlined, DownOutlined
 } from '@ant-design/icons-vue'
 import { useAuthStore } from '@/stores/auth'
-import ContinueReadingButton from '@/components/reading-history/ContinueReadingButton.vue'
 import { formatReleaseInfo } from '@/utils/releaseInfo'
 import { updateQuickActions } from '@/services/http'
 import {
@@ -452,23 +433,6 @@ const quickPalette = [
   ['#f5f5f5', '#666']
 ]
 
-const greeting = computed(() => {
-  const h = new Date().getHours()
-  if (h < 6) return '夜深了'
-  if (h < 9) return '早上好'
-  if (h < 12) return '上午好'
-  if (h < 14) return '中午好'
-  if (h < 17) return '下午好'
-  if (h < 22) return '晚上好'
-  return '夜深了'
-})
-
-const todayFormatted = computed(() => {
-  const d = new Date()
-  const w = ['日', '一', '二', '三', '四', '五', '六']
-  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 星期${w[d.getDay()]}`
-})
-
 const statCards = computed(() => [
   { label: '文章', value: stats.value.articleCount || 0, icon: FileTextOutlined, iconBg: '#e6f7ff', iconColor: '#1890ff', caption: Number.isFinite(stats.value.articleCreatedLast7Days) ? `近 7 天新增 ${stats.value.articleCreatedLast7Days} 篇` : '' },
   { label: '已发布', value: stats.value.publishedCount || 0, icon: FileDoneOutlined, iconBg: '#f6ffed', iconColor: '#52c41a' },
@@ -478,7 +442,6 @@ const statCards = computed(() => [
   { label: '媒体', value: stats.value.mediaCount || 0, icon: PictureOutlined, iconBg: '#e6fffb', iconColor: '#13c2c2' }
 ])
 
-const canCreateArticle = computed(() => authStore.canAccessPath('/console/manage/articles/new'))
 const canManageArticles = computed(() => authStore.canAccessPath('/console/manage/articles'))
 const canManageComments = computed(() => authStore.canAccessPath('/console/manage/comments'))
 const canManageMedia = computed(() => authStore.canAccessPath('/console/manage/media'))
@@ -858,54 +821,6 @@ watch(selectedQuickActionPages, (pages) => {
 
 .workbench-alert {
   margin-bottom: 16px;
-}
-
-/* 欢迎区 */
-.welcome-section {
-  border: 1px solid var(--console-border);
-  border-radius: 8px;
-  padding: 22px 28px;
-  margin-bottom: 20px;
-  background: var(--console-surface);
-}
-
-.welcome-content {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  text-align: center;
-}
-
-.welcome-text h1 {
-  color: var(--console-text);
-  font-size: 22px;
-  margin: 0 0 4px;
-  font-weight: 600;
-}
-
-.welcome-text p {
-  color: var(--console-text-secondary);
-  font-size: 13px;
-  margin: 0;
-}
-
-.welcome-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.welcome-actions .ant-btn {
-  border-radius: 8px;
-  height: 36px;
-}
-
-.welcome-actions .ant-btn-default {
-  border-color: var(--console-border-strong);
-  color: var(--console-text);
-  background: var(--console-surface);
 }
 
 /* 统计卡片 */
@@ -1503,20 +1418,6 @@ watch(selectedQuickActionPages, (pages) => {
 @media (max-width: 390px) {
   .content-card {
     padding: 14px;
-  }
-
-  .welcome-section {
-    padding: 18px 14px;
-  }
-
-  .welcome-actions {
-    width: 100%;
-  }
-
-  .welcome-actions .ant-btn {
-    flex: 1 1 calc(50% - 5px);
-    min-width: 0;
-    padding-inline: 8px;
   }
 }
 </style>

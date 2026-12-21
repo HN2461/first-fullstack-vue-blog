@@ -27,8 +27,12 @@
 <script setup>
 import { computed } from 'vue'
 import { sky } from './weather'
-const props = defineProps({ weather: String, time: String, size: { type: Number, default: 23 }, motion: Boolean })
-const kind = computed(() => sky(props.weather, props.time))
+const props = defineProps({ weather: String, time: String, night: Boolean, size: { type: Number, default: 23 }, motion: Boolean })
+const kind = computed(() => {
+  if (props.night && props.weather === '晴') return 'night'
+  if (props.night && props.weather === '多云') return 'cloud'
+  return sky(props.weather, props.time)
+})
 </script>
 
 <style scoped>
@@ -38,11 +42,11 @@ const kind = computed(() => sky(props.weather, props.time))
 .snow { color: #65aaca; }
 .fog { color: #8ca4a6; }
 @media (prefers-reduced-motion: no-preference) {
-  .moving .rays { transform-origin: center; animation: rays 35s linear infinite; }
+  .moving .rays { transform-origin: center; animation: rays 22s linear infinite; }
   .moving .drops { animation: fall 2s ease-in infinite; }
-  .moving .cloud-shape { animation: drift 6s ease-in-out infinite alternate; }
+  .moving .cloud-shape, .moving.wind path { animation: drift 3s ease-in-out infinite alternate; }
 }
 @keyframes rays { to { transform: rotate(360deg); } }
 @keyframes fall { 0% { transform: translateY(-3px); opacity: .2; } 45% { opacity: 1; } 100% { transform: translateY(3px); opacity: .3; } }
-@keyframes drift { to { transform: translateX(2px); } }
+@keyframes drift { from { transform: translateX(-2px); } to { transform: translateX(2px); } }
 </style>

@@ -223,7 +223,7 @@
               v-model="profileForm.themePreference"
               :site-default-theme="appStore.siteDefaultTheme"
             />
-            <WeatherPreference :value="profileForm.weather" />
+            <WeatherPreference v-if="authStore.canAccessPath('/console/weather-map')" :value="profileForm.weather" />
             <WorkspaceTabsPreference v-model="profileForm.consoleTabsEnabled" />
             <EntranceEffectSettings v-model:value="profileForm.entranceEffect" />
             <SiteEntrancePreference v-model:value="profileForm.closeSiteEntranceEffect" />
@@ -814,7 +814,12 @@ function handleCropCancel() {
   cropperSrc.value = ''
 }
 
-// 顶部可以直接更换常用城市，已打开的个人页不能再用旧城市覆盖它。
+// 顶栏会直接保存主题，已打开的个人信息表单也要同步，避免之后保存资料还原旧偏好。
+watch(() => appStore.userThemePreference, preference => {
+  profileForm.themePreference = preference
+})
+
+// 工作台和天气页可以直接更换常用城市，已打开的个人页不能再用旧城市覆盖它。
 watch(() => authStore.user?.weather?.city, city => {
   profileForm.weather.city = city || ''
 })
@@ -832,7 +837,7 @@ async function handleSaveProfile() {
       birthdayCalendar: profileForm.birthdayCalendar,
       closeBirthEffect: profileForm.closeBirthEffect,
       personalDates: profileForm.personalDates,
-      ...(activeTab.value === 'preferences' && { weather: profileForm.weather }),
+      ...(activeTab.value === 'preferences' && authStore.canAccessPath('/console/weather-map') && { weather: profileForm.weather }),
       closeSiteEntranceEffect: profileForm.closeSiteEntranceEffect,
       closeMajorFestivalEffect: profileForm.closeMajorFestivalEffect,
       consoleTabsEnabled: profileForm.consoleTabsEnabled,

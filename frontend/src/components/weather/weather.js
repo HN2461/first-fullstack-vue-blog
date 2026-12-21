@@ -1,6 +1,9 @@
+export const solarTermKey = Symbol('solarTerm')
+
 export function weatherPreferences(saved) {
   return {
     city: '', mode: 'icon', tint: true, motion: true, trips: true, ...saved,
+    sceneryChange: saved?.sceneryChange ?? saved?.motion !== false,
     favorites: [...(saved?.favorites || [])]
   }
 }
@@ -33,7 +36,7 @@ export function temperatureRange(day) {
 export function weatherTip(report, term = '') {
   const day = report.days.find(row => row.date === report.today)
   const tomorrow = report.days.find(row => Date.parse(row.date) - Date.parse(report.today) === 86400000)
-  const weather = report.live?.weather || day?.dayweather || ''
+  const weather = day?.dayweather || ''
   const drop = Number(day?.daytemp) - Number(tomorrow?.daytemp)
   const notes = []
   if (term) notes.push('今日' + term + (term.includes('雪') && weather.includes('雪') ? '，恰逢落雪。' :
@@ -51,5 +54,33 @@ export function routeUrl(from, to, mode) {
   const point = item => item.location + ',' + item.name.replaceAll(',', '，')
   return 'https://uri.amap.com/navigation?' + new URLSearchParams({
     from: point(from), to: point(to), mode, src: 'KnowledgeOS', callnative: '1'
+  })
+}
+
+/**
+ * 在用户打开天气面板后读取一次浏览器位置，不开启后台追踪。
+ * @param {Geolocation} geolocation 浏览器 Geolocation 能力。
+ * @returns {Promise<{longitude:number,latitude:number}>} 仅保留换算城市所需的坐标。
+ * @throws {Error} 浏览器不支持、用户拒绝、定位失败或超时。
+ */
+export function getBrowserPosition(geolocation = globalThis.navigator?.geolocation) {
+  if (!geolocation?.getCurrentPosition) {
+    return Promise.reject(Object.assign(new Error('此设备暂不支持浏览器定位'), { code: 'LOCATION_UNSUPPORTED' }))
+  }
+  return new Promise((resolve, reject) => {
+    geolocation.getCurrentPosition(({ coords }) => {
+      const longitude = Number(coords?.longitude)
+      const latitude = Number(coords?.latitude)
+      if (!Number.isFinite(longitude) || !Number.isFinite(latitude) ||
+          longitude < -180 || longitude > 180 || latitude < -90 || latitude > 90) {
+        reject(Object.assign(new Error('浏览器返回了无效坐标'), { code: 'INVALID_POSITION' }))
+        return
+      }
+      resolve({ longitude, latitude })
+    }, error => {
+      const reason = error?.code === 1 ? 'GEO_PERMISSION_DENIED'
+        : error?.code === 3 ? 'GEO_TIMEOUT' : 'GEO_POSITION_UNAVAILABLE'
+      reject(Object.assign(new Error('浏览器定位未完成'), { code: reason }))
+    }, { maximumAge: 30 * 60 * 1000, timeout: 8000, enableHighAccuracy: false })
   })
 }

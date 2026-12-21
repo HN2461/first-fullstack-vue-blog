@@ -10,7 +10,7 @@
     <template v-else-if="!compact">
       {{ error || (loading ? '正在查询目的地天气…' : (report?.city || destinationName) + ' · 暂无计划日预报') }}
     </template>
-    <router-link v-if="!compact && auth.canAccessPath('/console/tools')" :to="{ path: '/console/tools/route', query: { city } }">
+    <router-link v-if="!compact" :to="{ path: '/console/weather-map', query: { city, view: 'route' } }">
       规划路线
     </router-link>
   </span>
@@ -27,11 +27,11 @@ import { useWeather } from './useWeather'
 const props = defineProps({ city: String, date: String, compact: Boolean, canSuggest: Boolean, items: Array })
 defineEmits(['suggest'])
 const auth = useAuthStore()
-const enabled = computed(() => auth.user?.weather?.trips !== false)
+const enabled = computed(() => auth.canAccessPath('/console/weather-map') && auth.user?.weather?.trips !== false)
 const destinationName = ref('目的地')
 const { report, error, loading } = useWeather(computed(() => {
   if (!enabled.value) return ''
-  // 远期出行不会有精确预报，避免浪费实况配额。
+  // 远期出行没有可用的高德天气预报，避免无效请求。
   const delta = Date.parse(props.date) - Date.now()
   return delta > 4 * 86400000 || delta < -2 * 86400000 ? '' : props.city
 }))

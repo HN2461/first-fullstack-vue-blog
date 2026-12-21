@@ -8,13 +8,14 @@
 
   <Teleport v-if="countdownTargetReady" to="#festival-countdown-action">
     <FestivalCountdownPanel
-      v-if="schedule.length || history.length"
+      :load-state="calendarState"
       :schedule="schedule"
       :history="history"
       :solar-summary="solarSummary"
       :lunar-summary="lunarSummary"
       :active-festival="activeFestival"
       :atmosphere-enabled="festivalEnabled"
+      @retry="init"
       @select="openScheduleFestival"
       @toggle-atmosphere="toggleFestivalForDevice"
     />
@@ -85,8 +86,10 @@ const festivalEnabled = ref(false)
 const closedKey = ref('')
 const appliedFestivalClass = ref('')
 const countdownTargetReady = ref(false)
+const calendarState = ref('loading')
 const manualPreviewActive = ref(false)
 let initialized = false
+let calendarRequest = 0
 let activeCelebrationFinish = null
 let celebrationEffectToken = 0
 
@@ -217,15 +220,19 @@ async function closeBirthdayForever() {
   }
 }
 
-async function loadFestivalState() {
+async function loadFestivalState(request) {
   if (!authStore.isLoggedIn) return
   const state = await getFestivalEffectState()
-  serverDate.value = state.serverDate || getTodayKeyFromServer(state.serverTime)
+  if (request !== calendarRequest) return
+  const date = state.serverDate || getTodayKeyFromServer(state.serverTime)
   const birthdayOptions = {
     birthday: state.birthday,
     birthdayCalendar: state.birthdayCalendar || 'solar'
   }
-  const calendar = normalizeCalendar(state.calendar || await loadFestivalCalendar(serverDate.value))
+  const calendar = state.calendar ? normalizeCalendar(state.calendar) : await loadFestivalCalendar(date)
+  // 手动重试、修改个人日期和切换账号时，旧响应不得覆盖新日历。
+  if (request !== calendarRequest) return
+  serverDate.value = date
   activeFestival.value = selectPrimaryFestival(calendar.today)
   festivalEnabled.value = isFestivalEnabled()
   // 先保留当前年度完整数据，再由弹框内部滚动展示，避免生日等较晚节日被前置截断。
@@ -236,12 +243,15 @@ async function loadFestivalState() {
   history.value = [...calendar.history, ...birthdayHistory].sort((left, right) => right.daysUntil - left.daysUntil)
   solarSummary.value = getSolarSummary(serverDate.value)
   lunarSummary.value = getLunarSummary(serverDate.value)
+  // 日历已可阅读，后续庆祝动画或已读状态回写失败不应隐藏倒计时。
+  calendarState.value = 'ready'
 
   const birthdayFestival = schedule.value.find((item) => item.type === 'birthday' && item.daysUntil === 0)
   if (birthdayFestival && !state.closeBirthEffect && state.lastBirthEffectDate !== serverDate.value) {
     if (!hasShownCelebration(birthdayFestival.key)) {
       openCelebration(birthdayFestival)
       await updateFestivalEffectState('birth-shown')
+      if (request !== calendarRequest) return
     }
   }
 
@@ -275,15 +285,27 @@ function applyFestivalClass(nextClass, previousClass = '') {
 async function init() {
   if (initialized || !authStore.ready || !authStore.isLoggedIn) return
   initialized = true
+  const request = ++calendarRequest
+  if (calendarState.value !== 'ready') calendarState.value = 'loading'
   try {
-    await loadFestivalState()
+    await loadFestivalState(request)
   } catch (error) {
+    if (request !== calendarRequest) return
+    if (calendarState.value !== 'ready') {
+      calendarState.value = 'error'
+      initialized = false
+    }
     console.warn('节日氛围加载失败:', error)
   }
 }
 
 watch(() => authStore.ready, init, { immediate: true })
 watch(() => authStore.user?.id, () => {
+  calendarRequest += 1
+  activeFestival.value = null
+  calendarState.value = 'loading'
+  schedule.value = []
+  history.value = []
   initialized = false
   init()
 })
@@ -335,6 +357,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  calendarRequest += 1
   window.removeEventListener('effect-queue-change', handleEffectQueueChange)
   applyFestivalClass('', rootFestivalClass.value)
 })

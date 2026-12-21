@@ -2,16 +2,24 @@
   position: relative;
 }
 
-.festival-countdown__trigger::after {
+.festival-countdown__trigger--today::after {
   content: '';
   position: absolute;
-  top: 9px;
-  right: 9px;
+  top: 5px;
+  right: 5px;
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: var(--festival-countdown-accent, #1677ff);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--festival-countdown-accent, #1677ff) 18%, transparent);
+  background: var(--console-primary);
+  box-shadow: 0 0 0 2px var(--console-surface);
+}
+
+.festival-countdown__loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  color: var(--console-text-secondary);
 }
 
 .festival-countdown__panel {

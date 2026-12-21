@@ -9,12 +9,15 @@
       <a-select v-model:value="item.calendar" :options="calendarOptions" show-search option-filter-prop="label" :disabled="item.type === 'trip'" />
       <a-checkbox v-model:checked="item.repeatYearly" :disabled="item.type === 'trip'">每年提醒</a-checkbox>
       <a-button danger type="text" @click="removeItem(index)">删除</a-button>
-      <CityPicker v-if="item.type === 'trip'" v-model="item.destination" class="trip-city" placeholder="出行目的地（可选）" />
+      <CityPicker v-if="item.type === 'trip' && auth.canAccessPath('/console/weather-map')" v-model="item.destination" class="trip-city" placeholder="出行目的地（可选）" />
     </div>
   </section>
 </template>
 <script setup>
+import { useAuthStore } from '@/stores/auth'
 import CityPicker from '@/components/weather/CityPicker.vue'
+
+const auth = useAuthStore()
 
 function changeType(item) {
   if (item.type === 'trip') {
