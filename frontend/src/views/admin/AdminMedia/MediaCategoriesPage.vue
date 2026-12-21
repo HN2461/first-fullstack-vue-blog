@@ -101,7 +101,9 @@ onBeforeUnmount(() => { request++ })
 
 <style scoped>
 .media-categories-page {
-  height: 100%;
+  /* 控制台内容层只有最小高度，按可用视口限高才能让长目录在工作区内滚动。 */
+  height: var(--console-page-available-height);
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
 }

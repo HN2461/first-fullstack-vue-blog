@@ -281,8 +281,8 @@
 
       <template v-else-if="activeTopic === 'category'">
         <section class="media-guide__lead">
-          <strong>选择左侧目录查看详情，编辑或移动可调整名称与上级文件夹。</strong>
-          <p>文件夹最多三级，同级名称不能重复。仅本人可调整自建目录，含子目录时需要先整理子目录。系统分类由所属业务维护。</p>
+          <strong>自定义资源分类默认展开，选择文件夹后可查看详情或调整自己的目录。</strong>
+          <p>点击“系统资源分类”展开只读目录。搜索会临时展开匹配的路径，清空后恢复原来的展开状态。带锁的密码箱单独显示，查看文件需在媒体资产中验证密码。</p>
         </section>
 
         <section class="media-guide__section">

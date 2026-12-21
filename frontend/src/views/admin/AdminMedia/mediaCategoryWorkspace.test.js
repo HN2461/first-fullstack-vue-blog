@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h, nextTick } from 'vue'
+import { createApp, defineComponent, h, nextTick, reactive } from 'vue'
+import { Tree } from 'ant-design-vue'
 import MediaCategoryWorkspace from './MediaCategoryWorkspace.vue'
 
 let app
@@ -46,7 +47,7 @@ function createTreeStub() {
   })
 }
 
-function mountModal(props, handlers = {}) {
+function mountModal(props, handlers = {}, treeComponent = Tree) {
   emitted = handlers
   const passthrough = defineComponent({
     inheritAttrs: false,
@@ -76,6 +77,7 @@ function mountModal(props, handlers = {}) {
     render: () => h(MediaCategoryWorkspace, {
       ...props,
       onCreate: (value) => emitted.create?.(value),
+      onBrowse: (value) => emitted.browse?.(value),
       onUpdate: (id, value) => emitted.update?.(id, value),
       onDelete: (value) => emitted.delete?.(value)
     })
@@ -84,7 +86,8 @@ function mountModal(props, handlers = {}) {
   for (const name of ['a-tooltip', 'a-empty', 'a-form', 'a-form-item', 'a-tag', 'a-select', 'a-textarea']) app.component(name, passthrough)
   app.component('a-modal', modalStub)
   app.component('a-input', inputStub)
-  app.component('a-tree', createTreeStub())
+  // 分组、标题点击和受控展开使用真实树组件，只有视口尺寸测试需要截取传入参数。
+  app.component('a-tree', treeComponent)
   host = document.createElement('div')
   document.body.appendChild(host)
   app.mount(host)
@@ -98,6 +101,106 @@ afterEach(() => {
 })
 
 describe('分类管理工作区', () => {
+  const categories = [
+    { id: 'system', name: '文章封面', system: true, count: 5 },
+    { id: 'vault', name: '密码箱', owner: 'admin', builtinKey: 'vault' },
+    { id: 'other', name: '其他资料', owner: 'other', ownerName: '甲用户' },
+    { id: 'mine', name: '个人资料', owner: 'admin', childCount: 1 },
+    { id: 'child', name: '截图', owner: 'admin', parentId: 'mine' }
+  ]
+
+  async function search(value) {
+    const input = host.querySelector('input[aria-label="搜索文件夹"]')
+    input.value = value
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+  }
+
+  it('自定义分类优先展开，系统组只切换展开状态，真实系统分类只允许查看', async () => {
+    const browse = vi.fn()
+    mountModal({ currentUserId: 'admin', categories, canView: true }, { browse })
+    const tree = host.querySelector('.category-tree')
+    const detail = host.querySelector('.media-category-manager__detail-pane')
+    const systemGroup = tree.querySelector('.category-tree-group.is-system')
+    expect([...tree.querySelectorAll('strong')].map((title) => title.textContent)).toEqual([
+      '自定义资源分类', '个人资料', '其他资料', '系统资源分类', '密码箱'
+    ])
+    expect(tree.textContent).toContain('甲用户')
+    expect(tree.querySelector('[aria-label="在其他资料下新建子文件夹"]')).toBeNull()
+    expect(systemGroup.getAttribute('aria-expanded')).toBe('false')
+    tree.querySelector('[title="个人资料"]').click()
+    await nextTick()
+    expect(detail.textContent).toContain('编辑或移动')
+    systemGroup.click()
+    await nextTick()
+    expect(systemGroup.getAttribute('aria-expanded')).toBe('true')
+    expect(detail.textContent).toContain('个人资料')
+    expect(tree.querySelector('[aria-label="在文章封面下新建子文件夹"]')).toBeNull()
+    tree.querySelector('[title="文章封面"]').click()
+    await nextTick()
+    expect(detail.textContent).toContain('只读')
+    expect([...detail.querySelectorAll('button')].map((button) => button.textContent.trim())).toEqual(['查看资源'])
+    detail.querySelector('button').click()
+    expect(browse).toHaveBeenCalledWith(categories[0])
+    systemGroup.click()
+    await vi.waitFor(() => expect(tree.textContent).not.toContain('文章封面'))
+  })
+
+  it.each(['accessMode', 'builtinKey'])('通过 %s 识别独立密码箱，显示锁和密码保护标记，不能编辑或直接浏览', async (field) => {
+    const vault = { id: 'v', name: '密码箱', owner: 'admin', [field]: 'vault' }
+    mountModal({ currentUserId: 'admin', categories: [vault], canView: true })
+    const row = host.querySelector('.category-tree-row.is-vault')
+    expect(row.querySelector('.anticon-lock')).toBeTruthy()
+    expect(row.textContent).toContain('密码保护')
+    expect(row.querySelector('button')).toBeNull()
+    row.click()
+    await nextTick()
+    const detail = host.querySelector('.media-category-manager__detail-pane')
+    expect(detail.querySelector('.anticon-lock')).toBeTruthy()
+    expect(detail.textContent).toContain('密码保护')
+    expect(detail.querySelector('button')).toBeNull()
+  })
+
+  it('搜索临时展开命中路径，清空时恢复原来的目录展开状态', async () => {
+    mountModal({ currentUserId: 'admin', categories })
+    const pane = host.querySelector('.category-tree-pane')
+    pane.querySelector('.category-tree-group.is-custom').click()
+    await vi.waitFor(() => expect(pane.textContent).not.toContain('个人资料'))
+    await search('封面')
+    expect(pane.textContent).toContain('文章封面')
+    expect(pane.textContent).not.toContain('密码箱')
+    await search('个人资料 / 截图')
+    expect(pane.textContent).toContain('个人资料')
+    expect(pane.textContent).toContain('截图')
+    await search('不存在的路径')
+    expect(pane.textContent).toContain('没有匹配的文件夹')
+    pane.querySelector('.category-tree-empty button').click()
+    await nextTick()
+    expect(pane.textContent).toContain('自定义资源分类')
+    expect(pane.textContent).not.toContain('个人资料')
+    expect(pane.textContent).not.toContain('文章封面')
+    expect(pane.textContent).toContain('密码箱')
+  })
+
+  it('新建后展开曾收起的个人目录并定位到真实分类，分组不进入保存路径', async () => {
+    const props = reactive({ currentUserId: 'admin', categories, saveVersion: 0 })
+    const create = vi.fn()
+    mountModal(props, { create })
+    host.querySelector('[aria-label="在个人资料下新建子文件夹"]').click()
+    await nextTick()
+    const input = host.querySelector('input[placeholder="输入文件夹名称"]')
+    input.value = '草图'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    host.querySelector('.category-tree-group.is-custom').click()
+    await nextTick()
+    host.querySelector('.media-category-manager__actions button:last-child').click()
+    expect(create).toHaveBeenCalledWith({ name: '草图', description: '', parentId: 'mine' })
+    props.categories = [...categories, { id: 'new', parentId: 'mine', name: '草图', owner: 'admin' }]
+    props.saveVersion++
+    await vi.waitFor(() => expect(host.querySelector('.ant-tree-node-selected')?.textContent).toContain('草图'))
+    expect(host.querySelector('.media-category-manager__selected-title').textContent).toContain('个人资料 / 草图')
+  })
+
   it('从当前目录进入时直接创建子文件夹并显示完整父目录路径', () => {
     const root = { id: '111111111111111111111111', name: '项目资料', owner: 'admin', count: 0, childCount: 1 }
     const parent = { id: '222222222222222222222222', name: '博客系统', owner: 'admin', parentId: root.id, count: 0 }
@@ -159,6 +262,38 @@ describe('分类管理工作区', () => {
     expect(host.textContent).toContain('位置：项目资料')
   })
 
+  it('长目录在树内滚动，搜索栏和详情不跟随滚动，清空无结果搜索后仍按可用高度显示', async () => {
+    vi.stubGlobal('ResizeObserver', undefined)
+    const folders = Array.from({ length: 40 }, (_, i) => ({
+      id: String(i + 1), name: `目录${i + 1}`, owner: 'admin'
+    }))
+    mountModal({ currentUserId: 'admin', categories: folders })
+    const viewport = host.querySelector('.media-category-manager__tree-scroll')
+    const detail = host.querySelector('.media-category-manager__detail-pane')
+    Object.defineProperty(viewport, 'clientHeight', { configurable: true, value: 180 })
+    window.dispatchEvent(new Event('resize'))
+    await nextTick()
+
+    const holder = viewport.querySelector('.ant-tree-list-holder')
+    expect(holder.style.maxHeight).toBe('180px')
+    expect(viewport.querySelector('input[aria-label="搜索文件夹"]')).toBeNull()
+    expect(viewport.querySelector('[title="目录40"]')).toBeNull()
+    detail.scrollTop = 60
+    holder.scrollTop = 36 * 36
+    holder.dispatchEvent(new Event('scroll'))
+    await nextTick()
+    expect(viewport.querySelector('[title="目录40"]')).toBeTruthy()
+    expect(detail.scrollTop).toBe(60)
+    viewport.querySelector('[title="目录40"]').click()
+    await nextTick()
+    expect(detail.scrollTop).toBe(0)
+    expect(detail.textContent).toContain('目录40')
+
+    await search('无匹配目录')
+    await search('')
+    expect(viewport.querySelector('.ant-tree-list-holder').style.maxHeight).toBe('180px')
+  })
+
   it('将左侧树的可用高度传给树组件作为内部滚动视口', async () => {
     let onResize
     vi.stubGlobal('ResizeObserver', class {
@@ -177,7 +312,7 @@ describe('分类管理工作区', () => {
       categories: [{ id: 'folder', name: '项目资料', owner: 'admin' }],
       saveVersion: 0,
       submitting: false
-    })
+    }, {}, createTreeStub())
     const scrollElement = host.querySelector('.media-category-manager__tree-scroll')
     Object.defineProperty(scrollElement, 'clientHeight', { configurable: true, value: 280 })
 

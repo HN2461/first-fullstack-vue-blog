@@ -1,77 +1,29 @@
 <template>
   <div class="media-category-manager">
-    <aside class="media-category-manager__tree-pane">
-      <div class="media-category-manager__tree-header">
-        <div>
-          <strong>资源分类</strong>
-          <a-tooltip title="查看文件夹规则">
-            <a-button type="text" size="small" aria-label="查看文件夹规则" @click="emit('guide')">
-              <template #icon><QuestionCircleOutlined /></template>
-            </a-button>
-          </a-tooltip>
-          <span>{{ categories.length }} 个位置</span>
-        </div>
-        <a-tooltip title="新建顶层文件夹">
-          <a-button type="primary" size="small" aria-label="新建顶层文件夹" @click="startCreate()">
-            <template #icon><PlusOutlined /></template>
-          </a-button>
-        </a-tooltip>
-      </div>
-      <a-input v-model:value="keyword" allow-clear placeholder="搜索文件夹名称或路径" aria-label="搜索文件夹" />
-      <a-empty v-if="!categoryTree.length && keyword.trim()" description="没有匹配的文件夹，请更换关键词" />
-      <a-empty v-else-if="!categoryTree.length" class="media-category-manager__empty" description="暂无文件夹" />
-      <div v-else ref="treeScrollElement" class="media-category-manager__tree-scroll">
-        <a-tree
-          class="media-category-manager__tree"
-          block-node
-          :height="treeHeight || undefined"
-          :item-height="36"
-          :tree-data="categoryTree"
-          :field-names="{ title: 'name', key: 'id', children: 'children' }"
-          :selected-keys="selectedCategoryId ? [selectedCategoryId] : []"
-          :expanded-keys="expandedCategoryIds"
-          :auto-expand-parent="true"
-          :show-line="{ showLeafIcon: false }"
-          @expand="expandedCategoryIds = $event"
-          @select="selectCategory"
-        >
-          <template #title="{ id, name, owner, system, virtual, accessMode, builtinKey, count }">
-            <div class="media-category-manager__tree-node">
-              <div class="media-category-manager__tree-node-main">
-                <LockOutlined v-if="isVault({ accessMode, builtinKey })" />
-                <FolderOutlined v-else-if="system || virtual" />
-                <FolderOpenOutlined v-else />
-                <strong :title="name">{{ name }}</strong>
-                <span v-if="system" class="media-category-manager__tree-badge">系统</span>
-                <span v-else-if="virtual" class="media-category-manager__tree-badge">待归档</span>
-              </div>
-              <div class="media-category-manager__tree-node-actions">
-                <span class="media-category-manager__tree-count">{{ count || 0 }}</span>
-                <a-tooltip v-if="canCreateChild({ id, owner, system, virtual, accessMode, builtinKey })" title="新建子文件夹">
-                  <a-button
-                    class="media-category-manager__tree-add"
-                    type="text"
-                    size="small"
-                    :aria-label="`在${name}下新建子文件夹`"
-                    @click.stop="startCreate(id)"
-                  >
-                    <template #icon><PlusOutlined /></template>
-                  </a-button>
-                </a-tooltip>
-              </div>
-            </div>
-          </template>
-        </a-tree>
-      </div>
-    </aside>
+    <MediaCategoryTree
+      ref="categoryTree"
+      :categories="categories"
+      :current-user-id="currentUserId"
+      :selected-id="selectedCategoryId"
+      :can-create-child="canCreateChild"
+      @select="selectCategory"
+      @create="startCreate"
+      @guide="emit('guide')"
+    />
 
-    <section class="media-category-manager__detail-pane" :class="{ 'is-form': formMode }">
+    <section
+      ref="detailPane"
+      class="media-category-manager__detail-pane"
+      :class="{ 'is-form': formMode }"
+      aria-label="文件夹详情"
+      tabindex="0"
+    >
       <template v-if="formMode">
         <div class="media-category-manager__detail-header">
           <div>
             <strong>{{ formMode === 'edit' ? '编辑文件夹' : (draft.parentId ? '新建子文件夹' : '新建顶层文件夹') }}</strong>
             <span v-if="draft.parentId">位置：{{ draftParentPath }} · 最多三级</span>
-            <span v-else>将在根目录新建文件夹</span>
+            <span v-else>{{ formMode === 'edit' ? '位置：根目录' : '将在根目录新建文件夹' }}</span>
           </div>
           <a-button size="small" @click="cancelForm">返回</a-button>
         </div>
@@ -104,28 +56,30 @@
 
       <template v-else-if="selectedCategory">
         <div class="media-category-manager__detail-header">
-          <div class="media-category-manager__selected-title">
-            <LockOutlined v-if="isVault(selectedCategory)" />
-            <FolderOpenOutlined v-else />
+          <div class="media-category-manager__selected-title" :class="'is-' + selectedKind">
+            <LockOutlined v-if="selectedKind === 'vault'" aria-hidden="true" />
+            <SettingOutlined v-else-if="selectedKind === 'system'" aria-hidden="true" />
+            <FolderOpenOutlined v-else aria-hidden="true" />
             <div>
               <strong>{{ selectedCategory.name }}</strong>
-              <span>{{ getMediaCategoryPath(selectedCategory, categories) }}</span>
+              <span v-if="selectedCategory.parentId">{{ getMediaCategoryPath(selectedCategory, categories) }}</span>
             </div>
           </div>
-          <a-tag v-if="selectedCategory.system" :bordered="false" color="blue">系统文件夹</a-tag>
-          <a-tag v-else-if="isVault(selectedCategory)" :bordered="false" color="orange">密码保护</a-tag>
+          <a-tag v-if="selectedKind === 'vault'" class="media-category-manager__vault-badge" :bordered="false">密码保护</a-tag>
           <a-tag v-else-if="selectedCategory.virtual" :bordered="false" color="orange">待归档</a-tag>
+          <a-tag v-else-if="selectedKind === 'system'" :bordered="false">系统分类 · 只读</a-tag>
+          <a-tag v-else :bordered="false" color="blue">自定义分类</a-tag>
         </div>
         <p class="media-category-manager__description">
-          {{ selectedCategory.description || (selectedCategory.system ? '由对应业务上传和维护。' : '个人资源文件夹。') }}
+          {{ selectedCategory.description || defaultDescription[selectedKind] }}
         </p>
         <dl class="media-category-manager__stats">
           <div><dt>资源</dt><dd>{{ selectedCategory.count || 0 }}</dd></div>
-          <div><dt>子文件夹</dt><dd>{{ selectedCategory.childCount || 0 }}</dd></div>
+          <div v-if="selectedKind === 'custom'"><dt>子文件夹</dt><dd>{{ selectedCategory.childCount || 0 }}</dd></div>
           <div v-if="selectedCategory.ownerName"><dt>所属用户</dt><dd>{{ selectedCategory.ownerName }}</dd></div>
         </dl>
         <div class="media-category-manager__detail-actions">
-          <a-button v-if="canView && !selectedCategory.virtual && !isVault(selectedCategory)" @click="emit('browse', selectedCategory)">
+          <a-button v-if="canView && !selectedCategory.virtual && selectedKind !== 'vault'" @click="emit('browse', selectedCategory)">
             查看资源
           </a-button>
           <a-button v-if="canCreateChild(selectedCategory)" @click="startCreate(selectedCategory.id)">
@@ -161,7 +115,7 @@
       <div v-else class="media-category-manager__welcome">
         <FolderOpenOutlined />
         <strong>管理个人文件夹</strong>
-        <span>从左侧选择文件夹查看内容，或新建顶层文件夹。</span>
+        <span>选择文件夹查看详情，或新建顶层文件夹。</span>
         <a-button type="primary" @click="startCreate()">
           <template #icon><PlusOutlined /></template>
           新建顶层文件夹
@@ -169,11 +123,10 @@
       </div>
     </section>
   </div>
-
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import {
   DeleteOutlined,
@@ -182,9 +135,11 @@ import {
   FolderOutlined,
   LockOutlined,
   PlusOutlined,
-  QuestionCircleOutlined
+  SettingOutlined
 } from '@ant-design/icons-vue'
+import MediaCategoryTree from './MediaCategoryTree.vue'
 import {
+  getMediaCategoryKind,
   getMediaCategoryParentOptions,
   getMediaCategoryPath
 } from './mediaCategoryOptions'
@@ -200,43 +155,21 @@ const props = defineProps({
 
 const emit = defineEmits(['browse', 'create', 'update', 'delete', 'guide'])
 const selectedCategoryId = ref('')
-const expandedCategoryIds = ref([])
-const treeScrollElement = ref(null)
-const treeHeight = ref(0)
+const categoryTree = ref(null)
+const detailPane = ref(null)
 const formMode = ref('')
 const editingCategoryId = ref('')
 const draft = ref({ name: '', description: '', parentId: null })
 const pendingSave = ref(null)
-let treeResizeObserver
-
-const keyword = ref('')
-const children = computed(() => props.categories.filter((item) => String(item.parentId || '') === selectedCategoryId.value && item.parentId))
-const categoryTree = computed(() => {
-  const term = keyword.value.trim().toLowerCase()
-  if (!term) return buildCategoryTree(props.categories)
-  // 搜索保留命中项的祖先，便于辨认不同路径下的同名文件夹。
-  const byId = new Map(props.categories.map((item) => [String(item.id), item]))
-  const visible = new Set()
-  for (const item of props.categories) {
-    if (!getMediaCategoryPath(item, props.categories).toLowerCase().includes(term)) continue
-    let current = item
-    while (current && !visible.has(current)) {
-      visible.add(current)
-      current = byId.get(String(current.parentId))
-    }
-  }
-  return buildCategoryTree(props.categories.filter((item) => visible.has(item)))
-})
-watch(keyword, (value) => {
-  if (value.trim()) expandedCategoryIds.value = props.categories.filter(hasChildren).map((item) => String(item.id))
-})
-
-function selectChild(id) {
-  keyword.value = ''
-  selectCategory([id])
-  expandAncestors(id)
+const defaultDescription = {
+  custom: '个人资源文件夹。',
+  system: '由对应业务上传和维护。',
+  vault: '需要本人验证密码后才能访问的私有资源空间。'
 }
+
+const children = computed(() => props.categories.filter((item) => String(item.parentId || '') === selectedCategoryId.value && item.parentId))
 const selectedCategory = computed(() => props.categories.find((item) => String(item.id) === selectedCategoryId.value) || null)
+const selectedKind = computed(() => getMediaCategoryKind(selectedCategory.value))
 const parentOptions = computed(() => getMediaCategoryParentOptions(
   props.categories,
   props.currentUserId,
@@ -250,58 +183,32 @@ const draftParentPath = computed(() => {
   return parent ? getMediaCategoryPath(parent, props.categories) : '根目录'
 })
 
-function updateTreeHeight() {
-  treeHeight.value = Math.floor(treeScrollElement.value?.clientHeight || 0)
+// 从很长的子目录列表切换到新详情或表单时，避免沿用上一个目录的滚动位置。
+watch([selectedCategoryId, formMode], () => {
+  if (detailPane.value) detailPane.value.scrollTop = 0
+})
+
+function selectChild(id) {
+  selectCategory(id)
+  categoryTree.value?.reveal(id)
 }
-
-function observeTreeContainer() {
-  if (!treeScrollElement.value) return
-  updateTreeHeight()
-
-  if (typeof ResizeObserver !== 'undefined' && !treeResizeObserver) {
-    treeResizeObserver = new ResizeObserver(updateTreeHeight)
-    treeResizeObserver.observe(treeScrollElement.value)
-  }
-}
-
-onMounted(() => {
-  observeTreeContainer()
-  if (typeof ResizeObserver === 'undefined') window.addEventListener('resize', updateTreeHeight)
-})
-
-onBeforeUnmount(() => {
-  treeResizeObserver?.disconnect()
-  window.removeEventListener('resize', updateTreeHeight)
-})
-
-watch(() => categoryTree.value.length, async (count) => {
-  if (!count) {
-    treeResizeObserver?.disconnect()
-    treeResizeObserver = null
-    return
-  }
-  await nextTick()
-  observeTreeContainer()
-})
 
 watch(() => props.initialParentId, (parentId) => {
   selectedCategoryId.value = String(parentId || '')
   if (parentId) startCreate(parentId)
   else cancelForm()
-  if (parentId) expandAncestors(parentId)
 }, { immediate: true })
 
 watch(() => props.saveVersion, (value, previous) => {
   if (value === previous || !pendingSave.value) return
   const saved = pendingSave.value
-  keyword.value = ''
   const category = saved.id
     ? props.categories.find((item) => String(item.id) === saved.id)
     : props.categories.find((item) => item.name === saved.name &&
       String(item.parentId || '') === String(saved.parentId || '') &&
       String(item.owner || '') === String(props.currentUserId))
   selectedCategoryId.value = String(category?.id || saved.parentId || '')
-  if (category) expandAncestors(category.id)
+  categoryTree.value?.reveal(selectedCategoryId.value)
   pendingSave.value = null
   cancelForm()
 })
@@ -310,39 +217,12 @@ watch(() => props.categories, () => {
   if (selectedCategoryId.value && !selectedCategory.value && !formMode.value) selectedCategoryId.value = ''
 })
 
-function buildCategoryTree(categories) {
-  const nodes = categories.map((item) => ({ ...item, children: [] }))
-  const nodeById = new Map(nodes.map((item) => [String(item.id), item]))
-  const roots = []
-  for (const node of nodes) {
-    const parent = node.parentId ? nodeById.get(String(node.parentId)) : null
-    if (parent) parent.children.push(node)
-    else roots.push(node)
-  }
-  return roots
-}
-
-function expandAncestors(id) {
-  const categoryById = new Map(props.categories.map((item) => [String(item.id), item]))
-  const ancestors = []
-  let current = categoryById.get(String(id || ''))
-  while (current?.parentId && categoryById.has(String(current.parentId))) {
-    ancestors.push(String(current.parentId))
-    current = categoryById.get(String(current.parentId))
-  }
-  expandedCategoryIds.value = [...new Set([...expandedCategoryIds.value, ...ancestors])]
-}
-
-function isVault(category) {
-  return category?.accessMode === 'vault' || category?.builtinKey === 'vault'
-}
-
 function hasChildren(category) {
   return props.categories.some((item) => String(item.parentId || '') === String(category.id))
 }
 
 function canEdit(category) {
-  return Boolean(category?.id) && !category.virtual && !category.system && !isVault(category) &&
+  return Boolean(category?.id) && !category.virtual && getMediaCategoryKind(category) === 'custom' &&
     String(category.owner || '') === String(props.currentUserId)
 }
 
@@ -354,9 +234,9 @@ function canDelete(category) {
   return canEdit(category) && !hasChildren(category)
 }
 
-function selectCategory(keys) {
+function selectCategory(id) {
   if (formMode.value || props.submitting) return
-  selectedCategoryId.value = String(keys[0] || '')
+  selectedCategoryId.value = String(id || '')
   resetDraft()
 }
 
@@ -371,7 +251,7 @@ function startCreate(parentId = '') {
   selectedCategoryId.value = nextParentId
   resetDraft(nextParentId || null)
   formMode.value = 'create'
-  if (nextParentId) expandAncestors(nextParentId)
+  if (nextParentId) categoryTree.value?.reveal(nextParentId)
 }
 
 function startEdit(category) {
@@ -389,7 +269,7 @@ function startEdit(category) {
 function updateParent(value) {
   draft.value.parentId = value || null
   selectedCategoryId.value = String(value || '')
-  if (value) expandAncestors(value)
+  if (value) categoryTree.value?.reveal(value)
 }
 
 function resetDraft(parentId = null) {
@@ -449,145 +329,18 @@ function submitForm() {
 }
 
 .media-category-manager {
+  /* 浅色主题的强调色用于图标时偏亮，混入当前主题正文色保证密码箱标记清晰。 */
+  --category-vault-ink: color-mix(in srgb, var(--accent-color) 45%, var(--console-text));
+  --category-vault-bg: color-mix(in srgb, var(--accent-color) 12%, transparent);
   display: grid;
   height: 100%;
   min-height: 0;
-  grid-template-columns: minmax(250px, 0.78fr) minmax(0, 1.22fr);
+  grid-template-columns: clamp(280px, 34%, 420px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   overflow: hidden;
   border: 1px solid var(--console-border);
   border-radius: 8px;
   background: var(--console-surface);
-}
-
-.media-category-manager__tree-pane {
-  display: flex;
-  min-width: 0;
-  min-height: 0;
-  flex-direction: column;
-  overflow: hidden;
-  border-right: 1px solid var(--console-border);
-  padding: 10px;
-  background: var(--console-surface-muted);
-}
-
-.media-category-manager__tree-header {
-  display: flex;
-  min-height: 36px;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 0 4px 8px;
-}
-
-.media-category-manager__tree-header > div {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-}
-
-.media-category-manager__tree-header strong {
-  color: var(--console-text);
-  font-size: 14px;
-}
-
-.media-category-manager__tree-header span {
-  color: var(--console-text-secondary);
-  font-size: 12px;
-}
-
-.media-category-manager__tree {
-  display: block;
-  width: 100%;
-}
-
-.media-category-manager__tree-scroll {
-  min-height: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
-}
-
-.media-category-manager__tree :deep(.ant-tree-treenode) {
-  width: 100%;
-}
-
-.media-category-manager__tree :deep(.ant-tree-node-content-wrapper) {
-  min-height: 34px;
-  overflow: hidden;
-  border-radius: 6px;
-}
-
-.media-category-manager__tree :deep(.ant-tree-node-content-wrapper:hover) {
-  background: var(--console-surface-hover);
-}
-
-.media-category-manager__tree :deep(.ant-tree-node-selected) {
-  background: var(--console-primary-soft) !important;
-}
-
-.media-category-manager__tree-node,
-.media-category-manager__tree-node-main {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-}
-
-.media-category-manager__tree-node {
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.media-category-manager__tree-node-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex: 0 0 auto;
-}
-
-.media-category-manager__tree-node-main {
-  gap: 7px;
-}
-
-.media-category-manager__tree-node-main > .anticon {
-  flex: 0 0 auto;
-  color: var(--console-text-secondary);
-}
-
-.media-category-manager__tree-node-main strong {
-  overflow: hidden;
-  color: var(--console-text);
-  font-size: 13px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.media-category-manager__tree-badge,
-.media-category-manager__tree-count {
-  flex: 0 0 auto;
-  color: var(--console-text-secondary);
-  font-size: 11px;
-}
-
-.media-category-manager__tree-count {
-  font-variant-numeric: tabular-nums;
-}
-
-.media-category-manager__tree-add {
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
-  color: var(--console-primary-strong);
-}
-
-.media-category-manager__tree-add:hover {
-  background: var(--console-primary-soft);
-}
-
-.media-category-manager__empty {
-  margin: auto 0;
-  color: var(--console-text-secondary);
 }
 
 .media-category-manager__detail-pane {
@@ -596,9 +349,19 @@ function submitForm() {
   min-height: 0;
   flex-direction: column;
   overflow-y: auto;
-  padding: 22px 24px;
+  overscroll-behavior-y: contain;
+  padding: 20px 24px;
   background: var(--console-surface);
   scrollbar-width: thin;
+}
+
+.media-category-manager__detail-pane:focus-visible {
+  outline: 2px solid var(--console-primary);
+  outline-offset: -2px;
+}
+
+.media-category-manager__detail-pane > * {
+  flex-shrink: 0;
 }
 
 .media-category-manager__detail-header {
@@ -621,6 +384,24 @@ function submitForm() {
   font-size: 18px;
 }
 
+.media-category-manager__selected-title.is-system > .anticon {
+  color: var(--console-text-secondary);
+}
+
+.media-category-manager__selected-title.is-vault > .anticon {
+  color: var(--category-vault-ink);
+}
+
+.media-category-manager__detail-header > .ant-tag {
+  flex: none;
+  margin-inline-end: 0;
+}
+
+.media-category-manager__detail-header > .media-category-manager__vault-badge {
+  color: var(--category-vault-ink);
+  background: var(--category-vault-bg);
+}
+
 .media-category-manager__selected-title > div,
 .media-category-manager__detail-header > div:not(.media-category-manager__selected-title) {
   display: grid;
@@ -635,7 +416,8 @@ function submitForm() {
   font-weight: 600;
 }
 
-.media-category-manager__detail-header span {
+.media-category-manager__detail-header > div > span:not(.anticon),
+.media-category-manager__selected-title > div > span {
   overflow-wrap: anywhere;
   color: var(--console-text-secondary);
   font-size: 12px;
@@ -660,7 +442,9 @@ function submitForm() {
 
 .media-category-manager__stats > div {
   display: grid;
-  min-width: 100px;
+  min-width: min(100%, 100px);
+  max-width: 100%;
+  overflow-wrap: anywhere;
   gap: 4px;
   padding: 2px 16px;
   border-right: 1px solid var(--console-border);
@@ -690,6 +474,7 @@ function submitForm() {
 .media-category-manager__detail-actions,
 .media-category-manager__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -702,8 +487,7 @@ function submitForm() {
 
 .media-category-manager__welcome {
   display: flex;
-  min-height: 0;
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -746,42 +530,10 @@ function submitForm() {
   justify-content: flex-end;
 }
 
-.dark-theme .media-category-manager__tree-pane {
-  border-color: var(--console-border);
-}
-
-.dark-theme .media-category-manager__tree :deep(.ant-tree-node-content-wrapper.ant-tree-node-selected) {
-  background: var(--console-primary-soft) !important;
-}
-
-.dark-theme .media-category-manager__tree-node-main strong,
-.dark-theme .media-category-manager__detail-header strong,
-.dark-theme .media-category-manager__stats dd,
-.dark-theme .media-category-manager__welcome strong {
-  color: var(--console-text);
-}
-
-.dark-theme .media-category-manager__tree-badge,
-.dark-theme .media-category-manager__tree-count,
-.dark-theme .media-category-manager__detail-header span,
-.dark-theme .media-category-manager__description,
-.dark-theme .media-category-manager__hint,
-.dark-theme .media-category-manager__stats dt,
-.dark-theme .media-category-manager__welcome span,
-.dark-theme .media-category-manager__empty {
-  color: var(--console-text-secondary);
-}
-
 @media (max-width: 768px) {
   .media-category-manager {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 38%) minmax(0, 1fr);
-  }
-
-  .media-category-manager__tree-pane {
-    border-right: 0;
-    border-bottom: 1px solid var(--console-border);
-    padding: 8px;
+    grid-template-rows: clamp(144px, 40%, 320px) minmax(0, 1fr);
   }
 
   .media-category-manager__detail-pane {
@@ -791,13 +543,6 @@ function submitForm() {
   .media-category-manager__stats > div {
     min-width: 84px;
     padding-inline: 10px;
-  }
-}
-
-@media (max-width: 480px) {
-  .media-category-manager__detail-actions,
-  .media-category-manager__actions {
-    flex-wrap: wrap;
   }
 }
 </style>

@@ -3,6 +3,17 @@ const SYSTEM_CATEGORY_NAMES = ['用户头像', '简历照片', '讨论附件', '
 const MAX_CATEGORY_DEPTH = 3
 
 /**
+ * 统一分类树和详情区的类型标识，密码箱独立显示，避免按文件夹名称误判。
+ * @param {object} category 接口返回的分类。
+ * @returns {'vault'|'system'|'custom'} 展示类型，不参与目录路径或权限计算。
+ * @throws {Error} 不执行外部操作，缺少分类标识时按普通自定义分类展示。
+ */
+export function getMediaCategoryKind(category) {
+  if (category?.accessMode === 'vault' || category?.builtinKey === 'vault') return 'vault'
+  return category?.system ? 'system' : 'custom'
+}
+
+/**
  * 返回分类的完整目录路径，平面列表和历史虚拟分类仍显示原名称。
  * @param {object} category 当前分类。
  * @param {Array<object>} categories 当前账号可见的分类集合。
