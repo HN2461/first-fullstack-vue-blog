@@ -1,91 +1,87 @@
 <template>
-  <a-modal
-    :open="open"
-    title="上传限制"
-    :confirm-loading="submitting"
-    ok-text="保存限制"
-    cancel-text="取消"
-    centered
-    width="640px"
-    :body-style="{ maxHeight: '72vh', overflow: 'hidden' }"
-    @update:open="emit('update:open', $event)"
-    @cancel="handleCancel"
-    @ok="handleSubmit"
-  >
-    <div class="media-upload-settings">
-      <a-alert
-        class="media-upload-settings__alert"
-        type="warning"
-        show-icon
-        message="网关上限需要大于这里的容量，并预留 multipart 请求开销；否则大文件会在进入后端前返回 413。"
-      />
+  <div class="media-upload-settings">
+    <a-alert
+      class="media-upload-settings__alert"
+      type="warning"
+      show-icon
+      message="网关上限需要大于这里的容量，并预留 multipart 请求开销；否则大文件会在进入后端前返回 413。"
+    />
 
-      <a-form layout="vertical">
-        <a-form-item label="单次最大上传文件数量">
-          <a-input-number
-            v-model:value="draft.mediaMaxFilesPerUpload"
-            :min="1"
-            :max="20"
-            style="width: 100%"
-          />
+    <a-form layout="vertical">
+      <a-form-item label="单次最大上传文件数量">
+        <a-input-number
+          v-model:value="draft.mediaMaxFilesPerUpload"
+          :min="1"
+          :max="20"
+          style="width: 100%"
+        />
+      </a-form-item>
+
+      <a-form-item label="单文件上传最大容量（MB）">
+        <a-input-number
+          v-model:value="draft.mediaMaxFileSizeMB"
+          :min="1"
+          :max="1024"
+          style="width: 100%"
+        />
+        <div class="media-upload-settings__note">
+          当前应用层最高 1024MB；大文件上传耗时取决于网络速度，上传面板会显示进度、速度和预计剩余时间。
+        </div>
+      </a-form-item>
+
+      <a-form-item label="上传公开素材时预生成缩略图">
+        <a-switch v-model:checked="draft.mediaPrebuildThumbnail" />
+        <span class="media-upload-settings__note"> 关闭时按需生成，修改参数不重写已有缓存。</span>
+      </a-form-item>
+      <div class="settings-grid">
+        <a-form-item v-for="field in fields" :key="field.key" :label="field.label">
+          <a-input-number v-model:value="draft[field.key]" :min="field.min" :max="field.max" :precision="0" style="width: 100%" />
         </a-form-item>
-
-        <a-form-item label="单文件上传最大容量（MB）">
-          <a-input-number
-            v-model:value="draft.mediaMaxFileSizeMB"
-            :min="1"
-            :max="1024"
-            style="width: 100%"
-          />
-          <div class="media-upload-settings__note">
-            当前应用层最高 1024MB；大文件上传耗时取决于网络速度，上传面板会显示进度、速度和预计剩余时间。
+      </div>
+      <a-form-item label="允许上传的文件扩展名">
+        <div class="media-upload-settings__section-heading">
+          <div>
+            <strong>扩展名分组</strong>
+            <span>按资源类型选择允许写入媒体库的文件格式。</span>
           </div>
-        </a-form-item>
+        </div>
+        <div class="media-upload-settings__toolbar">
+          <a-button size="small" @click="selectAllExtensions">全选</a-button>
+          <a-button size="small" @click="selectCoreExtensions">仅常用资源</a-button>
+        </div>
 
-        <a-form-item label="允许上传的文件扩展名">
-          <div class="media-upload-settings__section-heading">
-            <div>
-              <strong>扩展名分组</strong>
-              <span>按资源类型选择允许写入媒体库的文件格式。</span>
+        <div class="media-upload-settings__groups">
+          <section
+            v-for="group in MEDIA_EXTENSION_GROUPS"
+            :key="group.key"
+            class="media-upload-settings__group"
+          >
+            <div class="media-upload-settings__group-title">
+              <span>{{ group.label }}</span>
+              <a-checkbox
+                :checked="isGroupSelected(group)"
+                :indeterminate="isGroupIndeterminate(group)"
+                @change="toggleGroup(group, $event.target.checked)"
+              >
+                整组
+              </a-checkbox>
             </div>
-          </div>
-          <div class="media-upload-settings__toolbar">
-            <a-button size="small" @click="selectAllExtensions">全选</a-button>
-            <a-button size="small" @click="selectCoreExtensions">仅常用资源</a-button>
-          </div>
-
-          <div class="media-upload-settings__groups">
-            <section
-              v-for="group in MEDIA_EXTENSION_GROUPS"
-              :key="group.key"
-              class="media-upload-settings__group"
-            >
-              <div class="media-upload-settings__group-title">
-                <span>{{ group.label }}</span>
-                <a-checkbox
-                  :checked="isGroupSelected(group)"
-                  :indeterminate="isGroupIndeterminate(group)"
-                  @change="toggleGroup(group, $event.target.checked)"
-                >
-                  整组
-                </a-checkbox>
-              </div>
-              <div class="media-upload-settings__extension-list">
-                <a-checkbox
-                  v-for="extension in group.extensions"
-                  :key="extension"
-                  :checked="draft.mediaAllowedExtensions.includes(extension)"
-                  @change="toggleExtension(extension, $event.target.checked)"
-                >
-                  {{ extension }}
-                </a-checkbox>
-              </div>
-            </section>
-          </div>
-        </a-form-item>
-      </a-form>
-    </div>
-  </a-modal>
+            <div class="media-upload-settings__extension-list">
+              <a-checkbox
+                v-for="extension in group.extensions"
+                :key="extension"
+                :checked="draft.mediaAllowedExtensions.includes(extension)"
+                @change="toggleExtension(extension, $event.target.checked)"
+              >
+                {{ extension }}
+              </a-checkbox>
+            </div>
+          </section>
+        </div>
+      </a-form-item>
+      <a-button type="primary" :loading="submitting" @click="handleSubmit">保存上传限制</a-button>
+    </a-form>
+  </div>
 </template>
 
 <script setup>
@@ -99,6 +95,7 @@ import {
 const CORE_EXTENSION_GROUPS = new Set(['image', 'document', 'code', 'archive', 'media'])
 
 const props = defineProps({
+  maxConcurrent: { type: Number, required: true },
   open: {
     type: Boolean,
     default: false
@@ -114,6 +111,13 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['update:open', 'submit'])
+const fields = [
+  { key: 'mediaThumbnailSize', label: '新缩略图最大边长（像素）', min: 128, max: 1280 },
+  { key: 'mediaThumbnailQuality', label: '新缩略图质量（40–95）', min: 40, max: 95 },
+  { key: 'mediaConcurrency', label: '服务器并发上传请求数', min: 1, max: Math.min(20, props.maxConcurrent) },
+  { key: 'mediaRetryCount', label: '分片网络重试次数', min: 0, max: 5 },
+  { key: 'mediaSessionHours', label: '新分片任务闲置有效期（小时）', min: 1, max: 168 }
+]
 
 const draft = reactive({
   mediaMaxFilesPerUpload: 5,
@@ -125,6 +129,8 @@ watch(
   () => [props.open, props.value],
   ([visible]) => {
     if (!visible) return
+    draft.mediaPrebuildThumbnail = props.value.mediaPrebuildThumbnail === true
+    for (const field of fields) draft[field.key] = props.value[field.key]
     draft.mediaMaxFilesPerUpload = Number(props.value?.mediaMaxFilesPerUpload) || 5
     draft.mediaMaxFileSizeMB = Number(props.value?.mediaMaxFileSizeMB) || 20
     draft.mediaAllowedExtensions = normalizeAllowedMediaExtensions(props.value?.mediaAllowedExtensions)
@@ -173,15 +179,13 @@ function selectCoreExtensions() {
     .flatMap((group) => group.extensions)
 }
 
-function handleCancel() {
-  emit('update:open', false)
-}
-
 function handleSubmit() {
   emit('submit', {
+    ...Object.fromEntries(fields.map(({ key }) => [key, draft[key]])),
+    mediaPrebuildThumbnail: draft.mediaPrebuildThumbnail,
     mediaMaxFilesPerUpload: Number(draft.mediaMaxFilesPerUpload),
     mediaMaxFileSizeMB: Number(draft.mediaMaxFileSizeMB),
-    mediaAllowedExtensions: normalizeAllowedMediaExtensions(draft.mediaAllowedExtensions)
+    mediaAllowedExtensions: [...draft.mediaAllowedExtensions]
   })
 }
 </script>
@@ -191,16 +195,8 @@ function handleSubmit() {
   margin-bottom: 16px;
 }
 
-.media-upload-settings {
-  max-height: min(62vh, 560px);
-  overflow-y: auto;
-  padding-right: 2px;
-  scrollbar-width: none;
-}
-
-.media-upload-settings::-webkit-scrollbar {
-  display: none;
-}
+.media-upload-settings { max-width: 960px; }
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 0 16px; }
 
 .media-upload-settings__note {
   margin-top: 8px;

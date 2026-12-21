@@ -1,95 +1,112 @@
 <template>
-  <a-modal
-    :open="open"
-    title="媒体回收站"
-    :footer="null"
-    width="820px"
-    :body-style="{ maxHeight: '72vh', paddingBottom: '16px' }"
-    @update:open="emit('update:open', $event)"
-    @cancel="handleCancel"
-  >
-    <div class="media-trash">
-      <BlogTable
-        ref="tableRef"
-        :api-fn="loadTrash"
-        :columns="columns"
-        :auto-load="open"
-        :page-size="10"
-        :page-sizes="['10', '20', '50']"
-        :scroll="{ x: 720 }"
-        :row-selection="trashRowSelection"
-        height="min(58vh, 520px)"
-        empty-text="回收站暂无媒体资源"
-        @selection-change="handleSelectionChange"
-      >
-        <template #toolbar>
-          <div class="media-trash__toolbar">
-            <div class="media-trash__context">
-              <div>
-                <strong>回收站资源</strong>
-                <span>普通删除保留数据库记录；彻底删除将同步移除服务器文件。</span>
-              </div>
-              <a-tag v-if="selectedTrashKeys.length" :bordered="false" color="blue">
-                已选择 {{ selectedTrashKeys.length }} 个
-              </a-tag>
-            </div>
-            <a-space wrap>
-              <a-button
-                size="small"
-                :disabled="selectedTrashKeys.length === 0"
-                @click="handleBatchRestoreTrash"
-              >
-                <template #icon><ReloadOutlined /></template>
-                批量恢复
-              </a-button>
-              <a-button
-                size="small"
-                danger
-                :disabled="selectedTrashKeys.length === 0"
-                @click="handleBatchPermanentDelete"
-              >
-                <template #icon><DeleteOutlined /></template>
-                批量彻底删除
-              </a-button>
-              <a-button size="small" danger :disabled="trashTotal === 0" @click="handleEmptyTrash">
-                <template #icon><DeleteOutlined /></template>
-                清空回收站
-              </a-button>
-            </a-space>
+  <div class="media-trash">
+    <BlogTable
+      ref="tableRef"
+      :api-fn="loadTrash"
+      :columns="columns"
+      :auto-load="open"
+      :page-size="10"
+      :page-sizes="['10', '20', '50']"
+      :scroll="{ x: 950 }"
+      :row-selection="trashRowSelection"
+      height="100%"
+      :params="filters"
+      empty-text="回收站暂无媒体资源"
+      @selection-change="handleSelectionChange"
+    >
+      <template #toolbar>
+        <div class="media-trash__toolbar">
+          <div class="media-trash__context">
+            <strong>资源回收站</strong>
+            <a-tooltip title="仅展示有权恢复的资源。密码箱需先在媒体资产验证，验证到期自动隐藏。清空仅处理普通范围。">
+              <QuestionCircleOutlined aria-label="查看回收站规则" />
+            </a-tooltip>
+            <span>{{ trashTotal }} 个 · {{ formatFileSize(bytes) }}</span>
+            <a-tag v-if="vaultUnlocked" color="orange">含本人密码箱</a-tag>
+            <a-tag v-if="selectedTrashKeys.length" :bordered="false" color="blue">
+              已选择 {{ selectedTrashKeys.length }} 个
+            </a-tag>
+          </div>
+          <a-space wrap>
+            <a-button
+              size="small"
+              :disabled="selectedTrashKeys.length === 0"
+              @click="handleBatchRestoreTrash"
+            >
+              <template #icon><ReloadOutlined /></template>
+              批量恢复
+            </a-button>
+            <a-button
+              size="small"
+              danger
+              :disabled="selectedTrashKeys.length === 0"
+              @click="handleBatchPermanentDelete"
+            >
+              <template #icon><DeleteOutlined /></template>
+              批量彻底删除
+            </a-button>
+            <a-button v-if="!filtered" size="small" danger :disabled="trashTotal === 0" @click="handleEmptyTrash">
+              <template #icon><DeleteOutlined /></template>
+              清空普通资源
+            </a-button>
+          </a-space>
+        </div>
+        <div class="trash-filters">
+          <a-input-search v-model:value="keyword" allow-clear placeholder="搜索文件名或分类" />
+          <a-input v-model:value="category" allow-clear placeholder="原分类名称" />
+          <a-select v-model:value="fileClass" show-search option-filter-prop="label" allow-clear placeholder="文件类型" :options="types" />
+          <ResponsiveDateRange v-model:value="range" :placeholder="['删除开始日期','结束日期']" />
+          <a-select v-model:value="sort" show-search option-filter-prop="label" :options="sorts" />
+          <a-button v-if="filtered" type="link" @click="reset">重置全部</a-button>
+        </div>
+      </template>
+      <template #empty>
+        <div role="status">
+          <DeleteOutlined />
+          <p>{{ filtered ? '没有匹配结果，请调整筛选条件' : '回收站为空，删除的资源可在此恢复' }}</p>
+          <a-button v-if="filtered" @click="reset">清除筛选</a-button>
+        </div>
+      </template>
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'asset'">
+          <div class="media-trash-file">
+            <a-button type="link" size="small" :title="record.originalName" @click="detail = record">{{ record.originalName }}</a-button>
+            <a-tag v-if="record.missingFolder" color="orange">原分类已移除</a-tag>
+            <span>{{ record.categoryPath || record.category || '未分类' }} · {{ formatFileSize(record.size) }}</span>
           </div>
         </template>
-
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'asset'">
-            <div class="media-trash-file">
-              <strong>{{ record.originalName }}</strong>
-              <span>{{ record.categoryPath || record.category || '未分类' }} · {{ formatFileSize(record.size) }}</span>
-            </div>
-          </template>
-          <template v-else-if="column.key === 'deletedAt'">
-            <span class="media-time">{{ formatDate(record.deletedAt) }}</span>
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <a-space size="small">
-              <a-button type="link" size="small" @click="handleRestoreTrash(record)">
-                <template #icon><ReloadOutlined /></template>
-                恢复
-              </a-button>
-              <a-button type="link" size="small" danger @click="handlePermanentDelete(record)">
-                <template #icon><DeleteOutlined /></template>
-                彻底删除
-              </a-button>
-            </a-space>
-          </template>
+        <template v-else-if="column.key === 'deletedAt'">
+          <span class="media-time">{{ formatDate(record.deletedAt) }}</span>
         </template>
-      </BlogTable>
-    </div>
+        <template v-else-if="column.key === 'action'">
+          <a-space size="small">
+            <a-button type="link" size="small" @click="handleRestoreTrash(record)">
+              <template #icon><ReloadOutlined /></template>
+              恢复
+            </a-button>
+            <a-button type="link" size="small" danger @click="handlePermanentDelete(record)">
+              <template #icon><DeleteOutlined /></template>
+              彻底删除
+            </a-button>
+          </a-space>
+        </template>
+      </template>
+    </BlogTable>
+  </div>
+  <a-modal :open="Boolean(detail)" title="已删除资源详情" :footer="null" :body-style="{ maxHeight: '62vh', overflowY: 'auto', overflowWrap: 'anywhere' }" @cancel="detail = null">
+    <template v-if="detail">
+      <p>{{ detail.originalName }} · {{ formatFileSize(detail.size) }}</p>
+      <p>原分类　{{ detail.categoryPath }}</p>
+      <p>删除人　{{ detail.deletedByName }}　{{ formatDate(detail.deletedAt) }}</p>
+      <p>删除原因　{{ detail.deletionReason }}</p>
+    </template>
   </a-modal>
 </template>
 
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { DeleteOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import ResponsiveDateRange from '@/components/ResponsiveDateRange.vue'
+import { DeleteOutlined, ReloadOutlined, QuestionCircleOutlined } from '@ant-design/icons-vue'
 import BlogTable from '@/components/BlogTable.vue'
 import {
   batchPermanentDeleteAdminMedia,
@@ -112,6 +129,29 @@ const emit = defineEmits(['update:open', 'changed'])
 const tableRef = ref(null)
 const selectedTrashKeys = ref([])
 const trashTotal = ref(0)
+const bytes = ref(0)
+const detail = ref(null)
+const keyword = ref('')
+const category = ref('')
+const range = ref()
+const fileClass = ref()
+const sort = ref('time')
+const types = Object.entries({ image: '图片', code: '代码', document: '文档', archive: '压缩包', other: '其他' }).map(([value, label]) => ({ value, label }))
+const sorts = [{ label: '最近删除', value: 'time' }, { label: '最大文件', value: 'size' }]
+const filtered = computed(() => Boolean(keyword.value || category.value || range.value?.length || fileClass.value))
+const filters = computed(() => ({
+  keyword: keyword.value.trim() || undefined, category: category.value.trim() || undefined,
+  start: range.value?.[0]?.startOf('day').toISOString(), end: range.value?.[1]?.endOf('day').toISOString(),
+  fileClass: fileClass.value, sort: sort.value
+}))
+
+function reset() {
+  keyword.value = ''
+  category.value = ''
+  range.value = undefined
+  fileClass.value = undefined
+  sort.value = 'time'
+}
 let requestVersion = 0
 let latestTask = Promise.resolve({ items: [], total: 0 })
 let disposed = false
@@ -123,7 +163,13 @@ const columns = [
     title: '文件',
     key: 'asset',
     width: 300,
-    fixed: 'left'
+    ellipsis: true
+  },
+  {
+    title: '删除人', dataIndex: 'deletedByName', key: 'deletedByName', width: 125, ellipsis: true
+  },
+  {
+    title: '删除原因', dataIndex: 'deletionReason', key: 'deletionReason', width: 160, ellipsis: true
   },
   {
     title: '删除时间',
@@ -164,6 +210,7 @@ function loadTrash(params = {}) {
   const task = listTrashMedia({ ...params, workspace: props.vaultUnlocked ? 'all' : 'folders' }).then((result) => {
     if (disposed || !props.open) return { items: [], total: 0 }
     if (current !== requestVersion) return latestTask
+    bytes.value = result.bytes || 0
     trashTotal.value = result.total || 0
     return result
   }).catch((error) => {
@@ -176,17 +223,13 @@ function loadTrash(params = {}) {
 }
 
 onUnmounted(() => {
+  cancelConfirmations()
   disposed = true
   requestVersion += 1
 })
 
 function handleSelectionChange(keys) {
   selectedTrashKeys.value = keys
-}
-
-function handleCancel() {
-  selectedTrashKeys.value = []
-  emit('update:open', false)
 }
 
 function refreshTrash(resetPage = false) {
@@ -213,7 +256,7 @@ function handleTrashConflict(error) {
 function handleRestoreTrash(record) {
   confirmAction({
     title: '恢复媒体文件',
-    content: `确认恢复「${record.originalName}」到媒体库？`,
+    content: `确认恢复「${record.originalName}」到媒体库？${record.missingFolder ? '原目录不存在，自建素材将归入上传人的未分类。' : ''}`,
     okText: '恢复',
     async onOk() {
       await runAction(() => restoreAdminMedia(record.id), {
@@ -295,12 +338,12 @@ function handleBatchPermanentDelete() {
 function handleEmptyTrash() {
   confirmAction({
     title: '清空媒体回收站',
-    content: '清空后会批量删除回收站内媒体的数据库记录和服务器磁盘文件，无法恢复。',
+    content: '清空当前账号可管理的普通回收站资源将永久删除文件，无法恢复。密码箱未包含在内。',
     okText: '清空回收站',
     okType: 'danger',
     async onOk() {
       await runAction(() => emptyMediaTrash(), {
-        successMessage: '媒体回收站已清空',
+        successMessage: '普通资源已清空',
         errorMessage: '清空回收站失败',
         onError: handleTrashConflict,
         onSuccess: () => {
@@ -325,11 +368,14 @@ function formatDate(value) {
 </script>
 
 <style scoped>
-.media-trash {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
+.media-trash { height: 100%; min-height: 0; overflow: hidden; }
+.trash-filters { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; margin-top: 8px; }
+.trash-filters > * { width: 145px; max-width: 100%; }
+.trash-filters > :first-child { width: 210px; }
+.trash-filters > :nth-child(4) { width: 265px; }
+.media-trash-file .ant-btn { height: auto; padding: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.media-trash :deep(.blog-table__toolbar-left) { flex-wrap: wrap; }
+.media-trash :deep(.blog-table__toolbar) { max-height: 40%; overflow-y: auto; }
 
 .media-trash__toolbar {
   display: flex;
@@ -343,6 +389,7 @@ function formatDate(value) {
 
 .media-trash__context {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   min-width: 240px;

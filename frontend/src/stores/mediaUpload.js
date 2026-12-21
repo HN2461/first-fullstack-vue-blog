@@ -144,6 +144,7 @@ export const useMediaUploadStore = defineStore('mediaUpload', () => {
           task.error = ''
           try {
             const result = await uploadMediaFile(task.file, task, {
+              retries: rules.value.retries,
               category: categoryName.value, categoryId: categoryId.value, signal,
               onProgress: (loaded) => {
                 task.loaded = loaded

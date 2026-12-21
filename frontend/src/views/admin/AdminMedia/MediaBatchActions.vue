@@ -14,6 +14,10 @@
         <template #overlay>
           <a-menu class="media-action-menu" @click="handleMenuClick">
             <a-menu-item-group title="组织管理">
+              <a-menu-item v-if="renameGroup" key="rename" :disabled="moveDisabled || shareDisabled">
+                <EditOutlined />
+                <span>批量重命名</span>
+              </a-menu-item>
               <a-menu-item key="move" :disabled="moveDisabled" :title="moveDisabled ? '选择中包含业务维护文件' : ''">
                 <SwapOutlined />
                 <span>迁移分类</span>
@@ -41,10 +45,12 @@
 </template>
 
 <script setup>
+import { inject } from 'vue'
 import {
   CloseOutlined,
   DeleteOutlined,
   DownloadOutlined,
+  EditOutlined,
   DownOutlined,
   ShareAltOutlined,
   SwapOutlined
@@ -64,9 +70,11 @@ const props = defineProps({
   }
 })
 
+const renameGroup = inject('renameGroup', null)
 const emit = defineEmits(['download', 'move', 'share', 'delete', 'clear'])
 
 function handleMenuClick({ key }) {
+  if (key === 'rename') return renameGroup?.()
   if ((key === 'move' && props.moveDisabled) || (key === 'share' && props.shareDisabled)) return
   emit(key)
 }

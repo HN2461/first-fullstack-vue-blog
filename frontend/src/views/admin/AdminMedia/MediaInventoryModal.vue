@@ -1,22 +1,13 @@
 <template>
-  <a-modal
-    :open="open"
-    width="960px"
-    :body-style="{ display: 'flex', flexDirection: 'column', maxHeight: '72dvh', overflow: 'hidden' }"
-    @update:open="emit('update:open', $event)"
-    @cancel="emit('update:open', false)"
-  >
-    <template #title>
-      <div class="media-inventory__modal-title">
-        <span>扫描未登记资源</span>
-        <a-tooltip title="查看扫描规则">
-          <a-button type="text" size="small" aria-label="查看扫描未登记资源说明" @click="guideVisible = true">
-            <template #icon><QuestionCircleOutlined /></template>
-          </a-button>
-        </a-tooltip>
-      </div>
-    </template>
-
+  <section class="inventory-panel">
+    <div class="media-inventory__modal-title">
+      <span>扫描未登记资源</span>
+      <a-tooltip title="查看扫描规则">
+        <a-button type="text" size="small" aria-label="查看扫描未登记资源说明" @click="guideVisible = true">
+          <template #icon><QuestionCircleOutlined /></template>
+        </a-button>
+      </a-tooltip>
+    </div>
     <div class="media-inventory">
       <div class="media-inventory__toolbar">
         <a-input-search
@@ -36,6 +27,9 @@
           option-filter-prop="label"
           @change="reload"
         />
+        <a-select v-model:value="source" show-search option-filter-prop="label" allow-clear class="media-inventory__type" placeholder="来源目录" :options="sources" @change="reload" />
+        <a-select v-model:value="protection" show-search option-filter-prop="label" allow-clear class="media-inventory__type" placeholder="保护状态"
+          :options="[{ value: 'protected', label: '受保护' }, { value: 'registerable', label: '可登记' }]" @change="reload" />
         <a-checkbox v-model:checked="suspectOnly" @change="reload">
           只看疑似测试资源
         </a-checkbox>
@@ -43,6 +37,7 @@
           <template #icon><ReloadOutlined /></template>
           重新扫描
         </a-button>
+        <a-button v-if="filtered" type="link" @click="resetFilters">重置全部</a-button>
       </div>
 
       <div class="media-inventory__summary">
@@ -58,13 +53,22 @@
         <span>已选择 {{ selectedRowKeys.length }} 个资源</span>
         <a-space>
           <a-button size="small" @click="clearSelection">取消选择</a-button>
-          <a-button type="primary" size="small" :loading="registering" @click="registerSelected">
-            登记选中
-          </a-button>
+          <a-popconfirm title="仅登记已确认由本人上传的文件，归属未知或属于其他成员时请取消。" ok-text="确认属于本人并登记" @confirm="registerSelected">
+            <a-button type="primary" size="small" :loading="registering">登记选中</a-button>
+          </a-popconfirm>
         </a-space>
       </div>
 
-      <MediaInventoryList
+      <a-alert v-if="scanError" type="error" :message="scanError" show-icon>
+        <template #action><a-button size="small" @click="reload">重试</a-button></template>
+      </a-alert>
+      <div v-else-if="!loading && !items.length" class="report-empty" role="status">
+        <FolderOpenOutlined />
+        <strong>{{ filtered ? '没有匹配结果' : '未发现未登记资源' }}</strong>
+        <span>{{ filtered ? '请更换目录、名称或状态。' : '需要核对新文件时可重新扫描。' }}</span>
+        <a-button v-if="filtered" @click="resetFilters">清除筛选</a-button>
+      </div>
+      <MediaInventoryList v-else
         :items="items"
         :loading="loading"
         :selected-keys="selectedRowKeys"
@@ -87,44 +91,41 @@
       />
     </div>
 
-    <template #footer>
-      <div class="media-inventory__footer">
-        <a-button @click="emit('update:open', false)">关闭</a-button>
-        <a-popconfirm
-          title="将删除所有疑似测试且未登记的上传文件，此操作不可恢复。"
-          ok-text="确认清空"
-          cancel-text="取消"
-          ok-type="danger"
-          @confirm="clearSuspected"
-        >
-          <a-button danger :disabled="suspectedCount === 0" :loading="clearing">
-            清空疑似测试资源
-          </a-button>
-        </a-popconfirm>
-        <a-popconfirm
-          title="只会清理 avatars/ 目录中未登记且当前没有任何业务引用的头像；仍被账号资料使用的头像会跳过。此操作不可恢复。"
-          ok-text="清理旧头像"
-          cancel-text="取消"
-          ok-type="danger"
-          @confirm="clearUnreferencedAvatars"
-        >
-          <a-button danger :disabled="pageState.unreferencedAvatarCount === 0" :loading="clearingAvatars">
-            清理未引用旧头像
-          </a-button>
-        </a-popconfirm>
-        <a-popconfirm
-          title="将当前筛选下的全部未登记文件纳入媒体库？"
-          ok-text="登记全部"
-          cancel-text="取消"
-          @confirm="registerAll"
-        >
-          <a-button type="primary" :disabled="pageState.registerableCount === 0" :loading="registering">
-            登记当前全部
-          </a-button>
-        </a-popconfirm>
-      </div>
-    </template>
-  </a-modal>
+    <div class="media-inventory__footer">
+      <a-popconfirm
+        title="清理当前筛选范围内疑似测试且未登记的上传文件？受保护文件会跳过，此操作无法恢复。"
+        ok-text="确认清空"
+        cancel-text="取消"
+        ok-type="danger"
+        @confirm="clearSuspected"
+      >
+        <a-button danger :disabled="!canAct || suspectedCount === 0" :loading="clearing">
+          清空疑似测试资源
+        </a-button>
+      </a-popconfirm>
+      <a-popconfirm
+        title="只会清理 avatars/ 目录中未登记且当前没有任何业务引用的头像；仍被账号资料使用的头像会跳过。此操作不可恢复。"
+        ok-text="清理旧头像"
+        cancel-text="取消"
+        ok-type="danger"
+        @confirm="clearUnreferencedAvatars"
+      >
+        <a-button danger :disabled="!canAct || pageState.unreferencedAvatarCount === 0" :loading="clearingAvatars">
+          清理未引用旧头像
+        </a-button>
+      </a-popconfirm>
+      <a-popconfirm
+        title="将当前筛选下可登记文件全部登记到本人名下？有任何未知归属或他人文件时请取消，改用逐项确认。"
+        ok-text="确认全部属于本人"
+        cancel-text="取消"
+        @confirm="registerAll"
+      >
+        <a-button type="primary" :disabled="!canAct || pageState.registerableCount === 0" :loading="registering">
+          登记当前全部
+        </a-button>
+      </a-popconfirm>
+    </div>
+  </section>
 
   <MediaInventoryDetailModal v-model:open="detailVisible" :record="detailRecord" />
   <MediaGuideModal v-model:open="guideVisible" topic="inventory" />
@@ -133,7 +134,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
-import { QuestionCircleOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import { FolderOpenOutlined, QuestionCircleOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import { clearSuspectedUntrackedAdminMedia, clearUnreferencedAvatarAdminMedia, listUnregisteredAdminMedia, registerUntrackedAdminMedia } from '@/services/admin'
 import MediaInventoryDetailModal from './MediaInventoryDetailModal.vue'
 import MediaGuideModal from './MediaGuideModal.vue'
@@ -146,12 +147,19 @@ const props = defineProps({
 const emit = defineEmits(['update:open', 'changed'])
 
 const loading = ref(false)
+const scanError = ref('')
 const registering = ref(false)
 const clearing = ref(false)
 const clearingAvatars = ref(false)
 const keyword = ref('')
 const fileClass = ref(undefined)
 const suspectOnly = ref(false)
+const protection = ref()
+const source = ref()
+const sources = Object.entries({
+  avatar: '用户头像', resume: '简历照片', discussion: '讨论附件', articleSnapshot: '文章快照',
+  media: '媒体上传', test: '测试目录', upload: '其他目录', protectedFeedback: '意见反馈', protectedVault: '历史受保护目录'
+}).map(([value, label]) => ({ value, label }))
 const items = ref([])
 const selectedRowKeys = ref([])
 let scanVersion = 0
@@ -170,6 +178,20 @@ const pageState = ref({
 })
 
 const suspectedCount = computed(() => pageState.value.suspectedTestCount)
+// 输入框内的关键词可能还没有提交，批量操作只能作用于屏幕上已核对的搜索范围。
+const scannedKeyword = ref('')
+const canAct = computed(() => !loading.value && !scanError.value && !registering.value && !clearing.value &&
+  !clearingAvatars.value && keyword.value === scannedKeyword.value)
+const filtered = computed(() => Boolean(source.value || protection.value || keyword.value || fileClass.value || suspectOnly.value))
+
+function resetFilters() {
+  keyword.value = ''
+  fileClass.value = undefined
+  suspectOnly.value = false
+  protection.value = undefined
+  source.value = undefined
+  reload()
+}
 
 const fileClassOptions = [
   { label: '图片', value: 'image' },
@@ -189,7 +211,8 @@ watch(
       loading.value = false
       clearSelection()
     }
-  }
+  },
+  { immediate: true }
 )
 
 async function reload() {
@@ -199,11 +222,14 @@ async function reload() {
 
 async function loadItems() {
   // 批量登记只处理当前页，翻页或重新筛选后不能保留上一页的选择和迟到结果。
+  scanError.value = ''
   const current = ++scanVersion
+  const submittedKeyword = keyword.value
   clearSelection()
   loading.value = true
   try {
     const result = await listUnregisteredAdminMedia({
+      source: source.value, protection: protection.value,
       page: pageState.value.current,
       pageSize: pageState.value.pageSize,
       keyword: keyword.value || undefined,
@@ -211,6 +237,7 @@ async function loadItems() {
       suspectOnly: suspectOnly.value || undefined
     })
     if (current !== scanVersion || !props.open) return
+    scannedKeyword.value = submittedKeyword
     const lastPage = Math.max(1, Math.ceil(result.total / pageState.value.pageSize))
     if (pageState.value.current > lastPage) {
       pageState.value.current = lastPage
@@ -225,7 +252,10 @@ async function loadItems() {
     totalSize.value = result.totalSize || 0
   } catch (error) {
     if (current !== scanVersion || !props.open) return
-    message.error(error.message || '未登记资源扫描失败')
+    scanError.value = error.message || '未登记资源扫描失败'
+    items.value = []
+    Object.assign(pageState.value, { total: 0, registerableCount: 0, unreferencedAvatarCount: 0, suspectedTestCount: 0, protectedCount: 0 })
+    totalSize.value = 0
   } finally {
     if (current === scanVersion) loading.value = false
   }
@@ -292,8 +322,10 @@ async function registerSelected() {
 }
 
 async function registerAll() {
+  if (!canAct.value) return
   await registerResources({
     mode: 'all',
+    source: source.value, protection: protection.value,
     keyword: keyword.value || undefined,
     fileClass: fileClass.value || undefined,
     suspectOnly: suspectOnly.value || undefined
@@ -319,9 +351,11 @@ async function registerResources(payload) {
 }
 
 async function clearSuspected() {
+  if (!canAct.value) return
   clearing.value = true
   try {
     const result = await clearSuspectedUntrackedAdminMedia({
+      source: source.value, protection: protection.value,
       keyword: keyword.value || undefined,
       fileClass: fileClass.value || undefined
     })
@@ -337,9 +371,11 @@ async function clearSuspected() {
 }
 
 async function clearUnreferencedAvatars() {
+  if (!canAct.value) return
   clearingAvatars.value = true
   try {
     const result = await clearUnreferencedAvatarAdminMedia({
+      source: source.value, protection: protection.value,
       keyword: keyword.value || undefined,
       fileClass: fileClass.value || undefined,
       suspectOnly: suspectOnly.value || undefined
@@ -371,15 +407,22 @@ function formatFileSize(size = 0) {
 </script>
 
 <style scoped>
+.inventory-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  height: 100%;
+  min-height: 280px;
+}
 .media-inventory {
   display: grid;
-  /* 限定隐式列的最小宽度，防止统计、分页或长文件名把整个弹窗横向撑开。 */
+  /* 限定隐式列的最小宽度，防止统计、分页或长文件名把整个工作区横向撑开。 */
   grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: max-content;
   gap: 12px;
   min-width: 0;
   min-height: 0;
-  max-height: min(62dvh, 620px);
+  max-height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: 2px;

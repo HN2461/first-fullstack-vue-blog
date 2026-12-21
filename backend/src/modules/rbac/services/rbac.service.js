@@ -1,3 +1,4 @@
+import { installMediaMenus } from '#modules/media/services/mediaMenu.service.js'
 import bcrypt from 'bcryptjs'
 import { BUILTIN_ROLE_CODES, MENU_OPEN_MODES, MENU_TYPES, PERMISSION_REQUEST_STATUS, USER_ROLES, USER_STATUS } from '#constants/domain'
 import { Menu, MENU_PARENT_TYPES } from '#modules/rbac/models/Menu.js'
@@ -293,6 +294,8 @@ let rbacSeedReady = false
 let rbacSeedPromise = null
 
 async function runRbacSeed(forceBuiltinSync = false) {
+  // 已运行的站点使用定向脚本预览和安装，只有全新库由首次初始化补齐。
+  const freshInstall = !await Menu.exists({})
   const codeToMenu = new Map()
   let mediaCategoryMenuCreated = false
   let mediaShareMenuCreated = false
@@ -396,6 +399,7 @@ async function runRbacSeed(forceBuiltinSync = false) {
     { $set: { enabled: false, hidden: true } }
   )
 
+  if (freshInstall) await installMediaMenus(true)
   const allMenus = await Menu.find({ enabled: true })
   const userManagementMenu = allMenus.find((menu) => menu.code === 'governance.users')
   const onlineUsersMenu = allMenus.find((menu) => menu.code === 'governance.onlineusers')

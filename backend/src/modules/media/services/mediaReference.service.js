@@ -72,6 +72,7 @@ function getReferenceLabel(type) {
     resumePhoto: '简历照片',
     setting: '系统设置',
     resourceShare: '资源分享',
+    mediaVersion: '文件版本',
     workJournalEvidence: '工作日记图片凭证',
     feedbackAttachment: '意见反馈图片'
   }

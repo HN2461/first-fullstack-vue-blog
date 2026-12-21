@@ -8,6 +8,7 @@
         </a-button>
       </a-tooltip>
       <span class="category-tree-total">{{ categories.length }} 个位置</span>
+      <slot name="tools" />
       <a-tooltip title="新建顶层文件夹">
         <a-button type="primary" size="small" aria-label="新建顶层文件夹" @click="emit('create')">
           <template #icon><PlusOutlined /></template>

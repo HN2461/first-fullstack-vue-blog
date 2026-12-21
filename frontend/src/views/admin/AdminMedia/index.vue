@@ -43,18 +43,16 @@
         <MediaViewSwitcher v-model="viewMode" @update:model-value="changeViewMode" />
         <MediaHeaderActions
           class="media-cloud__actions"
-          :super-admin="authStore.isSuperAdmin"
+          :can-maintain="authStore.isSuperAdmin && authStore.canAccessPath('/console/manage/media-maintenance')"
           :can-manage-shares="canManageMediaShares"
-          :can-access-trash="authStore.canAccessPath('/console/manage/trash')"
+          :can-access-trash="authStore.canAccessPath('/console/manage/media-trash')"
           :show-upload="canUploadCurrentFolder"
           @upload="openUploadModal()"
-          @inventory="inventoryModalVisible = true"
-          @settings="openUploadSettings"
-          @trash="openTrashModal"
+          @maintenance="router.push('/console/manage/media-maintenance')"
+          @trash="router.push('/console/manage/media-trash')"
           :can-manage-categories="authStore.canAccessPath('/console/manage/media-categories')"
           @categories="router.push('/console/manage/media-categories')"
           @shares="router.push('/console/manage/media-shares')"
-          @thumbnail-cache="thumbnailCacheVisible = true"
         />
       </div>
     </div>
@@ -103,6 +101,9 @@
         />
         <a-select v-model:value="filterScene" show-search option-filter-prop="label" allow-clear placeholder="文件来源" style="width: 145px" :options="resourceSceneOptions" />
         <a-select v-model:value="filterLifecycle" show-search option-filter-prop="label" allow-clear placeholder="保留状态" style="width: 145px" :options="resourceLifecycleOptions" />
+        <a-select v-model:value="quick" show-search option-filter-prop="label" allow-clear placeholder="个人快捷筛选" style="width: 145px" :options="options" />
+        <a-select v-model:value="tag" show-search option-filter-prop="label" allow-clear placeholder="个人标签" style="width: 135px" :options="tags" />
+        <a-button v-if="hasFilters" type="link" size="small" @click="clearFilters">重置全部</a-button>
       </div>
       <div class="media-cloud__type-filter">
         <button
@@ -147,6 +148,15 @@
         height="auto"
         @selection-change="handleMediaSelectionChange"
       >
+        <template #empty>
+          <div class="media-list-empty" role="status">
+            <InboxOutlined />
+            <strong>{{ hasFilters ? '没有匹配的资源' : '媒体库暂无资源' }}</strong>
+            <span>{{ hasFilters ? '请更换文件名或清除筛选。' : '上传文件或前往所属业务添加资源。' }}</span>
+            <a-button v-if="hasFilters" @click="clearFilters">清除筛选</a-button>
+            <a-button v-else-if="canUploadCurrentFolder" @click="openUploadModal()">上传资源</a-button>
+          </div>
+        </template>
         <template #bodyCell="{ column, record }">
           <!-- 文件信息：缩略图 + 文件名 -->
           <template v-if="column.key === 'asset'">
@@ -172,7 +182,13 @@
                   <span class="media-file__url">点击顶部眼睛按钮显示</span>
                 </template>
                 <template v-else>
-                  <div class="media-file__name" :title="record.originalName">{{ record.originalName }}</div>
+                  <div class="media-file__name" :title="record.originalName">
+                    <StarFilled v-if="byId.get(record.id)?.favorite" aria-label="已收藏" style="color: var(--accent-color)" />
+                    {{ record.originalName }}
+                  </div>
+                  <div v-if="byId.get(record.id)?.tags.length" class="media-file__name" :title="byId.get(record.id).tags.join(' · ')">
+                    {{ byId.get(record.id).tags.join(' · ') }}
+                  </div>
                   <a-typography-text
                     :content="record.url"
                     :copyable="{ text: record.url, tooltips: ['复制地址', '已复制'] }"
@@ -278,20 +294,9 @@
       />
     </div>
 
-    <MediaUploadSettingsModal
-      v-model:open="settingsModalVisible"
-      :value="settingsDraft"
-      :submitting="settingsSaving"
-      @submit="saveUploadSettings"
-    />
-
-    <MediaTrashModal
-      v-if="trashModalVisible"
-      v-model:open="trashModalVisible"
-      :vault-unlocked="vaultStatus.unlocked"
-      @changed="handleTrashChanged"
-    />
-
+    <MediaPersonalTools ref="tools" :options="tags" @changed="changed" />
+    <MediaDerivative ref="derivative" @changed="handleUploadCompleted" />
+    <MediaBatchRename ref="batchRename" @changed="handleUploadCompleted" />
     <MediaRenameModal
       v-model:open="renameModalVisible"
       :record="renameRecord"
@@ -328,11 +333,6 @@
       :record="referenceRecord"
     />
 
-    <MediaInventoryModal
-      v-model:open="inventoryModalVisible"
-      @changed="handleInventoryChanged"
-    />
-
     <MediaPreviewModal v-model:open="previewVisible" :record="previewRecord" @download="downloadSingleMedia" />
 
     <MediaShareCreateModal
@@ -351,11 +351,6 @@
     />
 
     <MediaGuideModal v-model:open="mediaGuideVisible" :topic="mediaGuideTopic" />
-    <MediaThumbnailCacheModal
-      v-if="authStore.isSuperAdmin"
-      v-model:open="thumbnailCacheVisible"
-      @changed="loadMediaStorage(true)"
-    />
 
     <a-modal
       v-model:open="vaultModalVisible"
@@ -386,14 +381,16 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onActivated, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, h, nextTick, onActivated, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
   EyeInvisibleOutlined,
   EyeOutlined,
+  InboxOutlined,
   LockOutlined,
   QuestionCircleOutlined,
+  StarFilled,
   ReloadOutlined
 } from '@ant-design/icons-vue'
 import BlogTable from '@/components/BlogTable.vue'
@@ -401,16 +398,16 @@ import MediaBatchActions from './MediaBatchActions.vue'
 import MediaDownloadModal from './MediaDownloadModal.vue'
 import MediaHeaderActions from './MediaHeaderActions.vue'
 import MediaRowActions from './MediaRowActions.vue'
-import MediaTrashModal from './MediaTrashModal.vue'
+import MediaPersonalTools from './MediaPersonalTools.vue'
+import MediaDerivative from './MediaDerivative.vue'
+import MediaBatchRename from './MediaBatchRename.vue'
+import { usePersonalMedia } from './usePersonalMedia'
 import MediaRenameModal from './MediaRenameModal.vue'
 import MediaCategoryMoveModal from './MediaCategoryMoveModal.vue'
 import MediaPreviewModal from './MediaPreviewModal.vue'
 import MediaReferenceModal from './MediaReferenceModal.vue'
-import MediaInventoryModal from './MediaInventoryModal.vue'
-import MediaUploadSettingsModal from './MediaUploadSettingsModal.vue'
 import { useMediaUploadStore } from '@/stores/mediaUpload'
 import MediaGuideModal from './MediaGuideModal.vue'
-import MediaThumbnailCacheModal from './MediaThumbnailCacheModal.vue'
 import MediaShareCreateModal from './MediaShareCreateModal.vue'
 import MediaFolderBrowser from './MediaFolderBrowser.vue'
 import MediaQuickCreateModal from './MediaQuickCreateModal.vue'
@@ -432,7 +429,6 @@ import {
   batchMoveAdminMediaCategory,
   moveAdminMediaCategory,
   renameAdminMedia,
-  updateAdminSettings,
   getAdminMediaVaultStatus,
   lockAdminMediaVault,
   setupAdminMediaVault,
@@ -476,8 +472,6 @@ const categoryModalVisible = ref(false)
 const categorySubmitting = ref(false)
 const categoryInitialParentId = ref('')
 const actionLoadingKey = ref('')
-const settingsModalVisible = ref(false)
-const settingsSaving = ref(false)
 const renameModalVisible = ref(false)
 const renameSubmitting = ref(false)
 const renameRecord = ref(null)
@@ -487,22 +481,14 @@ const categoryMoveRecord = ref(null)
 const categoryMoveIds = ref([])
 const referenceModalVisible = ref(false)
 const referenceRecord = ref(null)
-const inventoryModalVisible = ref(false)
 const mediaGuideVisible = ref(false)
 const mediaGuideTopic = ref('overview')
-const thumbnailCacheVisible = ref(false)
 const shareCreateVisible = ref(false)
 const uploadRules = ref({
   maxFiles: 5,
   maxFileSizeMB: 20,
   allowedExtensions: [...DEFAULT_MEDIA_ALLOWED_EXTENSIONS]
 })
-const settingsDraft = ref({
-  mediaMaxFilesPerUpload: 5,
-  mediaMaxFileSizeMB: 20,
-  mediaAllowedExtensions: [...DEFAULT_MEDIA_ALLOWED_EXTENSIONS]
-})
-const trashModalVisible = ref(false)
 const selectedMediaKeys = ref([])
 const selectedMediaRecords = ref([])
 const viewMode = ref(route.query.view === 'list' ? 'list' : 'folders')
@@ -539,6 +525,7 @@ let deleteRiskRequest = 0
 const { runAction } = useAdminActions()
 const { confirmAction, cancelConfirmations } = useMediaConfirm()
 const authStore = useAuthStore()
+const { tools, quick, tag, tags, options, byId, used, changed, reload: reloadMarks } = usePersonalMedia(authStore, handleUploadCompleted)
 const canManageMediaShares = computed(() => authStore.canAccessPath('/console/manage/media-shares'))
 const activeFolder = computed(() => folderCategories.value.find((item) => String(item.id) === String(activeFolderId.value) || item.name === activeFolderId.value) || null)
 const uploadLocation = computed(() => viewMode.value === 'folders' ? activeFolderId.value : filterCategory.value)
@@ -580,6 +567,10 @@ const folderDownloads = useMediaDownloads({
   selectedMediaRecords: folderSelectedRecords,
   clearSelection: clearFolderSelection
 })
+const derivative = ref(null)
+const batchRename = ref(null)
+provide('mediaDerivative', (record) => derivative.value?.open(record))
+provide('renameGroup', () => batchRename.value?.open(viewMode.value === 'list' ? selectedMediaRecords.value : folderSelectedRecords.value))
 const {
   downloadModalVisible: folderDownloadModalVisible,
   downloadSubmitting: folderDownloadSubmitting,
@@ -610,6 +601,8 @@ const categoryMoveVaultIds = computed(() => categoryMoveRecords.value.filter((it
 const categoryMoveOptions = computed(() => getMovableMediaCategories(categories.value, categoryMoveRecords.value, authStore.user?.id))
 
 const tableParams = computed(() => ({
+  quick: quick.value,
+  tag: tag.value,
   keyword: keyword.value || undefined,
   ...getMediaCategoryQuery(filterCategory.value || '', categories.value),
   fileClass: filterFileClass.value || undefined,
@@ -617,6 +610,16 @@ const tableParams = computed(() => ({
   scene: filterScene.value || undefined,
   lifecycleStatus: filterLifecycle.value || undefined
 }))
+
+const hasFilters = computed(() => Object.values(tableParams.value).some(Boolean))
+
+function clearFilters() {
+  keyword.value = ''
+  for (const field of [filterCategory, filterFileClass, filterUsageStatus, filterScene, filterLifecycle, quick, tag]) {
+    field.value = undefined
+  }
+  clearMediaSelection()
+}
 
 const columns = [
   {
@@ -676,7 +679,7 @@ const mediaStorageTooltip = computed(() => {
   if (!usage) return '正在统计上传资源目录占用'
   const detail = (usage.areas || []).map((area) => `${area.label} ${formatStorageSize(area.bytes)}`).join(' · ')
   const status = usage.status === 'partial' ? '部分目录无法读取，当前值不完整。' : ''
-  return `服务器磁盘文件占用（非运行内存，包含原图和图片预览小图）· ${detail} · ${usage.fileCount} 个文件 · ${status}小图明细与清理入口：资源工具 > 缩略图缓存。统计时间 ${new Date(usage.scannedAt).toLocaleString('zh-CN')}`
+  return `服务器磁盘文件占用（非运行内存，包含原图和图片预览小图）· ${detail} · ${usage.fileCount} 个文件 · ${status}小图明细与清理入口：资源维护 > 缩略图缓存。统计时间 ${new Date(usage.scannedAt).toLocaleString('zh-CN')}`
 })
 
 const activeSelectedMediaKeys = computed(() => (
@@ -694,11 +697,6 @@ function refreshTable() {
   tableRef.value?.refresh()
 }
 
-async function handleInventoryChanged() {
-  await loadCategories()
-  await loadFolderCategoriesAndItems()
-  refreshTable()
-}
 
 function handleMediaSelectionChange(keys) {
   selectedMediaKeys.value = keys
@@ -868,7 +866,6 @@ function applyVaultStatus(status = {}) {
     // 使锁定前发出的列表请求失效，回收站组件卸载后也不保留已解锁的名称和选择。
     listRequest += 1
     latestListTask = Promise.resolve({ items: [], total: 0 })
-    trashModalVisible.value = false
     if (isVaultCategory(activeFolder.value)) folderRequest += 1
     if (wasUnlocked) closeVaultModal()
     vaultDetailsVisible.value = false
@@ -1248,52 +1245,9 @@ async function loadUploadRules() {
   const rules = await getAdminMediaUploadRules()
   uploadRules.value = {
     maxFiles: Number(rules.maxFiles) || 5,
+    ...(rules.retries == null ? {} : { retries: rules.retries }),
     maxFileSizeMB: Number(rules.maxFileSizeMB) || 20,
     allowedExtensions: normalizeAllowedMediaExtensions(rules.allowedExtensions)
-  }
-  settingsDraft.value = {
-    mediaMaxFilesPerUpload: uploadRules.value.maxFiles,
-    mediaMaxFileSizeMB: uploadRules.value.maxFileSizeMB,
-    mediaAllowedExtensions: uploadRules.value.allowedExtensions
-  }
-}
-
-function openUploadSettings() {
-  if (!authStore.isSuperAdmin) return
-  settingsDraft.value = {
-    mediaMaxFilesPerUpload: uploadRules.value.maxFiles,
-    mediaMaxFileSizeMB: uploadRules.value.maxFileSizeMB,
-    mediaAllowedExtensions: uploadRules.value.allowedExtensions
-  }
-  settingsModalVisible.value = true
-}
-
-async function saveUploadSettings(payload) {
-  settingsSaving.value = true
-  try {
-    const nextSettings = await runAction(() => updateAdminSettings({
-      mediaMaxFilesPerUpload: Number(payload.mediaMaxFilesPerUpload),
-      mediaMaxFileSizeMB: Number(payload.mediaMaxFileSizeMB),
-      mediaAllowedExtensions: normalizeAllowedMediaExtensions(payload.mediaAllowedExtensions)
-    }), {
-      successMessage: '上传限制已保存',
-      errorMessage: '上传限制保存失败'
-    })
-
-    uploadRules.value = {
-      maxFiles: Number(nextSettings.mediaMaxFilesPerUpload) || 5,
-      maxFileSizeMB: Number(nextSettings.mediaMaxFileSizeMB) || 20,
-      allowedExtensions: normalizeAllowedMediaExtensions(nextSettings.mediaAllowedExtensions)
-    }
-    settingsDraft.value = {
-      mediaMaxFilesPerUpload: uploadRules.value.maxFiles,
-      mediaMaxFileSizeMB: uploadRules.value.maxFileSizeMB,
-      mediaAllowedExtensions: uploadRules.value.allowedExtensions
-    }
-    settingsModalVisible.value = false
-    if (!uploadStore.started) uploadStore.rules = { ...uploadRules.value }
-  } finally {
-    settingsSaving.value = false
   }
 }
 
@@ -1312,20 +1266,29 @@ const previewVisible = ref(false)
 const previewRecord = ref(null)
 
 function handleView(record) {
+  used(record)
   previewRecord.value = record
   previewVisible.value = true
 }
 
 function handleDelete(record) {
+  let reason = ''
   confirmMediaDelete([record.id], {
     title: '移入回收站',
-    getContent: () => (`文件「${record.originalName}」会从媒体库列表移除，数据库记录和服务器文件会保留，可在回收站恢复或彻底删除。`),
+    getContent: () => h('div', [
+      h('p', '「' + record.originalName + '」将移入资源回收站，仍占用存储空间。'),
+      h('input', {
+        maxlength: 120, placeholder: '删除原因（可选）', 'aria-label': '删除原因',
+        style: { width: '100%', padding: '6px', border: '1px solid var(--console-border-strong)', borderRadius: '6px', color: 'inherit', background: 'transparent' },
+        onInput: (event) => { reason = event.target.value }
+      })
+    ]),
     okText: '移入回收站',
     okType: 'danger',
     async onOk() {
       actionLoadingKey.value = `delete:${record.id}`
       try {
-        await runAction(() => deleteAdminMedia(record.id), {
+        await runAction(() => deleteAdminMedia(record.id, reason), {
           successMessage: '文件已移入回收站',
           errorMessage: '删除失败',
           onSuccess: async () => {
@@ -1490,21 +1453,12 @@ function openReferenceModal(record) {
   referenceModalVisible.value = true
 }
 
-function openTrashModal() {
-  if (!authStore.canAccessPath('/console/manage/trash')) return
-  trashModalVisible.value = true
-}
 
 function openMediaGuide(topic) {
   mediaGuideTopic.value = topic
   mediaGuideVisible.value = true
 }
 
-async function handleTrashChanged() {
-  await loadCategories()
-  await loadFolderCategoriesAndItems()
-  tableRef.value?.refresh()
-}
 
 function openCategoryManager(parentId = null) {
   categoryInitialParentId.value = String(parentId || '')
@@ -1563,7 +1517,7 @@ watch(() => route.fullPath, () => {
 // 从独立分类页切回缓存的资源页时，刷新目录和当前列表。
 let initialized = false
 onActivated(() => {
-  if (initialized) handleUploadCompleted().catch((error) => message.error(error.message || '资源刷新失败'))
+  if (initialized) Promise.all([handleUploadCompleted(), reloadMarks(), loadUploadRules()]).catch((error) => message.error(error.message || '资源刷新失败'))
 })
 
 onMounted(async () => {
@@ -1660,9 +1614,18 @@ onUnmounted(() => {
 
 .media-cloud__filters {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-width: 0;
+}
+
+.media-list-empty {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 24px 0;
+  color: var(--console-text-secondary);
 }
 
 .media-cloud__actions {
@@ -1682,6 +1645,8 @@ onUnmounted(() => {
 /* ===== 查询状态带：读取顺序为搜索 -> 条件 -> 类型 -> 选中操作 ===== */
 .media-cloud__list-toolbar {
   display: flex;
+  max-height: 40%;
+  overflow-y: auto;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;

@@ -565,12 +565,13 @@ export function uploadAdminMedia(fileOrFiles, metadata = {}) {
   })
 }
 
-export function deleteAdminMedia(id) {
-  return http.delete(`/api/admin/media/${id}`)
+export function deleteAdminMedia(id, reason = '') {
+  return http.delete(`/api/admin/media/${id}`, { data: { reason } })
 }
 
 export async function listTrashMedia(params = {}) {
-  return toPageResult(await http.get('/api/admin/media/trash', { params }), params.pageSize || 20)
+  const result = await http.get('/api/admin/media/trash', { params })
+  return { ...toPageResult(result, params.pageSize || 20), bytes: result.bytes }
 }
 
 export function restoreAdminMedia(id) {
@@ -589,8 +590,8 @@ export function batchPermanentDeleteAdminMedia(ids) {
   return http.post('/api/admin/media/trash/batch/permanent', { ids })
 }
 
-export function emptyMediaTrash() {
-  return http.delete('/api/admin/media/trash/empty')
+export function emptyMediaTrash(workspace = 'folders') {
+  return http.delete('/api/admin/media/trash/empty', { params: { workspace } })
 }
 
 export async function listAdminMediaShares(params = {}) {

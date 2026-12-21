@@ -1,3 +1,4 @@
+import { auditMedia } from '#modules/media/services/mediaAudit.service.js'
 import path from 'node:path'
 import cors from 'cors'
 import express from 'express'
@@ -72,6 +73,10 @@ export function createApp() {
     app.use(morgan('dev'))
   }
 
+  app.use(`${API_PREFIX}/admin`, (req, res, next) => {
+    if (/^\/media(?:-shares|-maintenance|-library)?(?:\/|$)/.test(req.path)) return auditMedia(req, res, next)
+    next()
+  })
   app.use(`${API_PREFIX}/admin/media-shares`, mediaShareAdminRouter)
   app.use(`${API_PREFIX}/resources`, resourceRouter)
   app.use(`${API_PREFIX}/admin/article-shares`, articleShareAdminRouter)

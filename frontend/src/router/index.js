@@ -485,6 +485,18 @@ export const router = createRouter({
           meta: { title: '资源分类', requiresAdmin: true }
         },
         {
+          path: 'manage/media-trash',
+          name: 'AdminMediaTrash',
+          component: () => import('@/views/admin/AdminMedia/MediaTrashPage.vue'),
+          meta: { title: '资源回收站', requiresAdmin: true }
+        },
+        {
+          path: 'manage/media-maintenance',
+          name: 'AdminMediaMaintenance',
+          component: () => import('@/views/admin/AdminMedia/maintenance/index.vue'),
+          meta: { title: '资源维护', requiresAdmin: true }
+        },
+        {
           path: 'manage/media-shares',
           name: 'AdminMediaShares',
           component: AdminMediaShares,

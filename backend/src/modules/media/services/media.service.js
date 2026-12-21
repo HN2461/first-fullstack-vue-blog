@@ -1,4 +1,8 @@
-import { galleryImageQuery } from '../constants/resourceScenes.js'
+import { withPersonalFilter } from './mediaLibrary.service.js'
+import { MediaVersion, MediaMark } from '../models/MediaManagement.js'
+import { Setting } from '#modules/settings/models/Setting.js'
+import { isSystemMediaCategory } from '../constants/mediaCategories.js'
+import { galleryImageQuery, resourceError } from '../constants/resourceScenes.js'
 import { MediaCategory } from '../models/MediaCategory.js'
 import { createResource } from './resourceFile.service.js'
 import { resolveResourcePath, removeResourceFile } from './resourceStorage.service.js'
@@ -275,10 +279,11 @@ function buildMediaListQuery(options = {}) {
     ] })
   }
 
+  if (options.personalIds) query.$and = [...(query.$and || []), { _id: { $in: options.personalIds }, accessScope: 'public' }]
   return { query, page, pageSize, usageStatus }
 }
 
-const mediaAggregateObjectIdFields = new Set(['categoryId', 'uploader'])
+const mediaAggregateObjectIdFields = new Set(['_id', 'categoryId', 'uploader'])
 
 function castMediaAggregateObjectIds(value, field = '') {
   if (Array.isArray(value)) {
@@ -329,7 +334,7 @@ async function scanMediaUsage(query, usageStatus, page, pageSize, fileClass) {
  * @throws {Error} 数据库聚合失败时透传 Mongoose 错误；排除条件冲突时返回零计数。
  */
 export async function getMediaStatistics(options = {}) {
-  const { query, usageStatus } = buildMediaListQuery(options)
+  const { query, usageStatus } = buildMediaListQuery(await withPersonalFilter(options))
   if (!query) {
     return {
       byFileClass: { image: 0, code: 0, document: 0, archive: 0, other: 0 },
@@ -360,7 +365,7 @@ export async function getMediaStatistics(options = {}) {
 
 export async function listMedia(options = {}) {
   await ensureDefaultMediaCategory()
-  const { query, page, pageSize, usageStatus } = buildMediaListQuery(options)
+  const { query, page, pageSize, usageStatus } = buildMediaListQuery(await withPersonalFilter(options))
   if (!query) return { items: [], total: 0, page, pageSize }
 
   if (usageStatus === 'referenced' || usageStatus === 'unreferenced') {
@@ -396,6 +401,33 @@ export async function listMedia(options = {}) {
     page,
     pageSize
   }
+}
+
+/**
+ * 回收站只查询当前账号可操作的已删除文件，统计、筛选与分页使用同一个条件。
+ * @param {object} options 已校验的关键词、类型、原分类、日期与排序。
+ * @param {object} actor 已验证密码箱状态的账号。
+ * @returns {Promise<object>} 当前页、占用空间和原分类可用性。
+ * @throws {Error} 日期格式无效或数据库读取失败时拒绝。
+ */
+export async function listResourceTrash(options, actor) {
+  const { query, page, pageSize } = buildMediaListQuery({ ...options, actor, scope: 'trash' })
+  query.$and = [...(query.$and || []), getMediaAccessQuery(actor)]
+  if (options.start) query.deletedAt.$gte = new Date(options.start)
+  if (options.end) query.deletedAt.$lte = new Date(options.end)
+  const sort = options.sort === 'size' ? { size: -1, _id: -1 } : { deletedAt: -1, _id: -1 }
+  const [docs, summary] = await Promise.all([
+    Media.find(query).sort(sort).skip((page - 1) * pageSize).limit(pageSize).populate('deletedBy', 'username'),
+    Media.aggregate([{ $match: Media.find(query).cast(Media) }, { $group: { _id: null, total: { $sum: 1 }, bytes: { $sum: '$size' } } }])
+  ])
+  const available = new Set((await MediaCategory.distinct('_id', { _id: { $in: docs.map((d) => d.categoryId).filter(Boolean) } })).map(String))
+  const items = await attachMediaCategoryPaths(docs.map((d) => ({
+    id: String(d._id), category: d.category, categoryId: d.categoryId?.toString(), fileClass: d.fileClass,
+    size: d.size, originalName: d.originalName, deletedAt: d.deletedAt, deletedByName: d.deletedBy?.username || '未知',
+    deletionReason: d.deletionReason || '未填写', accessScope: d.accessScope,
+    missingFolder: Boolean(d.categoryId && !available.has(String(d.categoryId)))
+  })))
+  return { items, total: summary[0]?.total || 0, bytes: summary[0]?.bytes || 0, page, pageSize }
 }
 
 export async function getMediaReferences(id, actor = null) {
@@ -640,11 +672,15 @@ async function removeStoredFile(storagePath, fileUrl = '', media = null) {
   return false
 }
 
-export function deleteMedia(id, user) {
-  return withResourceLocks([id], () => deleteMediaLocked(id, user))
+export function deleteMedia(id, user, reason = '', compare = null) {
+  return withResourceLocks([id, ...(compare?.keys || [])], async () => {
+    // 仅维护检查传入服务端复核函数，同时锁住准备保留的副本。
+    if (compare) await compare.validate()
+    return deleteMediaLocked(id, user, reason)
+  })
 }
 
-async function deleteMediaLocked(id, user) {
+async function deleteMediaLocked(id, user, reason) {
   const media = await Media.findOne({ _id: id, deletedAt: null, ...getMediaAccessQuery(user) })
   if (!media) {
     const error = new Error('媒体文件不存在')
@@ -656,6 +692,7 @@ async function deleteMediaLocked(id, user) {
   await assertMediaHasNoBusinessReferences(media)
 
   media.deletedAt = new Date()
+  media.deletionReason = reason || '媒体资产手动移除'
   media.deletedBy = user?._id || null
   await media.save()
 
@@ -663,6 +700,10 @@ async function deleteMediaLocked(id, user) {
 }
 
 async function assertMediaHasNoBusinessReferences(media) {
+  // 版本组仍是权威来源，反向索引暂时缺失时也要保护原件和旧链接。
+  if (await MediaVersion.exists({ 'entries.mediaId': media._id })) {
+    throw resourceError(409, 'MEDIA_REFERENCED', '请先在文件版本中解除版本组')
+  }
   const references = await findMediaReferences(media)
   const activeShares = references.filter((item) => item.type === 'resourceShare')
   if (activeShares.length) {
@@ -728,7 +769,16 @@ async function restoreMediaLocked(id, actor) {
     throw error
   }
 
+  if (media.categoryId && !await MediaCategory.exists({ _id: media.categoryId })) {
+    if (media.accessScope !== 'public' || media.scene !== 'admin-library') {
+      throw resourceError(409, 'MEDIA_FOLDER_MISSING', '原业务分类已不存在，请先恢复分类')
+    }
+    const fallback = await resolveManualMediaCategory('', { _id: media.uploader })
+    media.categoryId = fallback._id
+    media.category = fallback.name
+  }
   media.deletedAt = null
+  media.deletionReason = ''
   media.deletedBy = null
   // 用户明确恢复的文件视为主动保留，不能因回收前的待绑定期限立即再次被清理。
   if (['pending', 'deleting'].includes(media.lifecycleStatus)) {
@@ -768,6 +818,44 @@ export async function batchRestoreMedia(ids, actor = null) {
  */
 export function permanentDeleteMedia(id, actor = null) {
   return withResourceLocks([id], () => permanentDeleteMediaLocked(id, actor))
+}
+
+/**
+ * 每次仅按显式启用的保留策略处理已到期的新回收记录。按时间和身份复核，排除历史、受管及私人资源。
+ * @param {Date} now 本次检查时间。
+ * @returns {Promise<object>} 自动清理数量和受保护数量。
+ * @throws {Error} 无法读取策略或数据库不可用时停止，单项核对失败不强删。
+ */
+export async function expireMediaTrash(now = new Date()) {
+  const policy = await Setting.findOne({ key: 'mediaTrashPolicy' }).lean()
+  const days = policy?.value?.days
+  const from = new Date(policy?.value?.since)
+  const result = { removed: 0, skipped: 0 }
+  if (!Number.isInteger(days) || days < 7 || days > 365 || !Number.isFinite(+from)) return result
+  const filter = {
+    deletedAt: { $gte: from, $lte: new Date(+now - days * 86400000) },
+    accessScope: 'public', scene: 'admin-library', lifecycleStatus: 'retained',
+    feedback: null, workJournalLog: null, storageKey: /^public\//
+  }
+  const files = await Media.find(filter).select('_id deletedAt').lean()
+  for (const file of files) {
+    try {
+      await withResourceLocks([file._id], async () => {
+        const current = await Media.findOne({ ...filter, _id: file._id, deletedAt: file.deletedAt })
+        if (!current || !current.uploader || isSystemMediaCategory(current.category) ||
+          !await MediaCategory.exists({ _id: current.categoryId, system: false, owner: current.uploader }) ||
+          !await Setting.exists({ _id: policy._id, updatedAt: policy.updatedAt })) {
+          result.skipped++
+          return
+        }
+        await permanentDeleteMediaLocked(file._id, { _id: current.uploader })
+        result.removed++
+      })
+    } catch {
+      result.skipped++
+    }
+  }
+  return result
 }
 
 async function permanentDeleteMediaLocked(id, actor, { journalCleanup = false } = {}) {
@@ -827,6 +915,7 @@ async function permanentDeleteMediaLocked(id, actor, { journalCleanup = false } 
   }
 
   await MediaReference.deleteMany({ mediaId: id })
+  await MediaMark.deleteMany({ mediaId: id })
   await Media.findByIdAndDelete(id)
   return { id, deleted: true, mode: 'permanent', fileRemoved }
 }
@@ -888,11 +977,15 @@ export async function batchPermanentDeleteMedia(ids, actor = null) {
 /**
  * 仅清理发起操作时已可见的回收站文件，等待期间恢复的记录会触发整批复核。
  * @param {object} actor 当前账号。
+ * @param {boolean} ordinaryOnly 只处理普通资源，即使已验证密码箱也不清空其内容。
  * @returns {Promise<object>} 回收站为空时返回零计数。
  * @throws {Error} 整批核对失败时保留文件并提示刷新。
  */
-export async function emptyMediaTrash(actor = null) {
-  const ids = await Media.distinct('_id', { deletedAt: { $exists: true, $ne: null }, ...getMediaAccessQuery(actor) })
+export async function emptyMediaTrash(actor = null, ordinaryOnly = false) {
+  const ids = await Media.distinct('_id', {
+    deletedAt: { $exists: true, $ne: null }, ...getMediaAccessQuery(actor),
+    ...(ordinaryOnly ? { accessScope: { $ne: 'vault' } } : {})
+  })
   if (!ids.length) return { deletedCount: 0, removedFileCount: 0 }
   return batchPermanentDeleteMedia(ids, actor)
 }

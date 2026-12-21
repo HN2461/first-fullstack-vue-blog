@@ -121,7 +121,9 @@ async function scanUnregisteredMediaFiles(options = {}) {
     })
     .sort((left, right) => new Date(right.mtime).getTime() - new Date(left.mtime).getTime())
 
-  return attachInventoryUsages(files)
+  const checked = await attachInventoryUsages(files)
+  return checked.filter((item) => (!options.source || item.source?.type === options.source) &&
+    (!options.protection || (options.protection === 'protected' ? item.protected : item.registerable)))
 }
 
 export async function listUnregisteredMediaFiles(options = {}) {
@@ -161,7 +163,8 @@ function resolveUnregisteredFilePath(relativePath) {
   }
 
   const targetPath = path.resolve(uploadRoot, normalizedRelativePath)
-  if (!isPathInside(uploadRoot, targetPath)) {
+  const rootName = path.relative(uploadRoot, targetPath).split(path.sep)[0]
+  if (!isPathInside(uploadRoot, targetPath) || rootName === '.generated-thumbnails') {
     throw createHttpError(400, 'MEDIA_INVENTORY_PATH_INVALID', '资源路径不在上传目录内')
   }
 

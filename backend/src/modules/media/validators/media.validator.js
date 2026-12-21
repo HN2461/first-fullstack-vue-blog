@@ -60,6 +60,9 @@ const mediaInventoryItemSchema = z.object({
 })
 
 export const mediaRegisterUntrackedSchema = z.object({
+  suspectOnly: z.boolean().optional(),
+  source: z.string().max(40).optional(),
+  protection: z.enum(['protected', 'registerable']).optional(),
   mode: z.enum(['selected', 'all']).default('selected'),
   items: z.array(mediaInventoryItemSchema).max(500, '单次最多登记 500 个资源').optional(),
   paths: z.array(z.string().trim().min(1, '资源路径不能为空')).max(500, '单次最多登记 500 个资源').optional(),

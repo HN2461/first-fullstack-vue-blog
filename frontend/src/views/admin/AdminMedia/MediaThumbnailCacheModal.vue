@@ -1,98 +1,100 @@
 <template>
-  <a-modal
-    :open="open"
-    title="图片预览小图缓存"
-    :footer="null"
-    width="min(920px, calc(100vw - 32px))"
-    wrap-class-name="media-thumbnail-cache-modal-wrap"
-    :body-style="{ height: 'min(74vh, 720px)', overflow: 'hidden' }"
-    @update:open="emit('update:open', $event)"
-    @cancel="emit('update:open', false)"
-  >
-    <div class="thumbnail-cache">
-      <p class="thumbnail-cache__lead">
-        这里只管理图片预览用的小图，不会删除原始图片、其他文件或媒体库记录。清理后再次显示图片时，小图会按需重新生成。
-      </p>
+  <div class="thumbnail-cache">
+    <p class="thumbnail-cache__lead">
+      这里只管理图片预览用的小图，不会删除原始图片、其他文件或媒体库记录。清理后再次显示图片时，小图会按需重新生成。
+    </p>
 
-      <div class="thumbnail-cache__stats" aria-label="图片预览小图占用情况">
-        <div><span>预览小图</span><strong>{{ overview?.thumbnailCount ?? 0 }} 张 · {{ formatFileSize(overview?.thumbnailBytes) }}</strong></div>
-        <div><span>孤儿小图</span><strong>{{ overview?.orphanCount ?? 0 }} 张 · {{ formatFileSize(overview?.orphanBytes) }}</strong></div>
-        <div><span>回收站资源</span><strong>{{ overview?.trashCount ?? 0 }} 张 · {{ formatFileSize(overview?.trashBytes) }}</strong></div>
-        <div><span>生成临时文件</span><strong>{{ overview?.temporaryCount ?? 0 }} 个 · {{ formatFileSize(overview?.temporaryBytes) }}</strong></div>
-      </div>
-
-      <div class="thumbnail-cache__actions">
-        <span class="thumbnail-cache__hint">
-        孤儿小图找不到可用的原始图片（记录不存在或原图文件缺失）；清理时也会删除超过 24 小时的生成残留。
-        </span>
-        <div class="thumbnail-cache__buttons">
-          <a-tooltip title="刷新缓存清单和占用统计">
-            <a-button aria-label="刷新缩略图缓存清单" :disabled="Boolean(cleaningScope)" @click="refreshCache">
-              <template #icon><ReloadOutlined /></template>
-            </a-button>
-          </a-tooltip>
-          <a-popconfirm
-            title="只删除没有可用原图的小图和超过 24 小时的生成残留。"
-            ok-text="清理孤儿小图"
-            cancel-text="取消"
-            :disabled="!canCleanOrphans || Boolean(cleaningScope)"
-            @confirm="clearCache('orphans')"
-          >
-            <a-button :disabled="!canCleanOrphans || Boolean(cleaningScope)" :loading="cleaningScope === 'orphans'">
-              清理孤儿小图
-            </a-button>
-          </a-popconfirm>
-          <a-popconfirm
-            title="会删除所有预览小图和缓存临时文件，不会删除原图；以后显示图片时再重新生成。"
-            ok-text="清理全部小图"
-            cancel-text="取消"
-            :disabled="!overview?.thumbnailCount || Boolean(cleaningScope)"
-            @confirm="clearCache('all')"
-          >
-            <a-button danger :disabled="!overview?.thumbnailCount || Boolean(cleaningScope)" :loading="cleaningScope === 'all'">
-              <template #icon><DeleteOutlined /></template>
-              清理全部小图
-            </a-button>
-          </a-popconfirm>
-        </div>
-      </div>
-
-      <BlogTable
-        v-if="props.open"
-        ref="tableRef"
-        class="thumbnail-cache__table"
-        :api-fn="loadCacheEntries"
-        :columns="columns"
-        :page-size="12"
-        :page-sizes="['12', '24', '48']"
-        :scroll="{ x: 880 }"
-        height="350px"
-        row-key="id"
-        empty-text="还没有生成图片预览小图"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'cacheSize'">
-            {{ formatFileSize(record.cacheSize) }}
-          </template>
-          <template v-else-if="column.key === 'originalSize'">
-            {{ formatFileSize(record.originalSize) }}
-          </template>
-          <template v-else-if="column.key === 'status'">
-            <a-tag :bordered="false" :color="statusColor(record.status)">{{ statusLabel(record.status) }}</a-tag>
-          </template>
-          <template v-else-if="column.key === 'updatedAt'">
-            {{ formatDate(record.updatedAt) }}
-          </template>
-        </template>
-      </BlogTable>
+    <div class="thumbnail-cache__stats" aria-label="图片预览小图占用情况">
+      <div><span>预览小图</span><strong>{{ overview?.thumbnailCount ?? 0 }} 张 · {{ formatFileSize(overview?.thumbnailBytes) }}</strong></div>
+      <div><span>孤儿小图</span><strong>{{ overview?.orphanCount ?? 0 }} 张 · {{ formatFileSize(overview?.orphanBytes) }}</strong></div>
+      <div><span>回收站资源</span><strong>{{ overview?.trashCount ?? 0 }} 张 · {{ formatFileSize(overview?.trashBytes) }}</strong></div>
+      <div><span>生成临时文件</span><strong>{{ overview?.temporaryCount ?? 0 }} 个 · {{ formatFileSize(overview?.temporaryBytes) }}</strong></div>
     </div>
-  </a-modal>
+
+    <div class="thumbnail-cache__actions">
+      <span class="thumbnail-cache__hint">
+      孤儿小图找不到可用的原始图片（记录不存在或原图文件缺失）；清理时也会删除超过 24 小时的生成残留。
+      </span>
+      <div class="thumbnail-cache__buttons">
+        <a-button :disabled="!selected.length || Boolean(cleaningScope)" @click="rebuild(selected)">重建选中</a-button>
+        <a-tooltip title="刷新缓存清单和占用统计">
+          <a-button aria-label="刷新缩略图缓存清单" :disabled="Boolean(cleaningScope)" @click="refreshCache">
+            <template #icon><ReloadOutlined /></template>
+          </a-button>
+        </a-tooltip>
+        <a-popconfirm
+          title="只删除没有可用原图的小图和超过 24 小时的生成残留。"
+          ok-text="清理孤儿小图"
+          cancel-text="取消"
+          :disabled="!canCleanOrphans || Boolean(cleaningScope)"
+          @confirm="clearCache('orphans')"
+        >
+          <a-button :disabled="!canCleanOrphans || Boolean(cleaningScope)" :loading="cleaningScope === 'orphans'">
+            清理孤儿小图
+          </a-button>
+        </a-popconfirm>
+        <a-popconfirm
+          title="会删除所有预览小图和缓存临时文件，不会删除原图；以后显示图片时再重新生成。"
+          ok-text="清理全部小图"
+          cancel-text="取消"
+          :disabled="!overview?.thumbnailCount || Boolean(cleaningScope)"
+          @confirm="clearCache('all')"
+        >
+          <a-button danger :disabled="!overview?.thumbnailCount || Boolean(cleaningScope)" :loading="cleaningScope === 'all'">
+            <template #icon><DeleteOutlined /></template>
+            清理全部小图
+          </a-button>
+        </a-popconfirm>
+      </div>
+    </div>
+
+    <BlogTable
+      v-if="props.open"
+      ref="tableRef"
+      class="thumbnail-cache__table"
+      :api-fn="loadCacheEntries"
+      :columns="columns"
+      :page-size="12"
+      :page-sizes="['12', '24', '48']"
+      :scroll="{ x: 880 }"
+      height="100%"
+      :row-selection="{ selectedRowKeys: selected, getCheckboxProps: (record) => ({ disabled: record.status !== 'active' }) }"
+      @selection-change="selected = $event"
+      row-key="id"
+      empty-text="还没有生成图片预览小图"
+    >
+      <template #empty>
+        <div class="report-empty" role="status">
+          <PictureOutlined /><strong>暂无缩略图</strong>
+          <span>显示图片或启用预生成后，可在这里核对缓存。</span>
+        </div>
+      </template>
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'action'">
+          <a-button v-if="record.status === 'active'" type="link" size="small" :disabled="Boolean(cleaningScope)" @click="rebuild([record.id])">重建</a-button>
+        </template>
+        <template v-else-if="column.key === 'cacheSize'">
+          {{ formatFileSize(record.cacheSize) }}
+        </template>
+        <template v-else-if="column.key === 'originalSize'">
+          {{ formatFileSize(record.originalSize) }}
+        </template>
+        <template v-else-if="column.key === 'status'">
+          <a-tag :bordered="false" :color="statusColor(record.status)">{{ statusLabel(record.status) }}</a-tag>
+        </template>
+        <template v-else-if="column.key === 'updatedAt'">
+          {{ formatDate(record.updatedAt) }}
+        </template>
+      </template>
+    </BlogTable>
+  </div>
 </template>
 
 <script setup>
 import { computed, ref } from 'vue'
+import http from '@/services/http'
 import { message } from 'ant-design-vue'
-import { DeleteOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import { DeleteOutlined, PictureOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import BlogTable from '@/components/BlogTable.vue'
 import { clearAdminMediaThumbnailCache, getAdminMediaThumbnailCache } from '@/services/admin'
 
@@ -109,12 +111,31 @@ const columns = [
   { title: '原文件大小', dataIndex: 'originalSize', key: 'originalSize', width: 120 },
   { title: '小图占用', dataIndex: 'cacheSize', key: 'cacheSize', width: 120 },
   { title: '状态', dataIndex: 'status', key: 'status', width: 130 },
-  { title: '生成时间', dataIndex: 'updatedAt', key: 'updatedAt', width: 190 }
+  { title: '生成时间', dataIndex: 'updatedAt', key: 'updatedAt', width: 190 },
+  { title: '操作', key: 'action', width: 90 }
 ]
 
 const canCleanOrphans = computed(() => Boolean(overview.value?.orphanCount || overview.value?.staleTemporaryCount))
 
+const selected = ref([])
+
+async function rebuild(keys) {
+  const ids = overview.value.items.filter((item) => keys.includes(item.id) && item.status === 'active').map((item) => item.mediaId)
+  if (!ids.length || cleaningScope.value) return
+  cleaningScope.value = 'rebuild'
+  try {
+    const result = await http.post('/api/admin/media-maintenance/rebuild', { ids }, { timeout: 120000 })
+    message[result.failed.length ? 'warning' : 'success']('已重建 ' + result.succeeded + ' 张，失败 ' + result.failed.length + ' 张')
+    refreshCache()
+  } catch (error) {
+    message.error(error.message)
+  } finally {
+    cleaningScope.value = ''
+  }
+}
+
 async function loadCacheEntries(params) {
+  selected.value = []
   const result = await getAdminMediaThumbnailCache(params)
   overview.value = result
   return result
@@ -176,12 +197,6 @@ function statusColor(status) {
 }
 </script>
 
-<style>
-.media-thumbnail-cache-modal-wrap .ant-modal { top: 28px; max-width: calc(100vw - 32px); padding-bottom: 44px; }
-@media (max-width: 600px) {
-  .media-thumbnail-cache-modal-wrap .ant-modal { top: 14px; padding-bottom: 28px; }
-}
-</style>
 
 <style scoped>
 .thumbnail-cache {
@@ -189,7 +204,7 @@ function statusColor(status) {
   grid-template-rows: auto auto auto minmax(0, 1fr);
   gap: 12px;
   height: 100%;
-  min-height: 0;
+  min-height: 490px;
 }
 
 .thumbnail-cache__lead,

@@ -51,7 +51,10 @@
             <span>文件内容仍受密码箱会话保护</span>
           </template>
           <template v-else>
-            <strong :title="record.originalName">{{ record.originalName }}</strong>
+            <strong :title="record.originalName">
+              <StarFilled v-if="personal?.byId.value.get(record.id)?.favorite" aria-label="已收藏" style="color: var(--accent-color)" />
+              {{ record.originalName }}
+            </strong>
             <span>{{ formatFileSize(record.size) }} · {{ getFileClassLabel(record.fileClass) }}</span>
             <a-badge
               :status="record.usage?.referenceCount > 0 ? 'success' : 'warning'"
@@ -91,8 +94,8 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { LockOutlined } from '@ant-design/icons-vue'
+import { computed, inject, ref, watch } from 'vue'
+import { LockOutlined, StarFilled } from '@ant-design/icons-vue'
 import MediaRowActions from './MediaRowActions.vue'
 import { getMediaThumbnailUrl, hideFailedThumbnail } from './mediaThumbnailUrl'
 
@@ -120,6 +123,7 @@ const emit = defineEmits([
 ])
 
 const currentPage = ref(props.page)
+const personal = inject('mediaPersonal', null)
 const currentPageSize = ref(props.pageSize)
 
 const selectedKeys = computed(() => props.selectedKeys.map(String))

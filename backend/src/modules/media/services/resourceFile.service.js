@@ -1,3 +1,5 @@
+import { saveWithQuota } from './mediaQuota.service.js'
+import { getMediaThumbnailFile } from './mediaThumbnail.service.js'
 import crypto from 'node:crypto'
 import mongoose from 'mongoose'
 import { Media } from '../models/Media.js'
@@ -24,8 +26,10 @@ export const RESOURCE_PENDING_TTL = 24 * 60 * 60 * 1000
 export async function createResource(file, actor, options = {}) {
   const { scene, targetId = '', retained = false, categoryId, category: categoryName, mediaId, accessScope, ...business } = options
   const policy = { ...getResourceScene(scene) }
+  let prebuild = false
   if (scene.startsWith('article-') || scene === 'admin-library' || scene === 'home-gallery-image') {
     const settings = await getSettings()
+    prebuild = settings.mediaPrebuildThumbnail === true && scene === 'admin-library'
     policy.maxBytes = Math.min(policy.maxBytes, (Number(settings.mediaMaxFileSizeMB) || 20) * 1024 * 1024)
     if (!isMediaExtensionAllowed(file?.originalname, settings.mediaAllowedExtensions)) {
       throw resourceError(400, 'MEDIA_UPLOAD_EXTENSION_NOT_ALLOWED', '当前上传设置不允许该文件类型')
@@ -66,10 +70,14 @@ export async function createResource(file, actor, options = {}) {
       ? await withCategoryMutationLock(owner, async () => {
         const current = await MediaCategory.findOne({ _id: category._id, owner, system: false }).select('name')
         if (!current) throw resourceError(409, 'MEDIA_CATEGORY_NOT_FOUND', '上传目录已变更，请刷新后重试')
-        return Media.create({ ...record, category: current.name })
+        return saveWithQuota({ ...record, category: current.name })
       })
-      : await Media.create(record)
+      : await saveWithQuota(record)
     invalidateMediaStorageUsageCache()
+    if (prebuild && media.kind === 'image' && media.accessScope === 'public') {
+      // 小图是可再生缓存，失败时保留已入库的原件，随后仍可按需生成。
+      await getMediaThumbnailFile(media).catch(() => null)
+    }
     return media
   } catch (error) {
     await removeResourceFile(stored).catch(() => {})

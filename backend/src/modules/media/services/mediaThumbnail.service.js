@@ -3,6 +3,8 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { processMediaImage } from './mediaImage.service.js'
+import { getSettings } from '#modules/settings/services/setting.service.js'
+import { MediaEvent } from '../models/MediaManagement.js'
 import { Media } from '#modules/media/models/Media.js'
 import { resolveLegacyUploadRoot, resolveUploadRoot } from '#utils/uploadPath.js'
 import { getVaultStorageRoot } from './mediaVault.service.js'
@@ -135,14 +137,18 @@ async function generateThumbnail(media, highQuality = false) {
   }
 
   const temporaryPath = `${cachedPath}.${randomUUID()}.tmp`
+  // 仅缺少缓存时读取策略，已有小图由管理员明确选择重建。
+  const settings = await getSettings()
+  const side = settings.mediaThumbnailSize ?? THUMBNAIL_SIZE
+  const quality = settings.mediaThumbnailQuality ?? 78
   try {
     if (heif || media.mimeType === 'image/bmp') {
-      const data = await processMediaImage(sourcePath, heif ? 'heif' : 'bmp', 64_000_000, 'thumbnail')
+      const data = await processMediaImage(sourcePath, heif ? 'heif' : 'bmp', 64_000_000, 'thumbnail', { side, quality })
       await fs.writeFile(temporaryPath, data)
     } else await sharp(sourcePath, { failOn: 'none', limitInputPixels: 80_000_000 })
       .rotate()
-      .resize(THUMBNAIL_SIZE, THUMBNAIL_SIZE, { fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 78, effort: 3 })
+      .resize(side, side, { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality, effort: 3 })
       .timeout({ seconds: 30 })
       .toFile(temporaryPath)
     await fs.rename(temporaryPath, cachedPath)
@@ -174,6 +180,13 @@ export async function getMediaThumbnailFile(media, highQuality = false) {
   activeJobs.set(mediaId, job)
   try {
     return await job
+  } catch (error) {
+    // 失败记录只保留非密码箱的资源编号，绝不写入路径和解码器内部错误。
+    if (media.accessScope !== 'vault') {
+      await MediaEvent.create({ action: '缩略图生成失败', subject: mediaId, status: error.statusCode || 500 })
+        .catch(() => console.error('缩略图事件保存失败'))
+    }
+    throw error
   } finally {
     activeJobs.delete(mediaId)
   }
@@ -250,7 +263,7 @@ async function readThumbnailCacheFiles() {
 
 async function findMediaForCacheFiles(files = []) {
   const ids = [...new Set(files
-    .filter((file) => file.type === 'thumbnail')
+    .filter((file) => file.mediaId)
     .map((file) => file.mediaId)
     .filter(Boolean))]
   const mediaById = new Map()
@@ -258,7 +271,7 @@ async function findMediaForCacheFiles(files = []) {
   for (let index = 0; index < ids.length; index += CACHE_SCAN_BATCH_SIZE) {
     const batch = ids.slice(index, index + CACHE_SCAN_BATCH_SIZE)
     const mediaList = await Media.find({ _id: { $in: batch } })
-      .select('originalName filename size kind mimeType storagePath deletedAt')
+      .select('originalName filename size kind mimeType storagePath deletedAt accessScope')
       .lean()
     for (const media of mediaList) mediaById.set(String(media._id).toLowerCase(), media)
   }
@@ -321,7 +334,8 @@ export async function getMediaThumbnailCacheOverview(options = {}) {
   const files = await readThumbnailCacheFiles()
   const mediaById = await findMediaForCacheFiles(files)
   const now = Date.now()
-  const items = files.map((file) => mapCacheFile(file, mediaById, now))
+  const items = files.filter((file) => mediaById.get(file.mediaId)?.accessScope !== 'vault')
+    .map((file) => mapCacheFile(file, mediaById, now))
     .sort((left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime())
   const thumbnailItems = items.filter((item) => item.type === 'thumbnail')
   const orphanItems = thumbnailItems.filter((item) => item.isOrphan)
@@ -369,6 +383,7 @@ export async function clearMediaThumbnailCache(scope = 'orphans') {
     const mediaById = await findMediaForCacheFiles(files)
     const now = Date.now()
     const candidates = files.filter((file) => {
+      if (mediaById.get(file.mediaId)?.accessScope === 'vault') return false
       if (file.type === 'thumbnail') {
         return scope === 'all' || mapCacheFile(file, mediaById, now).isOrphan
       }

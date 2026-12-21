@@ -1,6 +1,7 @@
 import { MediaReference } from '../models/MediaReference.js'
 
 const types = {
+  'media-version': ['mediaVersion', '文件版本', '/console/manage/media'],
   'home-gallery': ['setting', '首页作品', '/console/manage/settings'],
   user: ['userAvatar', '用户头像', '/console/manage/users'],
   resume: ['resumePhoto', '简历照片', '/console/resumes'],

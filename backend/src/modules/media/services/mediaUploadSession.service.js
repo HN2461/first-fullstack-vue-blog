@@ -69,7 +69,7 @@ function assertSessionAccess(session, actor) {
   if (session.owner !== String(actor._id || actor.id)) {
     throw uploadError(404, 'MEDIA_UPLOAD_SESSION_MISSING', '上传任务不存在或无权访问')
   }
-  if (Date.now() - session.updatedAt > MEDIA_UPLOAD_SESSION_TTL) {
+  if (Date.now() - session.updatedAt > (session.ttl || MEDIA_UPLOAD_SESSION_TTL)) {
     throw uploadError(410, 'MEDIA_UPLOAD_SESSION_EXPIRED', '上传任务已过期，请重新上传')
   }
   if (session.accessMode === 'vault') requireMediaVaultAccess(actor)
@@ -84,7 +84,7 @@ async function validateFile(input, actor) {
   }
   const category = await resolveManualMediaCategory(input.category, actor, input.categoryId)
   if (category.accessMode === 'vault') requireMediaVaultAccess(actor)
-  return { category, maxFiles: Math.min(20, Number(settings.mediaMaxFilesPerUpload) || 5) }
+  return { category, maxFiles: Math.min(20, Number(settings.mediaMaxFilesPerUpload) || 5), ttl: (settings.mediaSessionHours ?? 24) * 3600000 }
 }
 
 function publicSession(session) {
@@ -117,7 +117,7 @@ async function listSessions() {
 }
 
 async function assertSessionCapacity(input, owner, maxFiles) {
-  const sessions = (await listSessions()).filter((item) => !item.result && Date.now() - item.updatedAt <= MEDIA_UPLOAD_SESSION_TTL)
+  const sessions = (await listSessions()).filter((item) => !item.result && Date.now() - item.updatedAt <= (item.ttl || MEDIA_UPLOAD_SESSION_TTL))
   if (sessions.filter((item) => item.owner === owner).length >= maxFiles) {
     throw uploadError(429, 'MEDIA_UPLOAD_SESSION_LIMIT', '未完成上传任务较多，请先继续或清空已有任务')
   }
@@ -158,11 +158,12 @@ export async function createMediaUploadSession(input, actor) {
       await saveSession(existing)
       return publicSession(existing)
     }
-    const { category, maxFiles } = await validateFile(input, actor)
+    const { category, maxFiles, ttl } = await validateFile(input, actor)
     const owner = String(actor._id || actor.id)
     await assertSessionCapacity(input, owner, maxFiles)
     const session = {
       ...input,
+      ttl,
       id: input.uploadId,
       owner,
       mediaId: new mongoose.Types.ObjectId().toString(),
@@ -343,12 +344,15 @@ export async function cleanupExpiredMediaUploads(now = Date.now()) {
     await withLock(entry.name, async () => {
       const dir = getSessionDir(entry.name)
       let updatedAt = (await fs.stat(dir)).mtimeMs
+      let ttl = MEDIA_UPLOAD_SESSION_TTL
       try {
-        updatedAt = (await readSession(entry.name)).updatedAt
+        const session = await readSession(entry.name)
+        updatedAt = session.updatedAt
+        ttl = session.ttl || ttl
       } catch (error) {
         if (!['MEDIA_UPLOAD_SESSION_MISSING', 'MEDIA_UPLOAD_SESSION_DAMAGED'].includes(error.code)) throw error
       }
-      if (now - updatedAt > MEDIA_UPLOAD_SESSION_TTL) {
+      if (now - updatedAt > ttl) {
         await fs.rm(dir, { recursive: true, force: true })
         removed += 1
       }

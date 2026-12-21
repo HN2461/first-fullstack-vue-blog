@@ -7,6 +7,7 @@ import { initDiscussionSocket } from '#modules/discussion/realtime/discussionSoc
 import { ensureHolidayYears } from '#modules/festival/services/festival.service.js'
 import { startMediaUploadCleanup } from '#modules/media/services/mediaUploadSession.service.js'
 import { startResourceCleanup } from '#modules/media/services/resourceLifecycle.service.js'
+import { startMediaMaintenance } from '#modules/media/services/mediaMaintenance.service.js'
 import { startFeedbackNotificationRetry } from '#modules/feedback/services/feedbackNotification.service.js'
 
 async function bootstrap() {
@@ -21,6 +22,7 @@ async function bootstrap() {
   httpServer.requestTimeout = env.httpRequestTimeoutMs
   await startMediaUploadCleanup()
   startResourceCleanup()
+  startMediaMaintenance()
   startFeedbackNotificationRetry()
   initDiscussionSocket(httpServer)
   httpServer.listen(env.port, () => {

@@ -9,7 +9,9 @@
       @select="selectCategory"
       @create="startCreate"
       @guide="emit('guide')"
-    />
+    >
+      <template #tools><slot name="tools" /></template>
+    </MediaCategoryTree>
 
     <section
       ref="detailPane"

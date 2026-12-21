@@ -29,7 +29,8 @@ export function useMediaConfirm() {
       }
       pending.add(cancel)
       dialog = Modal.confirm({
-        okText: '确认', cancelText: '取消', centered: true,
+        okText: '确认', cancelText: '取消',
+        bodyStyle: { maxHeight: '68vh', overflowY: 'auto', overflowWrap: 'anywhere' },
         ...options,
         async onOk() {
           // 已销毁的确认框即使收到迟到事件，也不能再提交资源操作。

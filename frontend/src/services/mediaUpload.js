@@ -40,13 +40,14 @@ function waitForRetry(attempt, signal) {
 }
 
 async function retryRequest(request, options) {
+  const limit = options.retries ?? MAX_RETRIES
   for (let attempt = 0; ; attempt += 1) {
     options.signal?.throwIfAborted()
     try {
       return await request()
     } catch (error) {
-      if (attempt >= MAX_RETRIES || !canRetry(error)) throw error
-      options.onPhase?.('retrying', `网络波动，正在重试（${attempt + 1}/${MAX_RETRIES}）`)
+      if (attempt >= limit || !canRetry(error)) throw error
+      options.onPhase?.('retrying', `网络波动，正在重试（${attempt + 1}/${limit}）`)
       await waitForRetry(attempt + 1, options.signal)
     }
   }
@@ -91,6 +92,7 @@ export async function uploadMediaFile(file, task, options = {}) {
   onProgress?.(session.offset)
 
   let retries = 0
+  const limit = options.retries ?? MAX_RETRIES
   while (session.offset < file.size) {
     signal?.throwIfAborted()
     const start = session.offset
@@ -110,9 +112,9 @@ export async function uploadMediaFile(file, task, options = {}) {
       onProgress?.(session.offset)
       retries = 0
     } catch (error) {
-      if (retries >= MAX_RETRIES || !canRetry(error)) throw error
+      if (retries >= limit || !canRetry(error)) throw error
       retries += 1
-      onPhase?.('retrying', `网络波动，正在恢复进度（${retries}/${MAX_RETRIES}）`)
+      onPhase?.('retrying', `网络波动，正在恢复进度（${retries}/${limit}）`)
       await waitForRetry(retries, signal)
       // 请求可能已经写入但响应丢失，先查服务器偏移，避免把同一分片追加两次。
       session = await retryRequest(() => http.get(`${BASE_PATH}/${task.uploadId}`, config), options)
@@ -123,7 +125,7 @@ export async function uploadMediaFile(file, task, options = {}) {
 
   onPhase?.('confirming', '文件已发送，正在确认入库')
   // 入库是短暂的提交阶段，停止操作等待本文件的真实结果，再停止后续文件。
-  const completed = await retryRequest(() => http.post(`${BASE_PATH}/${task.uploadId}/complete`, {}, { timeout: 240000 }), { onPhase })
+  const completed = await retryRequest(() => http.post(`${BASE_PATH}/${task.uploadId}/complete`, {}, { timeout: 240000 }), { onPhase, retries: limit })
   return completed.result
 }
 

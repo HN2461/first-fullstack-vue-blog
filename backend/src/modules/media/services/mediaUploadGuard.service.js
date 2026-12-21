@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { env } from '#config/env'
 import { resolveUploadRoot } from '#utils/uploadPath.js'
+import { Setting } from '#modules/settings/models/Setting.js'
 
 const MB = 1024 * 1024
 let activeUploadCount = 0
@@ -59,7 +60,8 @@ async function assertMediaUploadStorage(contentLength = 0) {
 export async function acquireMediaUpload(contentLength = 0) {
   const { maxConcurrent } = getMediaUploadCapacity()
   const declaredBytes = Math.max(0, Number(contentLength) || 0)
-  if (activeUploadCount >= maxConcurrent) {
+  const config = Setting.db.readyState === 1 ? await Setting.findOne({ key: 'mediaConcurrency' }).lean() : null
+  if (activeUploadCount >= Math.min(maxConcurrent, config?.value ?? maxConcurrent)) {
     throw createHttpError(429, 'MEDIA_UPLOAD_CONCURRENCY_LIMIT', '当前大文件上传任务较多，请等待其他上传完成后重试')
   }
 

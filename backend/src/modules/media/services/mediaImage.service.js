@@ -11,10 +11,11 @@ let jobs = 0
  * @param {string} format bmp 或 heif。
  * @param {number} limit 最大像素数。
  * @param {string} mode validate 仅校验，thumbnail 生成小图，preview 生成高清图。
+ * @param {object} thumbnail 已校验的小图边长和质量，仅生成小图时使用。
  * @returns {Promise<Buffer|null>} 校验成功返回空，其他模式返回 WebP。
  * @throws {Error} 超限、超时或无法解码时拒绝，避免阻塞请求线程。
  */
-export async function processMediaImage(source, format, limit, mode = 'validate') {
+export async function processMediaImage(source, format, limit, mode = 'validate', thumbnail = {}) {
   const size = typeof source === 'string' ? (await fs.stat(source)).size : source.length
   if (size > (format === 'bmp' ? 256 : 64) * 1024 * 1024) throw resourceError(400, 'RESOURCE_SIZE_LIMIT', '图片超过当前格式的解码大小上限')
   if (jobs >= 8) throw resourceError(429, 'MEDIA_IMAGE_BUSY', '图片处理繁忙，请稍后重试')
@@ -31,7 +32,7 @@ export async function processMediaImage(source, format, limit, mode = 'validate'
         worker.once('message', resolve)
         worker.once('error', reject)
         worker.once('exit', () => reject(resourceError(422, 'MEDIA_IMAGE_DECODE', '图片解码未完成，请尝试转换为 JPG')))
-        worker.send({ source, format, limit, mode })
+        worker.send({ source, format, limit, mode, thumbnail })
       })
       if (result.error === 'pixels') throw pixelLimitError(limit)
       if (result.error) throw resourceError(400, 'RESOURCE_IMAGE_INVALID', format === 'bmp'

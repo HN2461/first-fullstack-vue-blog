@@ -1,3 +1,4 @@
+import { MediaVersion } from '../models/MediaManagement.js'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { Media } from '../models/Media.js'
@@ -231,9 +232,18 @@ export async function reconcileResources({ apply = false } = {}) {
     const owner = await Article.findById(revision.articleId).select('createdBy deletedAt').lean()
     if (owner) await bindArticleContent(revision.content, owner, 'revision:' + revision.number)
   }
+  for await (const group of MediaVersion.find().cursor()) {
+    for (const entry of group.entries) {
+      await attempt('版本组 ' + group._id, async () => {
+        const file = await Media.findOne({ _id: entry.mediaId, uploader: group.owner, accessScope: 'public', deletedAt: null })
+        if (!file) throw new Error('版本文件不可用，保留原引用')
+        await bind(file, 'media-version', group._id, 'versions', group.owner)
+      })
+    }
+  }
   // 只有完整读取所有来源且没有异常时才移除过时索引，避免把未知状态当成未引用。
   if (!result.errors.length) {
-    const reconciledTypes = ['user', 'resume', 'discussion-message', 'feedback', 'work-log', 'article', HOME_GALLERY_BINDING.targetType]
+    const reconciledTypes = ['media-version', 'user', 'resume', 'discussion-message', 'feedback', 'work-log', 'article', HOME_GALLERY_BINDING.targetType]
     for (const ref of refs) {
       if (!reconciledTypes.includes(ref.targetType)) continue
       if (!expectedKeys.has(`${ref.mediaId}:${ref.targetType}:${ref.targetId}:${ref.field}`)) {

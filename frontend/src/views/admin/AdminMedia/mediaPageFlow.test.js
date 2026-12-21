@@ -1,12 +1,19 @@
 import { effectScope, nextTick, reactive, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MediaPage from './index.vue'
+vi.mock('./usePersonalMedia', () => ({ usePersonalMedia: () => ({
+  quick: ref(), tag: ref(), used: vi.fn(), reload: vi.fn()
+}) }))
+vi.mock('./MediaPersonalTools.vue', () => ({ default: {} }))
+vi.mock('./MediaDerivative.vue', () => ({ default: {} }))
+vi.mock('./MediaBatchRename.vue', () => ({ default: {} }))
 
 // 直接执行页面 setup 和请求链路；不启动浏览器、不创建 DOM，子组件在这里不渲染。
 const fixture = vi.hoisted(() => ({ mounted: [], unmounted: [], route: null, auth: null, upload: null, api: {}, router: null, actions: null }))
 vi.mock('vue', async (actual) => ({
   ...await actual(),
   useSSRContext: () => ({ modules: new Set() }),
+  provide: vi.fn(),
   onMounted: (callback) => fixture.mounted.push(callback),
   onUnmounted: (callback) => fixture.unmounted.push(callback)
 }))
@@ -132,23 +139,17 @@ describe('初代媒体页面实际操作链路', () => {
     fixture.api.getAdminMediaUploadRules.mockResolvedValueOnce({ maxFiles: 8, maxFileSizeMB: 100, allowedExtensions: ['.txt'] })
     await page.loadUploadRules()
     expect(page.uploadRules.value).toEqual({ maxFiles: 8, maxFileSizeMB: 100, allowedExtensions: ['.txt'] })
-    page.openUploadSettings()
-    expect(page.settingsModalVisible.value).toBe(false)
-    fixture.auth.canAccessPath = () => false
-    page.openTrashModal()
-    expect(page.trashModalVisible.value).toBe(false)
+    expect(fixture.api.updateAdminSettings).not.toHaveBeenCalled()
   })
 
-  it('密码箱锁定关闭回收站，锁定前的完整列表响应不能恢复敏感数据', async () => {
+  it('密码箱锁定前的完整列表响应不能恢复敏感数据', async () => {
     page.viewMode.value = 'list'
     page.applyVaultStatus({ configured: true, unlocked: true, expiresAt: new Date(Date.now() + 60000).toISOString() })
-    page.trashModalVisible.value = true
     const pending = deferred()
     fixture.api.listAdminMedia.mockReturnValueOnce(pending.promise)
     const old = page.loadMedia({ page: 1 })
     page.applyVaultStatus({ configured: true, unlocked: false })
     pending.resolve({ items: [{ id: 'secret', originalName: '秘密文件', accessScope: 'vault' }], total: 1 })
-    expect(page.trashModalVisible.value).toBe(false)
     await expect(old).resolves.toEqual({ items: [], total: 0 })
   })
 

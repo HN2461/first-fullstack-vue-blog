@@ -96,6 +96,7 @@ const mediaSchema = new mongoose.Schema(
       type: Date,
       default: null
     },
+    deletionReason: { type: String, maxlength: 120, default: '' },
     deletedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

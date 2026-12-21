@@ -1,3 +1,4 @@
+import { maintenanceRouter, libraryRouter, trashListHandler } from '#modules/media/routes/mediaManagement.routes.js'
 import { getResourceStorageAreas } from '#modules/media/services/resourceStorage.service.js'
 import { articleRevisionRouter } from '#modules/content/routes/articleRevision.routes.js'
 import fs from 'node:fs'
@@ -132,6 +133,7 @@ async function getMediaUploadRules() {
   const settings = await getSettings()
   return {
     maxFiles: Number(settings.mediaMaxFilesPerUpload) || 5,
+    ...(settings.mediaRetryCount == null ? {} : { retries: settings.mediaRetryCount }),
     maxFileSizeMB: Number(settings.mediaMaxFileSizeMB) || 20,
     allowedExtensions: normalizeAllowedMediaExtensions(settings.mediaAllowedExtensions)
   }
@@ -178,10 +180,16 @@ adminRouter.use('/articles', (req, res, next) => {
   canAccessArticles(req, res, next)
 })
 adminRouter.use('/comments', canAccessComments)
-adminRouter.use('/media/trash', canAccessTrash)
+adminRouter.use('/media-maintenance', maintenanceRouter)
+adminRouter.use('/media-library', libraryRouter)
+const canManageTrash = requireMenuAccess('/console/manage/media-trash')
 const canManageFolders = requireMenuAccess('/console/manage/media-categories')
 const canCreateFolder = requireAnyMenuAccess(['/console/manage/media', '/console/manage/media-categories'])
 adminRouter.use('/media', (req, res, next) => {
+  // 回收站列表和所有单条、批量操作共用独立授权，不依赖文章回收站。
+  if (/^\/(?:trash(?:\/|$)|[^/]+\/(?:restore|permanent)\/?$)/i.test(req.path)) return canManageTrash(req, res, next)
+  if (['GET', 'HEAD'].includes(req.method) && /^\/(statistics\/?)?$/.test(req.path) &&
+    (req.query.deleted === 'true' || req.query.scope === 'trash')) return canManageTrash(req, res, next)
   // 资源页保留文件夹读取和快速新建，编辑与删除须单独拥有分类管理权限。
   if (/^\/categories\/?$/i.test(req.path) && ['GET', 'HEAD', 'POST'].includes(req.method)) return canCreateFolder(req, res, next)
   if (/^\/categories\/[^/]+\/?$/i.test(req.path) && ['PATCH', 'DELETE'].includes(req.method)) return canManageFolders(req, res, next)
@@ -739,9 +747,7 @@ adminRouter.delete('/media/thumbnail-cache/all', requireSuperAdmin, asyncHandler
   res.json(ok(result, '图片预览缩略图缓存已清空'))
 }))
 
-adminRouter.get('/media/trash', asyncHandler(async (req, res) => {
-  res.json(ok(await listMedia({ ...req.query, scope: 'trash', actor: req.user })))
-}))
+adminRouter.get('/media/trash', trashListHandler)
 
 adminRouter.get('/media/categories', asyncHandler(async (req, res) => {
   res.json(ok(await listMediaCategories(req.user, { scope: req.query.scope, workspace: req.query.workspace })))
@@ -870,12 +876,12 @@ adminRouter.patch('/media/:id/category', asyncHandler(async (req, res) => {
 }))
 
 adminRouter.delete('/media/trash/empty', asyncHandler(async (req, res) => {
-  const result = await emptyMediaTrash(req.user)
+  const result = await emptyMediaTrash(req.user, true)
   res.json(ok(result, `已清空 ${result.deletedCount} 个回收站文件`))
 }))
 
 adminRouter.delete('/media/:id', asyncHandler(async (req, res) => {
-  const result = await deleteMedia(req.params.id, req.user)
+  const result = await deleteMedia(req.params.id, req.user, parseBody(z.string().trim().max(120), req.body?.reason || ''))
   res.json(ok(result, '媒体文件已移入回收站'))
 }))
 

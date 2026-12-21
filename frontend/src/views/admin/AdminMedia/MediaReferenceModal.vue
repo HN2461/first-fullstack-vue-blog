@@ -4,7 +4,6 @@
     title="资源引用详情"
     :footer="null"
     width="760px"
-    centered
     :body-style="{ height: 'min(62vh, 560px)', minHeight: '220px', overflow: 'hidden' }"
     @update:open="emit('update:open', $event)"
     @cancel="emit('update:open', false)"

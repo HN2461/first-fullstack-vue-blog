@@ -19,7 +19,11 @@
       @delete="remove"
       @guide="guide = true"
       @browse="browse"
-    />
+    >
+      <template #tools>
+        <MediaTagManager v-if="auth.canAccessPath('/console/manage/media')" />
+      </template>
+    </MediaCategoryWorkspace>
     <MediaGuideModal v-model:open="guide" topic="category" />
   </div>
 </template>
@@ -31,6 +35,7 @@ import { message } from 'ant-design-vue'
 import { useAuthStore } from '@/stores/auth'
 import { listAdminMediaCategories, createAdminMediaCategory, updateAdminMediaCategory, deleteAdminMediaCategory } from '@/services/admin'
 import MediaCategoryWorkspace from './MediaCategoryWorkspace.vue'
+import MediaTagManager from './MediaTagManager.vue'
 import MediaGuideModal from './MediaGuideModal.vue'
 import { useMediaConfirm } from './useMediaConfirm'
 import { getMediaCategoryPath } from './mediaCategoryOptions'

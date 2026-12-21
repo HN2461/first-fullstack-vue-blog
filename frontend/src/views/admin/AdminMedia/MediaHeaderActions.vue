@@ -1,6 +1,6 @@
 <template>
   <div class="media-header-actions">
-    <a-dropdown :trigger="['click']" placement="bottomRight">
+    <a-dropdown v-if="canManageCategories || canAccessTrash || canMaintain || canManageShares" :trigger="['click']" placement="bottomRight">
       <a-tooltip title="资源工具">
         <a-button class="media-header-actions__tool" aria-label="打开资源工具菜单">
           <template #icon><MoreOutlined /></template>
@@ -8,28 +8,20 @@
       </a-tooltip>
       <template #overlay>
         <a-menu class="media-action-menu" @click="handleMenuClick">
-          <a-menu-item-group title="组织与配置">
+          <a-menu-item-group v-if="canManageCategories" title="组织与配置">
             <a-menu-item v-if="canManageCategories" key="categories">
               <FolderOpenOutlined />
               <span>资源分类</span>
             </a-menu-item>
-            <a-menu-item v-if="superAdmin" key="settings">
-              <SettingOutlined />
-              <span>上传限制</span>
-            </a-menu-item>
           </a-menu-item-group>
-          <a-menu-item-group title="维护工具">
-            <a-menu-item v-if="superAdmin" key="inventory">
-              <SearchOutlined />
-              <span>扫描未登记资源</span>
-            </a-menu-item>
-            <a-menu-item v-if="superAdmin" key="thumbnail-cache">
-              <PictureOutlined />
-              <span>缩略图缓存</span>
+          <a-menu-item-group v-if="canMaintain || canAccessTrash" title="维护工具">
+            <a-menu-item v-if="canMaintain" key="maintenance">
+              <SettingOutlined />
+              <span>资源维护</span>
             </a-menu-item>
             <a-menu-item v-if="canAccessTrash" key="trash">
               <RestOutlined />
-              <span>媒体回收站</span>
+              <span>资源回收站</span>
             </a-menu-item>
           </a-menu-item-group>
           <a-menu-item-group v-if="canManageShares" title="协作">
@@ -53,9 +45,7 @@ import {
   FolderOpenOutlined,
   InboxOutlined,
   MoreOutlined,
-  PictureOutlined,
   RestOutlined,
-  SearchOutlined,
   SettingOutlined,
   ShareAltOutlined
 } from '@ant-design/icons-vue'
@@ -64,7 +54,7 @@ defineProps({
   canManageCategories: Boolean,
   canAccessTrash: { type: Boolean, default: false },
   showUpload: { type: Boolean, default: true },
-  superAdmin: {
+  canMaintain: {
     type: Boolean,
     default: false
   },
@@ -74,7 +64,7 @@ defineProps({
   }
 })
 
-const emit = defineEmits(['upload', 'inventory', 'settings', 'trash', 'categories', 'shares', 'thumbnail-cache'])
+const emit = defineEmits(['upload', 'maintenance', 'trash', 'categories', 'shares'])
 
 function handleMenuClick({ key }) {
   emit(key)

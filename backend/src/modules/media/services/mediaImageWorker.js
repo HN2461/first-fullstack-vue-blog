@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import sharp from 'sharp'
 
 // 单次调用只接收媒体服务核对过的路径或缓冲区。
-const { source, format, limit, mode } = await new Promise((resolve) => process.once('message', resolve))
+const { source, format, limit, mode, thumbnail = {} } = await new Promise((resolve) => process.once('message', resolve))
 
 function checkSize(width, height) {
   if (width <= 0 || height <= 0) throw new Error('size')
@@ -53,9 +53,10 @@ async function heif(bytes) {
 try {
   const bytes = typeof source === 'string' ? await fs.readFile(source) : Buffer.from(source)
   const image = format === 'bmp' ? bitmap(bytes) : await heif(bytes)
+  const side = mode === 'thumbnail' ? (thumbnail.side ?? 640) : 4096
   const data = mode === 'validate' ? null : await image
-    .resize(mode === 'thumbnail' ? 640 : 4096, mode === 'thumbnail' ? 640 : 4096, { fit: 'inside', withoutEnlargement: true })
-    .webp({ quality: mode === 'thumbnail' ? 78 : 92 }).toBuffer()
+    .resize(side, side, { fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: mode === 'thumbnail' ? (thumbnail.quality ?? 78) : 92 }).toBuffer()
   process.send({ data })
 } catch (error) {
   process.send({ error: error.message })
