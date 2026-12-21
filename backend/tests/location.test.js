@@ -115,6 +115,14 @@ describe('高德天气与地点服务', () => {
     expect(user.toSafeJSON({ permissions: {} }).weather).toMatchObject({ city: '', mode: 'icon' })
     expect(user.toSafeJSON().weather).toBeUndefined()
     const weather = { ...user.toSafeJSON({ permissions: {} }).weather, city: '110000' }
+    expect(weather.sceneryChange).toBe(true)
+    user.weather.motion = false
+    expect(user.toSafeJSON({ permissions: {} }).weather.sceneryChange).toBe(false)
+    user.weather.sceneryChange = true
+    expect(user.toSafeJSON({ permissions: {} }).weather.sceneryChange).toBe(true)
+    expect(profileUpdateSchema.parse({ weather: { ...weather, sceneryChange: false } }).weather.sceneryChange).toBe(false)
+    expect(profileUpdateSchema.safeParse({ weather: { ...weather, sceneryChange: 'false' } }).success).toBe(false)
+    expect(profileUpdateSchema.safeParse({ weather: { ...weather, sceneryChange: undefined } }).success).toBe(true)
     expect(profileUpdateSchema.safeParse({ weather }).success).toBe(true)
     expect(profileUpdateSchema.safeParse({ weather: { ...weather, city: '坏数据' } }).success).toBe(false)
     expect(profileUpdateSchema.safeParse({ weather: { ...weather, favorites: Array(5).fill('110000') } }).success).toBe(false)

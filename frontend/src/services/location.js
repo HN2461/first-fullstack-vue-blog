@@ -12,7 +12,7 @@ export function getDistricts() {
   return districts
 }
 
-/** 接收城市编码与手动刷新标志，返回实况及预报。仅合并在途请求，错误交给当前面板处理。 */
+/** 接收城市编码与手动刷新标志，返回逐日预报。仅合并在途请求，错误交给当前面板处理。 */
 export function getWeather(city, refresh = false) {
   if (!pending.has(city)) {
     pending.set(city, http.post('/api/location/weather', { city, refresh }).finally(() => pending.delete(city)))

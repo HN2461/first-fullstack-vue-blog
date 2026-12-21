@@ -101,6 +101,8 @@ const userSchema = new mongoose.Schema(
       mode: { type: String, enum: ['off', 'icon', 'temperature'], default: 'icon' },
       motion: { type: Boolean, default: true },
       tint: { type: Boolean, default: true },
+      // 保留独立开关，允许只看固定照片和雨雪效果。旧账号沿用原有的减弱动效偏好。
+      sceneryChange: Boolean,
       trips: { type: Boolean, default: true }
     },
     personalDates: [{
@@ -247,6 +249,7 @@ userSchema.methods.toSafeJSON = function toSafeJSON(options = {}) {
       mode: this.weather?.mode || 'icon',
       motion: this.weather?.motion !== false,
       tint: this.weather?.tint !== false,
+      sceneryChange: this.weather?.sceneryChange ?? this.weather?.motion !== false,
       trips: this.weather?.trips !== false
     } }),
     personalDates: Array.isArray(this.personalDates) ? this.personalDates.map((item) => ({

@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { updateProfile } from '@/services/http'
 import { getBrowserPosition, solarTermKey, weatherPreferences } from './weather'
+import { useWeatherScenery } from './useWeatherScenery'
 import { getWeather, getWeatherUsage, resolveCurrentCity } from '@/services/location'
 import WeatherMapPage from '@/views/console/WeatherMapPage.vue'
 import AdminStats from '@/views/admin/AdminStats/index.vue'
@@ -26,10 +27,10 @@ vi.mock('@/services/readingProgress', () => ({ listArticleReadingProgress: async
 vi.mock('@/services/http', async original => ({ ...await original(), updateProfile: vi.fn(async data => data) }))
 vi.mock('@/services/location', () => ({
   WEATHER_RESET_EVENT: 'weather-daily-reset',
-  getDistricts: async () => [{ label: '北京市', value: '110000' }],
+  getDistricts: async () => [{ label: '北京市', value: '110000' }, { label: '上海市', value: '310000' }, { label: '浙江省 / 杭州市', value: '330100' }],
   getWeather: vi.fn(async city => ({
     adcode: city,
-    city: '北京市',
+    city: ({ 110000: '北京市', 310000: '上海市', 330100: '杭州市' })[city],
     today: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date()),
     forecastTime: '2026-12-20 08:00:00',
     forecastCheckedAt: Date.now(),
@@ -79,6 +80,7 @@ function mount(component, query = {}, props = {}, width = 1280) {
 }
 afterEach(() => {
   app?.unmount()
+  vi.useRealTimers()
   host.remove()
   document.body.replaceChildren()
   vi.restoreAllMocks()
@@ -86,7 +88,57 @@ afterEach(() => {
 })
 
 describe('天气与地图、用量管理', () => {
-  it.each([[1440, '.weather-popover'], [375, '.ant-drawer']])('宽度 %i 时在欢迎栏打开预报，节气和已加载的数据保持可用', async (width, overlay) => {
+  it('切景在图片就绪后渐显，关闭、隐藏、加载失败或减少动态效果时不继续替换', async () => {
+    vi.useFakeTimers()
+    const pending = []
+    vi.stubGlobal('Image', class { constructor() { pending.push(this) } })
+    const media = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }
+    vi.stubGlobal('matchMedia', () => media)
+    const prefs = ref(weatherPreferences({ motion: false, sceneryChange: true }))
+    const sky = ref({ landscape: 'rain', precipitation: 'rain' })
+    let scene
+    app = createApp({
+      setup() {
+        scene = useWeatherScenery(sky, prefs)
+        return () => null
+      }
+    })
+    app.mount(host)
+    await nextTick()
+    const original = scene.value.photo
+    expect(original).toContain('canal.webp')
+    vi.advanceTimersByTime(18000)
+    expect(scene.value.incoming).toBe('')
+    pending[0].onerror()
+    vi.advanceTimersByTime(18000)
+    pending[1].onload()
+    expect(scene.value.photo).toBe(original)
+    expect(scene.value.incoming).toBe(pending[1].src)
+    vi.advanceTimersByTime(6000)
+    expect(scene.value.photo).toBe(pending[1].src)
+    expect(scene.value.incoming).toBe('')
+    vi.advanceTimersByTime(18000)
+    prefs.value.sceneryChange = false
+    await nextTick()
+    expect(pending[2].onload).toBeNull()
+    expect(scene.value.photo).toBe(original)
+    media.matches = true
+    media.addEventListener.mock.calls[0][1]()
+    prefs.value.sceneryChange = true
+    await nextTick()
+    vi.advanceTimersByTime(40000)
+    expect(pending).toHaveLength(3)
+    media.matches = false
+    media.addEventListener.mock.calls[0][1]()
+    await nextTick()
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await nextTick()
+    vi.advanceTimersByTime(40000)
+    expect(pending).toHaveLength(3)
+  })
+
+  it.each([1440, 375])('宽度 %i 时在欢迎栏打开预报弹窗，节气和已加载的数据保持可用', async width => {
     const auth = mount(AdminStats, {}, {}, width)
     auth.user.weather = weatherPreferences({ city: '110000', mode: 'temperature' })
     await nextTick()
@@ -94,11 +146,13 @@ describe('天气与地图、用量管理', () => {
     expect(getWeather).not.toHaveBeenCalled()
 
     auth.user.permissions = { menuPaths: ['/console', '/console/weather-map'] }
-    const trigger = () => host.querySelector('.welcome-text p .welcome-weather')
-    await vi.waitFor(() => expect(trigger()?.textContent).toContain('12° / 18°'))
-    expect(trigger().querySelector('.weather-colored .sky.moving')).toBeTruthy()
+    const trigger = () => host.querySelector('.weather-summary .welcome-weather')
+    await vi.waitFor(() => expect(trigger()?.textContent).toContain('°C'))
+    expect(host.querySelector('.weather-scene.moving .photo')?.getAttribute('src')).toBeTruthy()
     trigger().click()
-    await vi.waitFor(() => expect(document.querySelector(overlay + ' .weather-report')?.textContent).toContain('今日冬至'))
+    await vi.waitFor(() => expect(document.querySelector('.ant-modal .weather-report')?.textContent).toContain('今日冬至'))
+    expect(document.querySelector('.ant-modal table')?.textContent).toContain('白天夜间')
+    expect(document.querySelector('.ant-modal .photo').src).toBe(host.querySelector('.weather-scene .photo').src)
     expect(getWeather).toHaveBeenCalledTimes(1)
     expect(getBrowserPosition).not.toHaveBeenCalled()
 
@@ -106,24 +160,58 @@ describe('天气与地图、用量管理', () => {
     await nextTick()
     expect(trigger().querySelector('.sky')).toBeTruthy()
     expect(trigger().querySelector('.moving, .weather-colored')).toBeNull()
-    expect(trigger().textContent).not.toContain('18°')
-    expect(document.querySelector(overlay + ' .weather-report.weather-colored')).toBeNull()
+    expect(trigger().textContent).not.toContain('°C')
+    expect(document.querySelector('.weather-scene')).toBeNull()
+    expect(document.querySelector('.ant-modal .weather-report.weather-colored')).toBeNull()
     auth.user.weather.mode = 'off'
     await nextTick()
     expect(trigger()).toBeNull()
     expect(getWeather).toHaveBeenCalledTimes(1)
   })
 
-  it('欢迎栏预览实时反映配色、动效及显示模式，不定位或查询天气', async () => {
+  it('下拉列表和弹窗共享临时城市，迟到响应不会串城，仅显式保存才修改常用城市', async () => {
+    const auth = mount(AdminStats)
+    auth.user.weather = weatherPreferences({ city: '110000', favorites: ['110000', '310000', '330100'] })
+    auth.user.permissions = { menuPaths: ['/console', '/console/weather-map'] }
+    await vi.waitFor(() => expect(host.querySelector('.switch-city')?.textContent).toContain('北京市'))
+    host.querySelector('.switch-city').click()
+    const buttons = () => document.querySelectorAll('.city-list button[aria-pressed]')
+    await vi.waitFor(() => expect(buttons()).toHaveLength(3))
+    expect(getWeather).toHaveBeenCalledTimes(1)
+    let release
+    getWeather.mockImplementationOnce(() => new Promise(resolve => { release = resolve }))
+    buttons()[1].click()
+    await nextTick()
+    expect(host.querySelector('.weather-scene')).toBeNull()
+    host.querySelector('.welcome-weather').click()
+    await vi.waitFor(() => expect(document.querySelectorAll('.saved-cities button')).toHaveLength(3))
+    document.querySelectorAll('.saved-cities button')[2].click()
+    await vi.waitFor(() => expect(document.querySelector('.ant-modal .summary')?.textContent).toContain('杭州市'))
+    release({ adcode: '310000', city: '上海市', days: [] })
+    await nextTick()
+    expect(host.querySelector('.switch-city').textContent).toContain('杭州市')
+    expect(updateProfile).not.toHaveBeenCalled()
+    expect(auth.user.weather.city).toBe('110000')
+    document.querySelector('.weather-actions .ant-btn-primary').click()
+    await vi.waitFor(() => expect(auth.user.weather.city).toBe('330100'))
+    expect(getWeather).toHaveBeenCalledTimes(3)
+    expect(getBrowserPosition).not.toHaveBeenCalled()
+  })
+
+  it('欢迎栏预览实时反映实景、动效及显示模式，不定位或查询天气', async () => {
     const value = reactive(weatherPreferences({ mode: 'temperature' }))
     mount(WeatherPreference, {}, { value })
     const sample = host.querySelector('.weather-sample')
-    expect(sample.textContent).toContain('9° / 16°')
-    expect(sample.querySelector('.weather-colored .sky.moving')).toBeTruthy()
-    host.querySelector('[aria-label="天气配色"]').click()
-    host.querySelector('[aria-label="天气图标动效"]').click()
+    expect(sample.textContent).toContain('9 ~ 16°C')
+    expect(sample.querySelector('.weather-scene.moving .rain')).toBeTruthy()
+    host.querySelector('[aria-label="风景缓慢切换"]').click()
     await nextTick()
-    expect(sample.querySelector('.weather-colored, .moving')).toBeNull()
+    expect(value.sceneryChange).toBe(false)
+    expect(sample.querySelector('.weather-scene.moving .rain')).toBeTruthy()
+    host.querySelector('[aria-label="天气实景背景"]').click()
+    host.querySelector('[aria-label="天气动效"]').click()
+    await nextTick()
+    expect(sample.querySelector('.weather-scene, .moving')).toBeNull()
     value.mode = 'off'
     await nextTick()
     expect(sample.textContent).toContain('已隐藏')

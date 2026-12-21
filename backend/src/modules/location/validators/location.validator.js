@@ -14,5 +14,6 @@ export const weatherPreferenceSchema = z.object({
   mode: z.enum(['off', 'icon', 'temperature']),
   motion: z.boolean(),
   tint: z.boolean(),
+  sceneryChange: z.boolean().optional(),
   trips: z.boolean()
 }).strict()

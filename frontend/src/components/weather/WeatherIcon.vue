@@ -27,8 +27,12 @@
 <script setup>
 import { computed } from 'vue'
 import { sky } from './weather'
-const props = defineProps({ weather: String, time: String, size: { type: Number, default: 23 }, motion: Boolean })
-const kind = computed(() => sky(props.weather, props.time))
+const props = defineProps({ weather: String, time: String, night: Boolean, size: { type: Number, default: 23 }, motion: Boolean })
+const kind = computed(() => {
+  if (props.night && props.weather === '晴') return 'night'
+  if (props.night && props.weather === '多云') return 'cloud'
+  return sky(props.weather, props.time)
+})
 </script>
 
 <style scoped>
