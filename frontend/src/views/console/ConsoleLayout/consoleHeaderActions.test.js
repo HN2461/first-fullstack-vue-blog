@@ -70,13 +70,21 @@ async function renderHeader() {
 }
 
 describe('控制台右侧工具', () => {
-  it('桌面按搜索、日历、新建、通知、账号排列，门户和主题移出常驻工具', async () => {
+  it('桌面按搜索、新建、日历、通知、账号排列，门户和主题移出常驻工具', async () => {
     permissions.add('/console/memos')
     const html = await renderHeader()
-    const order = ['全文检索', 'festival-countdown-action', '快速新建', '公告与消息', '打开用户菜单'].map(label => html.indexOf(label))
+    const order = ['全文检索', '快速新建', 'festival-countdown-action', '公告与消息', '打开用户菜单'].map(label => html.indexOf(label))
     expect(order.every(index => index >= 0)).toBe(true)
     expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(html).toContain('lucide-square-pen')
     expect(html).not.toMatch(/门户首页|切换深色模式|切换浅色模式/)
+  })
+
+  it('传输任务出现时日历与通知仍然相邻，未获新建权限时不显示铅笔', async () => {
+    downloads.$patch({ running: true, state: 'active', tasks: [{ status: 'downloading' }] })
+    const html = await renderHeader()
+    expect(html).toMatch(/全文检索.*transfer-center-trigger.*festival-countdown-action.*公告与消息/s)
+    expect(html).not.toContain('lucide-square-pen')
   })
 
   it('窄屏优先保留日历，没权限新建时搜索直接可达', async () => {
@@ -87,7 +95,9 @@ describe('控制台右侧工具', () => {
     expect(html).toContain('全文检索')
     expect(html).not.toMatch(/更多操作|快速新建/)
     permissions.add('/console/memos')
-    expect(await renderHeader()).toContain('更多操作')
+    const compact = await renderHeader()
+    expect(compact).toMatch(/更多操作.*festival-countdown-action.*公告与消息/s)
+    expect(compact).not.toContain('lucide-square-pen')
   })
 
   it('仅开放获准的创建动作，保留备忘录创建参数', () => {
