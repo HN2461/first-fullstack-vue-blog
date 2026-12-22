@@ -12,7 +12,7 @@
 
     <a-alert
       message="预报优先，实况查询已关闭"
-      description="每次天气查询现在只发一个预报请求。预报自动缓存 8 小时，同一服务上的浏览器共用缓存。本站天气与地点请求合计每天最多 36 次、本月最多 1,000 次。"
+      :description="usage ? '本站天气与地点请求共用额度，每天最多 ' + usage.daily.limit + ' 次，每月最多 ' + usage.monthly.limit + ' 次。' : '正在读取本站调用额度。'"
       type="info"
       show-icon
     />
@@ -57,16 +57,16 @@
         </div>
         <div class="quota-reference">
           <strong>高德公开个人月配额参考</strong>
-          <span>天气 {{ usage?.monthly.weatherCalls ?? '—' }} / {{ usage?.amapReference?.weatherMonthlyQuota ?? '5,000' }} 次</span>
+          <span>天气 {{ usage?.monthly.weatherCalls ?? '—' }} / {{ usage?.amapReference?.weatherMonthlyQuota ?? '—' }} 次</span>
           <a-progress :percent="weatherReferencePercent" :show-info="false" />
-          <span>基础 LBS {{ usage?.monthly.locationCalls ?? '—' }} / {{ usage?.amapReference?.locationMonthlyQuota ?? '150,000' }} 次</span>
+          <span>基础 LBS {{ usage?.monthly.locationCalls ?? '—' }} / {{ usage?.amapReference?.locationMonthlyQuota ?? '—' }} 次</span>
           <a-progress :percent="locationReferencePercent" :show-info="false" />
-          <small>高德将个人非商业天气配额列为 5,000 次/月，按 30 元/万次折算约 15 元。个人优惠注明自认证起一年，具体资格和已用量以账号控制台为准。</small>
+          <small>公开配额仅供参考，个人优惠资格和实际用量以高德控制台为准。</small>
         </div>
         <div class="quota-price">
           <span>按标准单价折算的毛费用</span>
           <strong>约 ¥{{ (usage?.monthly.estimatedStandardCost ?? 0).toFixed(3) }}</strong>
-          <small>本站 1,000 次月上限对应约 ¥3.000 毛费用，尚未扣除个人减免。其他 Key 和应用的用量不在本站统计内。</small>
+          <small v-if="usage?.amapReference">按每万次 {{ usage.amapReference.standardPricePer10K }} 元估算，未扣除优惠，不含其他应用的用量。</small>
         </div>
         <p>历史天气计数可能含旧版实况与预报。从本次更新起，天气接口只查询预报。<a href="https://lbs.amap.com/upgrade" target="_blank" rel="noopener noreferrer">查看高德官方配额与定价</a>，实际费用以高德账单为准。</p>
       </section>
@@ -74,7 +74,7 @@
 
     <div class="quota-actions">
       <span v-if="updatedAt">最近读取 {{ formatTime(updatedAt) }}</span>
-      <a-popconfirm
+      <a-popconfirm v-if="auth.isSuperAdmin"
         title="重置今日计数？"
         description="只清零本站今日计数和手动刷新冷却，本月累计及高德侧配额不会恢复。"
         ok-text="重置今日计数"
@@ -93,8 +93,10 @@
 import { computed, onMounted, onUnmounted, onActivated, onDeactivated, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { ReloadOutlined } from '@ant-design/icons-vue'
+import { useAuthStore } from '@/stores/auth'
 import { getWeatherUsage, resetDailyWeatherUsage } from '@/services/location'
 
+const auth = useAuthStore()
 const usage = ref(null)
 const error = ref('')
 const loading = ref(false)

@@ -25,10 +25,10 @@
     <div class="birthday-preference__effect">
       <a-form-item label="生日动画">
         <a-checkbox
-          :checked="closeBirthEffect"
-          @update:checked="emit('update:closeBirthEffect', $event)"
+          :checked="!closeBirthEffect"
+          @update:checked="emit('update:closeBirthEffect', !$event)"
         >
-          不再提醒生日动画
+          接收生日庆祝提醒
         </a-checkbox>
       </a-form-item>
     </div>

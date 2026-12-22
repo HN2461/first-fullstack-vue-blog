@@ -25,7 +25,7 @@ import { clearSuspectedUntrackedMedia, clearUnreferencedAvatarFiles, getUnregist
 import { getMonitorOverview } from '#modules/operations/services/monitor.service.js'
 import { batchDeleteAnnouncements, batchToggleAnnouncement, createAnnouncement, deleteAnnouncement, getAnnouncementById, listAnnouncements, updateAnnouncement } from '#modules/notification/services/notification.service.js'
 import { createProjectTimelineRecord, exportProjectTimelineRecords, importProjectTimelinePayloads, importProjectTimelineRecords, listProjectTimelineRecords, updateProjectTimelineRecord } from '#modules/projectTimeline/services/projectTimeline.service.js'
-import { getSettings, updateSettings } from '#modules/settings/services/setting.service.js'
+import { getSettings, siteSettingsOnly, updateSettings } from '#modules/settings/services/setting.service.js'
 import { getHomeGallery, updateHomeGallery } from '#modules/settings/services/homeGallery.service.js'
 import { homeGallerySchema } from '#modules/settings/validators/homeGallery.validator.js'
 import { weatherGallerySchema } from '#modules/settings/validators/weatherGallery.validator.js'
@@ -38,7 +38,7 @@ import { importDocumentArticle } from '#modules/content/services/documentArticle
 import { saveArticleReview } from '#modules/content/services/articleReview.service.js'
 import { buildArticleExportHeaders, exportArticlesAsMarkdownZip } from '#modules/content/services/articleExport.service.js'
 import { assertArticlePublishable } from '#modules/content/services/articleContent.service.js'
-import { ok } from '#utils/apiResponse.js'
+import { ok, fail } from '#utils/apiResponse.js'
 import { asyncHandler } from '#utils/asyncHandler.js'
 import { clearAuthCookie, decryptCredential } from '#utils/authSecurity.js'
 import { buildSafeStoredFilename } from '#utils/uploadFilename.js'
@@ -958,7 +958,7 @@ adminRouter.delete('/announcements/:id', asyncHandler(async (req, res) => {
 }))
 
 adminRouter.get('/settings', requireSuperAdmin, asyncHandler(async (req, res) => {
-  res.json(ok(await getSettings()))
+  res.json(ok(siteSettingsOnly(await getSettings())))
 }))
 
 /** 读取全站天气风景，无参数，返回完整管理配置，非超级管理员返回 403。 */
@@ -1013,5 +1013,12 @@ adminRouter.post('/festivals/sync', requireSuperAdmin, asyncHandler(async (req, 
 
 adminRouter.patch('/settings', requireSuperAdmin, asyncHandler(async (req, res) => {
   const input = parseBody(settingSchema, req.body)
-  res.json(ok(await updateSettings(input, req.user), '设置已保存'))
+  // 旧版资源管理仍可单独提交上传限制，混合提交会把历史媒体限制写回新规则。
+  const keys = Object.keys(input)
+  const mediaOnly = keys.length > 0 && keys.every(key => key.startsWith('media'))
+  if (!mediaOnly && keys.some(key => key.startsWith('media'))) {
+    return res.status(400).json(fail('站点与上传设置请分别保存，请刷新页面后重试', 'MIXED_SETTING_GROUPS'))
+  }
+  const saved = await updateSettings(input, req.user)
+  res.json(ok(mediaOnly ? Object.fromEntries(keys.map(key => [key, saved[key]])) : siteSettingsOnly(saved), '设置已保存'))
 }))

@@ -17,6 +17,8 @@
       <template #toolbar>
         <div class="comment-toolbar">
           <h2 class="comment-title">评论审核</h2>
+          <a-button v-if="auth.isSuperAdmin && auth.canAccessPath('/console/manage/settings')" type="link"
+            @click="$router.push('/console/manage/settings?section=recovery&settingKey=commentEnabled')">全站评论规则</a-button>
           <div class="comment-filters">
             <span class="filter-label">状态</span>
             <a-select
@@ -86,6 +88,7 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '@/stores/auth'
 import { ref, computed } from 'vue'
 import {
   CheckCircleOutlined,
@@ -97,6 +100,7 @@ import BatchActionBar from '@/components/BatchActionBar.vue'
 import { batchReviewAdminComments, listAdminComments, reviewAdminComment } from '@/services/admin'
 import { useAdminActions } from '@/composables/useAdminUi'
 
+const auth = useAuthStore()
 const tableRef = ref(null)
 const status = ref('pending')
 const actionLoadingKey = ref('')

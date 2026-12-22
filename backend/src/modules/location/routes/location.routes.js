@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { requireAuth, requireMenuAccess } from '#middlewares/auth.js'
+import { requireAuth, requireMenuAccess, requireSuperAdmin } from '#middlewares/auth.js'
 import { ok, fail } from '#utils/apiResponse.js'
 import { asyncHandler } from '#utils/asyncHandler.js'
 import { findPlaces, getDistricts, getWeather, resolveCurrentCity, clearWeatherCooldowns } from '../services/amap.service.js'
@@ -63,8 +63,8 @@ locationRouter.get('/usage', requireMenuAccess('/console/weather-quota'), asyncH
   res.json(ok(await getWeatherUsage()))
 }))
 
-/** 无需参数，重置本站今日计数和冷却并返回最新用量。月累计不变，无菜单权限返回 403。 */
-locationRouter.post('/usage/reset-daily', requireMenuAccess('/console/weather-quota'), asyncHandler(async (_req, res) => {
+/** 无需参数，重置本站今日计数和冷却并返回最新用量。月累计不变，仅有用量菜单权限的超级管理员可操作，其他账号返回 403。 */
+locationRouter.post('/usage/reset-daily', requireMenuAccess('/console/weather-quota'), requireSuperAdmin, asyncHandler(async (_req, res) => {
   const usage = await resetDailyWeatherUsage()
   clearWeatherCooldowns()
   res.json(ok(usage, '当日计数已重置，本月计数保持不变'))

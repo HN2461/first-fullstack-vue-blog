@@ -1,14 +1,14 @@
 <template>
   <div class="site-entrance-preference">
     <div>
-      <strong>网站入场欢迎</strong>
-      <span>关闭屏蔽后，会接收管理员设置的网站入场欢迎。个人页面动效开启时，个人效果优先展示。</span>
+      <strong>接收站点欢迎</strong>
+      <span>同一页面优先播放个人动效，其他页面按站点欢迎规则展示。</span>
     </div>
     <a-switch
-      :checked="value"
-      checked-children="屏蔽"
-      un-checked-children="接收"
-      @change="$emit('update:value', $event)"
+      :checked="!value"
+      checked-children="开启"
+      un-checked-children="关闭"
+      @change="$emit('update:value', !$event)"
     />
   </div>
 </template>

@@ -1,3 +1,4 @@
+import { notifyArticleAuthor } from './articleNotification.service.js'
 import { readableArticleFilter } from '#modules/content/services/articleAudience.service.js'
 import bcrypt from 'bcryptjs'
 import { ARTICLE_STATUS, BUILTIN_ROLE_CODES, COMMENT_STATUS, USER_GENDERS, USER_STATUS } from '#constants/domain'
@@ -66,6 +67,7 @@ export async function createComment(input, user) {
       { $inc: { commentCount: 1 } },
       { timestamps: false }
     )
+    await notifyArticleAuthor('comment', comment)
   }
 
   await comment.populate('user')
@@ -145,6 +147,7 @@ export async function reviewComment(id, action, admin) {
       { $inc: { commentCount: 1 } },
       { timestamps: false }
     )
+    await notifyArticleAuthor('comment', comment)
   }
 
   if (wasVisible && comment.status !== COMMENT_STATUS.VISIBLE) {

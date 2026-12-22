@@ -10,6 +10,11 @@
             <strong>分类树</strong>
             <span class="mg-aside-count">{{ flatCategories.length }} 个节点</span>
             <div class="mg-aside-actions">
+              <a-tooltip v-if="auth.canAccessPath('/console/manage/categories')" title="分类列表与批量管理">
+                <a-button aria-label="分类列表与批量管理" class="mg-btn mg-refresh-btn" @click="$router.push('/console/manage/categories')">
+                  <template #icon><UnorderedListOutlined /></template>
+                </a-button>
+              </a-tooltip>
               <a-tooltip title="刷新数据">
                 <a-button
                   class="mg-btn mg-refresh-btn"
@@ -443,6 +448,7 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '@/stores/auth'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import {
   ApartmentOutlined,
@@ -474,6 +480,7 @@ import {
 } from '@/services/admin'
 import { useAdminActions } from '@/composables/useAdminUi'
 
+const auth = useAuthStore()
 const { runAction } = useAdminActions()
 
 const DEFAULT_CATEGORY_LABEL = '默认分类'

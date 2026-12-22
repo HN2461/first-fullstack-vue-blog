@@ -2,6 +2,7 @@
   <div class="site-beian-links" :class="`site-beian-links--${tone}`">
     <span v-if="showCopyright" class="site-beian-links__copy">© {{ currentYear }} {{ siteStore.siteTitle }}</span>
     <a
+      v-if="icpBeianNumber"
       class="site-beian-links__link"
       href="https://beian.miit.gov.cn/"
       target="_blank"
@@ -12,7 +13,7 @@
     <a
       v-if="policeBeianNumber"
       class="site-beian-links__link site-beian-links__police"
-      href="https://beian.mps.gov.cn/#/query/webSearch?code=34122202000573"
+      :href="'https://beian.mps.gov.cn/#/query/webSearch?code=' + policeBeianNumber.replace(/\D/g, '')"
       target="_blank"
       rel="noreferrer"
     >
@@ -40,8 +41,8 @@ defineProps({
   }
 })
 
-const icpBeianNumber = '皖ICP备2026019318号-1'
-const policeBeianNumber = '皖公网安备34122202000573号'
+const icpBeianNumber = computed(() => siteStore.profile.icpRegistration)
+const policeBeianNumber = computed(() => siteStore.profile.policeRegistration)
 const policeBeianIcon = '/beian-police.png'
 </script>
 

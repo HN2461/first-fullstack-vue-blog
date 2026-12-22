@@ -1,3 +1,4 @@
+import { notifyArticleAuthor } from './articleNotification.service.js'
 import { ARTICLE_STATUS } from '#constants/domain'
 import { Article } from '#modules/content/models/Article.js'
 import { Reaction } from '#modules/interaction/models/Reaction.js'
@@ -59,7 +60,7 @@ export async function addArticleReaction(articleId, user, type) {
   })
 
   if (!exists) {
-    await Reaction.create({
+    const reaction = await Reaction.create({
       user: user._id,
       targetType: 'article',
       targetId: article._id,
@@ -72,6 +73,7 @@ export async function addArticleReaction(articleId, user, type) {
       { $inc: { [getCounterName(type)]: 1 } },
       { timestamps: false }
     )
+    if (type === 'like') await notifyArticleAuthor('like', reaction)
   }
 
   return buildArticleReactionPayload(article, user._id)

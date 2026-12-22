@@ -309,7 +309,7 @@ function buildSettingReference(setting, url) {
   const key = String(setting.key || '')
   const sectionByKey = {
     accountRecovery: 'recovery',
-    commentEnabled: 'experience',
+    commentEnabled: 'recovery',
     defaultTheme: 'experience',
     siteEntranceEffect: 'experience',
     siteTitle: 'site',

@@ -53,7 +53,7 @@
         <a-menu class="console-profile-menu" @click="handleProfileAction">
           <a-menu-item key="profile">
             <template #icon><UserOutlined /></template>
-            个人信息
+            个人中心
           </a-menu-item>
           <a-menu-item key="reading-history">
             <template #icon><HistoryOutlined /></template>

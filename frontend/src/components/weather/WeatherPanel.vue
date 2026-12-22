@@ -17,7 +17,7 @@
           <template #icon><RefreshCw :size="16" /></template>
         </a-button>
       </a-tooltip>
-      <a-tooltip v-if="!standalone" title="本站按城市缓存预报 8 小时。风景取自中国名胜，按预报配图，不代表所选城市实况。在个人信息的界面偏好中管理关注城市、背景和动效。">
+      <a-tooltip v-if="!standalone" title="本站按城市缓存预报 8 小时。风景取自中国名胜，按预报配图，不代表所选城市实况。在个人中心的天气与出行中管理关注城市、背景和动效。">
         <a-button type="text" aria-label="查看天气预报说明"><template #icon><CircleHelp :size="16" /></template></a-button>
       </a-tooltip>
     </div>
@@ -46,7 +46,9 @@
       <a-button size="small" type="primary" :loading="saving" :disabled="!shown" @click="save">设为常用城市</a-button>
     </div>
     <small v-if="standalone">只查询天气预报，自动缓存 8 小时。{{ manualRemaining ? '手动更新 ' + Math.ceil(manualRemaining / 60) + ' 分钟后可用。' : '' }}</small>
-    <small v-if="standalone">在「个人信息 → 界面偏好」中设置温度、动效与关注城市。</small>
+    <div class="weather-actions">
+      <a-button type="link" size="small" @click="$router.push('/console/profile?section=weather')">天气与出行设置</a-button>
+    </div>
   </div>
 </template>
 

@@ -16,6 +16,7 @@
         @search="handleSearch"
       />
       <div class="taxonomy-topbar-actions">
+        <a-button v-if="auth.canAccessPath('/console/manage/migration')" @click="$router.push('/console/manage/migration')">树形编排与迁移</a-button>
         <BatchActionBar :count="selectedCategoryIds.length" @clear="clearSelection">
           <a-dropdown>
             <a-button size="small">
@@ -175,6 +176,7 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '@/stores/auth'
 import { reactive, ref, computed } from 'vue'
 import {
   DownOutlined,
@@ -189,6 +191,7 @@ import BatchActionBar from '@/components/BatchActionBar.vue'
 import { batchDeleteAdminCategories, batchUpdateAdminCategoryStatus, createAdminCategory, deleteAdminCategory, listAdminCategories, updateAdminCategory } from '@/services/admin'
 import { useAdminActions, useUnsavedChanges } from '@/composables/useAdminUi'
 
+const auth = useAuthStore()
 const tableRef = ref(null)
 const modalVisible = ref(false)
 const submitting = ref(false)

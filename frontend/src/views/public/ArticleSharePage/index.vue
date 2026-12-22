@@ -3,7 +3,7 @@
     <header class="article-share-public__topbar">
       <router-link class="article-share-public__brand" to="/">
         <img src="/favicon.svg" alt="" aria-hidden="true">
-        <span>Knowledge OS</span>
+        <span>{{ siteStore.profile.brandName }}</span>
       </router-link>
       <div class="article-share-public__top-actions">
         <a-button type="text" aria-label="进入知识库" @click="openMainSite"><template #icon><ExternalLink :size="16" /></template><span>进入知识库</span></a-button>
@@ -46,7 +46,7 @@
             <h2>{{ article.title }}</h2>
             <p v-if="article.summary" class="article-share-public__summary">{{ article.summary }}</p>
             <div class="article-share-public__content"><ArticleContentRenderer :article="article" /></div>
-            <footer class="article-share-public__article-footer"><span>内容来自 Knowledge OS 共享阅读</span><a-button type="link" @click="openMainSite">登录后在知识库中继续操作 <ArrowUpRight :size="15" /></a-button></footer>
+            <footer class="article-share-public__article-footer"><span>内容来自 {{ siteStore.profile.brandName }} 共享阅读</span><a-button type="link" @click="openMainSite">登录后在知识库中继续操作 <ArrowUpRight :size="15" /></a-button></footer>
           </section>
         </article>
       </div>
@@ -55,6 +55,7 @@
 </template>
 
 <script setup>
+import { useSiteStore } from '@/stores/site'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
@@ -64,6 +65,7 @@ import { useAuthStore } from '@/stores/auth'
 import { claimPublicArticleShare, getPublicArticleShare, getPublicSharedArticle, verifyPublicArticleShare } from '@/services/articleShare'
 import './article-share-page.css'
 
+const siteStore = useSiteStore()
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()

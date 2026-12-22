@@ -185,15 +185,11 @@ router.get('/notifications', requireAuth, asyncHandler(async (req, res) => {
  */
 router.put('/notifications', requireAuth, asyncHandler(async (req, res) => {
   const input = parseBody(notificationSettingsSchema, req.body)
-  const current = req.user.toSafeJSON().notificationSettings
-  const notificationSettings = {
-    ...current,
-    ...input
-  }
-
+  // 单独更新已提交的通知开关，避免并发操作覆盖其他渠道的选择。
+  const changes = Object.fromEntries(Object.entries(input).map(([key, value]) => ['notificationSettings.' + key, value]))
   const user = await User.findByIdAndUpdate(
     req.user._id,
-    { $set: { notificationSettings } },
+    { $set: changes },
     { returnDocument: 'after' }
   )
 

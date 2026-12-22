@@ -5,7 +5,7 @@
         <img class="public-brand-icon" :src="siteIcon" alt="" aria-hidden="true">
         <div>
           <strong>{{ siteStore.siteTitle }}</strong>
-          <small>{{ siteStore.profile.authorName || 'Knowledge OS' }}</small>
+          <small>{{ siteStore.profile.authorName || siteStore.profile.brandName }}</small>
         </div>
       </router-link>
 

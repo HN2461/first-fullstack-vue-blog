@@ -1,5 +1,5 @@
 <template>
-  <div class="profile-page">
+  <div class="profile-page" :inert="!ready">
     <!-- 左侧卡片：个人信息 + Tab -->
     <div class="profile-sidebar">
       <div class="sidebar-card">
@@ -39,6 +39,7 @@
           title="裁剪头像"
           :confirm-loading="uploadingAvatar"
           :width="720"
+          :body-style="{ maxHeight: '70vh', overflowY: 'auto' }"
           :destroy-on-close="true"
           ok-text="确认上传"
           cancel-text="取消"
@@ -76,27 +77,30 @@
 
         <!-- Tab 切换 -->
         <div class="tab-list">
-          <div
+          <button
+            type="button"
             v-for="tab in tabs"
             :key="tab.key"
             class="tab-item"
             :class="{ active: activeTab === tab.key }"
-            @click="activeTab = tab.key"
+            :aria-pressed="activeTab === tab.key"
+            @click="selectTab(tab.key)"
           >
             <component :is="tab.icon" />
             <span>{{ tab.label }}</span>
+            <span v-if="hasChanges(tab.key)" class="draft-dot" aria-label="未保存" />
             <RightOutlined class="tab-arrow" />
-          </div>
+          </button>
         </div>
       </div>
     </div>
 
     <!-- 右侧卡片：内容展示 -->
     <div class="profile-main">
-      <div class="main-card">
+      <div ref="mainCard" class="main-card">
         <!-- 基本资料 -->
         <div v-show="activeTab === 'basic'" class="tab-content">
-          <h3 class="content-title">基本资料</h3>
+          <h3 class="content-title">账号资料</h3>
           <div class="profile-avatar-panel">
             <button
               class="profile-avatar-preview-action"
@@ -110,7 +114,7 @@
             </button>
             <div class="profile-avatar-panel__body">
               <strong>个人头像</strong>
-              <span>头像会同步展示在顶部用户区、个人信息页和互动场景。</span>
+              <span>头像会同步展示在顶部用户区、个人中心和互动场景。</span>
             </div>
             <a-space>
               <a-button @click="triggerAvatarUpload">
@@ -174,14 +178,14 @@
                 <a-form-item label="所在地" name="location">
                   <a-input
                     v-model:value="profileForm.location"
-                    placeholder="城市/地区"
+                    placeholder="个人资料展示地，天气城市另行设置"
                   />
                 </a-form-item>
               </a-col>
             </a-row>
             <a-form-item>
-              <a-button type="primary" html-type="submit" :loading="saving">
-                保存修改
+              <a-button type="primary" html-type="submit" :loading="saving" :disabled="!hasChanges(activeTab)">
+                保存账号资料
               </a-button>
             </a-form-item>
           </a-form>
@@ -189,7 +193,7 @@
 
         <!-- 日期提醒 -->
         <div v-show="activeTab === 'dates'" class="tab-content">
-          <h3 class="content-title">日期提醒</h3>
+          <h3 class="content-title">日期与提醒</h3>
           <a-form
             :model="profileForm"
             layout="vertical"
@@ -201,10 +205,11 @@
               v-model:birthday-calendar="profileForm.birthdayCalendar"
               v-model:close-birth-effect="profileForm.closeBirthEffect"
             />
+            <FestivalPreference v-model:value="profileForm.closeMajorFestivalEffect" />
             <PersonalDateSettings v-model="profileForm.personalDates" />
             <a-form-item>
-              <a-button type="primary" html-type="submit" :loading="saving">
-                保存日期设置
+              <a-button type="primary" html-type="submit" :loading="saving" :disabled="!hasChanges(activeTab)">
+                保存日期与提醒
               </a-button>
             </a-form-item>
           </a-form>
@@ -212,7 +217,7 @@
 
         <!-- 界面偏好 -->
         <div v-show="activeTab === 'preferences'" class="tab-content">
-          <h3 class="content-title">界面偏好</h3>
+          <h3 class="content-title">界面与阅读</h3>
           <a-form
             :model="profileForm"
             layout="vertical"
@@ -223,23 +228,27 @@
               v-model="profileForm.themePreference"
               :site-default-theme="appStore.siteDefaultTheme"
             />
-            <WeatherPreference v-if="authStore.canAccessPath('/console/weather-map')" :value="profileForm.weather" />
             <WorkspaceTabsPreference v-model="profileForm.consoleTabsEnabled" />
             <EntranceEffectSettings v-model:value="profileForm.entranceEffect" />
             <SiteEntrancePreference v-model:value="profileForm.closeSiteEntranceEffect" />
-            <FestivalPreference v-model:value="profileForm.closeMajorFestivalEffect" />
             <ArticleAuthorPreference v-model="profileForm.articleAuthorCardEnabled" />
             <a-form-item>
-              <a-button type="primary" html-type="submit" :loading="saving">
-                保存界面设置
+              <a-button type="primary" html-type="submit" :loading="saving" :disabled="!hasChanges(activeTab)">
+                保存界面与阅读
               </a-button>
             </a-form-item>
           </a-form>
         </div>
 
+        <div v-if="canUseWeather" v-show="activeTab === 'weather'" class="tab-content">
+          <h3 class="content-title">天气与出行</h3>
+          <WeatherPreference v-if="activeTab === 'weather'" :value="profileForm.weather" />
+          <a-button type="primary" :loading="saving" :disabled="!hasChanges(activeTab)" @click="handleSaveProfile">保存天气与出行</a-button>
+        </div>
+
         <!-- 安全设置 -->
         <div v-show="activeTab === 'security'" class="tab-content">
-          <h3 class="content-title">修改密码</h3>
+          <h3 class="content-title">修改登录密码</h3>
           <a-form
             ref="passwordFormRef"
             :model="passwordForm"
@@ -328,67 +337,34 @@
           />
         </div>
 
-        <!-- 账号绑定 -->
-        <div v-show="activeTab === 'binding'" class="tab-content">
-          <h3 class="content-title">第三方账号绑定</h3>
-          <div class="binding-list">
-            <div class="binding-item" v-for="item in bindings" :key="item.key">
-              <div class="binding-info">
-                <span class="binding-icon" :style="{ color: item.color }">
-                  <component :is="item.icon" />
-                </span>
-                <div>
-                  <span class="binding-name">{{ item.name }}</span>
-                  <span class="binding-desc">{{ item.desc }}</span>
-                </div>
-              </div>
-              <a-button
-                :type="item.bound ? 'default' : 'primary'"
-                size="small"
-                disabled
-              >
-                {{ item.bound ? '已绑定' : '去绑定' }}
-              </a-button>
-            </div>
-          </div>
-          <p class="feature-hint">第三方绑定模块已预留，后续接入正式授权接口。</p>
-        </div>
-
         <!-- 通知设置 -->
         <div v-show="activeTab === 'notification'" class="tab-content">
-          <h3 class="content-title">通知偏好</h3>
+          <h3 class="content-title">消息通知</h3>
           <div class="setting-list">
             <div class="setting-item">
               <div class="setting-info">
-                <span class="setting-title">邮件通知</span>
-                <span class="setting-desc">接收评论回复、系统通知等邮件</span>
+                <span class="setting-title">文章互动通知</span>
+                <span class="setting-desc">通过站内消息接收新互动，公告、审批、反馈和讨论消息单独保留</span>
               </div>
-              <a-switch v-model:checked="notificationSettings.email" />
-            </div>
-            <div class="setting-item">
-              <div class="setting-info">
-                <span class="setting-title">站内消息</span>
-                <span class="setting-desc">接收站内私信和系统消息</span>
-              </div>
-              <a-switch v-model:checked="notificationSettings.site" />
+              <a-switch v-model:checked="profileForm.site" />
             </div>
             <div class="setting-item">
               <div class="setting-info">
                 <span class="setting-title">评论提醒</span>
-                <span class="setting-desc">有人评论您的文章时通知</span>
+                <span class="setting-desc">他人的评论公开显示后通知我</span>
               </div>
-              <a-switch v-model:checked="notificationSettings.comment" />
+              <a-switch v-model:checked="profileForm.comment" :disabled="!profileForm.site" />
             </div>
             <div class="setting-item">
               <div class="setting-info">
                 <span class="setting-title">点赞提醒</span>
-                <span class="setting-desc">有人点赞您的文章时通知</span>
+                <span class="setting-desc">他人首次点赞我的文章时通知我</span>
               </div>
-              <a-switch v-model:checked="notificationSettings.like" />
+              <a-switch v-model:checked="profileForm.like" :disabled="!profileForm.site" />
             </div>
           </div>
           <div class="notification-actions">
-            <a-button type="primary" :loading="savingNotifications" @click="handleSaveNotifications">
+            <a-button type="primary" :loading="saving" :disabled="!hasChanges(activeTab)" @click="handleSaveProfile">
               保存通知设置
             </a-button>
           </div>
@@ -398,7 +374,7 @@
         <div v-show="activeTab === 'permission'" class="tab-content">
           <div class="permission-header">
             <div>
-              <h3 class="content-title">权限申请</h3>
+              <h3 class="content-title">我的权限</h3>
               <p>选择需要申请的角色并提交说明后，由超级管理员统一审批。</p>
             </div>
             <a-button type="primary" :disabled="hasPendingPermissionRequest" @click="openPermissionApplication">
@@ -424,7 +400,8 @@
           <h3 class="content-title" style="margin-top: 28px">申请记录</h3>
           <div v-if="loadingPermissionRequests" class="record-loading">正在加载申请记录...</div>
           <div v-else-if="permissionRequests.length" class="permission-request-list">
-            <div v-for="item in permissionRequests" :key="item.id" class="permission-request-item">
+            <div v-for="item in permissionRequests" :key="item.id" class="permission-request-item"
+              :class="{ 'permission-request-item--selected': item.id === route.query.request }">
               <div>
                 <strong>{{ item.targetRole?.name || '管理员基础角色' }}</strong>
                 <p>{{ item.reason }}</p>
@@ -447,6 +424,7 @@
   <a-modal
     v-model:open="applicationVisible"
     title="提交权限申请"
+    :body-style="{ maxHeight: '65vh', overflowY: 'auto' }"
     ok-text="提交申请"
     cancel-text="取消"
     :confirm-loading="submittingApplication"
@@ -481,7 +459,6 @@
     title="头像预览"
     :footer="null"
     :width="720"
-    centered
     :body-style="{ maxHeight: '72vh', overflow: 'auto' }"
   >
     <div class="avatar-preview-modal">
@@ -492,23 +469,22 @@
 </template>
 
 <script setup>
-import { reactive, ref, computed, onMounted, watch } from 'vue'
+import { reactive, ref, computed, onMounted, watch, nextTick } from 'vue'
 import WeatherPreference from './components/WeatherPreference.vue'
-import { weatherPreferences } from '@/components/weather/weather'
+import { useRoute, useRouter } from 'vue-router'
+import { useSettingsDraft } from '@/composables/useSettingsDraft'
+import { mergeWeatherUpdates, profileGroups, profileValues } from './profileSections'
 import { message } from 'ant-design-vue'
 import {
   UserOutlined,
   CalendarOutlined,
   SafetyOutlined,
-  LinkOutlined,
   BellOutlined,
+  CloudOutlined,
   KeyOutlined,
   CameraOutlined,
   DesktopOutlined,
   EyeOutlined,
-  GithubOutlined,
-  QqOutlined,
-  WechatOutlined,
   RightOutlined
 } from '@ant-design/icons-vue'
 import { useAuthStore } from '@/stores/auth'
@@ -520,7 +496,6 @@ import {
   deleteAvatar,
   getLoginRecords,
   getMediaVaultStatus,
-  getNotificationSettings,
   getProfile,
   getUserStats,
   listMyPermissionRequestRoles,
@@ -539,8 +514,7 @@ import WorkspaceTabsPreference from './components/WorkspaceTabsPreference.vue'
 import ArticleAuthorPreference from './components/ArticleAuthorPreference.vue'
 import ThemePreference from './components/ThemePreference.vue'
 import GenderPreference from './components/GenderPreference.vue'
-import { DEFAULT_ENTRANCE_EFFECT, normalizeEntranceEffectConfig } from '@/utils/entranceEffects/effectCatalog'
-import { getUserAvatar, normalizeGender } from '@/utils/avatar'
+import { getUserAvatar } from '@/utils/avatar'
 
 const authStore = useAuthStore()
 const appStore = useAppStore()
@@ -569,35 +543,34 @@ const userStats = reactive({
   likes: 0
 })
 
-const tabs = [
-  { key: 'basic', label: '基本资料', icon: UserOutlined },
-  { key: 'dates', label: '日期提醒', icon: CalendarOutlined },
-  { key: 'preferences', label: '界面偏好', icon: DesktopOutlined },
-  { key: 'security', label: '安全设置', icon: SafetyOutlined },
-  { key: 'binding', label: '账号绑定', icon: LinkOutlined },
-  { key: 'notification', label: '通知设置', icon: BellOutlined },
-  { key: 'permission', label: '权限申请', icon: KeyOutlined }
-]
+const router = useRouter()
+const route = useRoute()
+const mainCard = ref(null)
+const ready = ref(false)
+const canUseWeather = computed(() => authStore.canAccessPath('/console/weather-map'))
+const tabs = computed(() => [
+  { key: 'basic', label: '账号资料', icon: UserOutlined },
+  { key: 'security', label: '账号安全', icon: SafetyOutlined },
+  { key: 'preferences', label: '界面与阅读', icon: DesktopOutlined },
+  ...(canUseWeather.value ? [{ key: 'weather', label: '天气与出行', icon: CloudOutlined }] : []),
+  { key: 'dates', label: '日期与提醒', icon: CalendarOutlined },
+  { key: 'notification', label: '消息通知', icon: BellOutlined },
+  { key: 'permission', label: '我的权限', icon: KeyOutlined }
+])
 
-const activeTab = ref('basic')
+const activeTab = computed(() => tabs.value.find(tab => tab.key === route.query.section)?.key || 'basic')
+const draft = useSettingsDraft(profileGroups, profileValues())
+const profileForm = draft.form
+const hasChanges = key => Object.keys(draft.changes(key)).length > 0
 
-const profileForm = reactive({
-  username: '',
-  gender: 'unknown',
-  bio: '',
-  website: '',
-  location: '',
-  birthday: '',
-  birthdayCalendar: 'solar',
-  closeBirthEffect: false,
-  personalDates: [],
-  weather: weatherPreferences(),
-  closeSiteEntranceEffect: false,
-  closeMajorFestivalEffect: false,
-  consoleTabsEnabled: true,
-  articleAuthorCardEnabled: false,
-  themePreference: 'default',
-  entranceEffect: { ...DEFAULT_ENTRANCE_EFFECT }
+function selectTab(section) {
+  router.replace({ path: '/console/profile', query: { section } })
+}
+
+watch(activeTab, async () => {
+  await nextTick()
+  mainCard.value?.closest('.profile-page')?.querySelector('.tab-item.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  if (mainCard.value) mainCard.value.scrollTop = 0
 })
 
 const passwordForm = reactive({
@@ -613,23 +586,9 @@ const vaultPasswordForm = reactive({
 })
 const vaultPasswordStatus = reactive({ configured: false, unlocked: false })
 
-const bindings = [
-  { key: 'github', name: 'GitHub', desc: '用于快捷登录', icon: GithubOutlined, color: '#333', bound: false },
-  { key: 'qq', name: 'QQ', desc: '用于快捷登录', icon: QqOutlined, color: '#12B7F5', bound: false },
-  { key: 'wechat', name: '微信', desc: '用于快捷登录', icon: WechatOutlined, color: '#07C160', bound: false }
-]
-
-const notificationSettings = reactive({
-  email: true,
-  site: true,
-  comment: true,
-  like: false
-})
-
 const saving = ref(false)
 const changingPassword = ref(false)
 const changingVaultPassword = ref(false)
-const savingNotifications = ref(false)
 const loadingLoginRecords = ref(false)
 const loadingPermissionRequests = ref(false)
 const loadingApplicationRoles = ref(false)
@@ -724,32 +683,6 @@ function openAvatarPreview() {
   avatarPreviewVisible.value = true
 }
 
-function syncProfileForm(user = {}) {
-  profileForm.username = user.username || ''
-  profileForm.gender = normalizeGender(user.gender)
-  profileForm.bio = user.bio || ''
-  profileForm.website = user.website || ''
-  profileForm.location = user.location || ''
-  profileForm.birthday = user.birthday || ''
-  profileForm.birthdayCalendar = user.birthdayCalendar || 'solar'
-  profileForm.closeBirthEffect = Boolean(user.closeBirthEffect)
-  profileForm.weather = weatherPreferences(user.weather)
-  profileForm.personalDates = Array.isArray(user.personalDates) ? user.personalDates.map((item) => ({ ...item })) : []
-  profileForm.closeSiteEntranceEffect = Boolean(user.closeSiteEntranceEffect)
-  profileForm.closeMajorFestivalEffect = Boolean(user.closeMajorFestivalEffect)
-  profileForm.consoleTabsEnabled = user.consoleTabsEnabled !== false
-  profileForm.articleAuthorCardEnabled = user.articleAuthorCardEnabled === true
-  profileForm.themePreference = ['light', 'dark'].includes(user.themePreference) ? user.themePreference : 'default'
-  profileForm.entranceEffect = normalizeEntranceEffectConfig(user.entranceEffect)
-}
-
-function syncNotificationSettings(settings = {}) {
-  notificationSettings.email = settings.email ?? true
-  notificationSettings.site = settings.site ?? true
-  notificationSettings.comment = settings.comment ?? true
-  notificationSettings.like = settings.like ?? false
-}
-
 function formatDate(value) {
   return value ? new Date(value).toLocaleString('zh-CN') : '-'
 }
@@ -814,52 +747,40 @@ function handleCropCancel() {
   cropperSrc.value = ''
 }
 
-// 顶栏会直接保存主题，已打开的个人信息表单也要同步，避免之后保存资料还原旧偏好。
-watch(() => appStore.userThemePreference, preference => {
-  profileForm.themePreference = preference
+// 仅跟进其他入口实际改变的值，避免快捷操作清掉本页其他草稿。
+watch(() => appStore.userThemePreference, value => {
+  if (ready.value) draft.syncExternal('themePreference', value)
 })
-
-// 工作台和天气页可以直接更换常用城市，已打开的个人页不能再用旧城市覆盖它。
-watch(() => authStore.user?.weather?.city, city => {
-  profileForm.weather.city = city || ''
+watch(() => authStore.user?.closeBirthEffect, value => {
+  if (ready.value) draft.syncExternal('closeBirthEffect', Boolean(value))
 })
-// 工作台可随时收藏和隐藏，避免缓存的偏好表单在保存时覆盖这些修改。
-watch(() => authStore.user?.weather?.scenery, (next, previous) => {
-  if (!next) return
-  for (const key of ['liked', 'hidden']) {
-    if (JSON.stringify(next[key]) !== JSON.stringify(previous?.[key])) {
-      profileForm.weather.scenery[key] = [...next[key]]
-    }
-  }
+watch(() => authStore.user?.weather, (next, previous) => {
+  if (!ready.value || !next) return
+  draft.syncExternal('weather', profileValues({ weather: next }).weather, mergeWeatherUpdates(previous))
 })
 
 async function handleSaveProfile() {
+  const section = activeTab.value
+  const sent = draft.changes(section)
+  if (!ready.value || saving.value || !Object.keys(sent).length) return
+  if (Object.hasOwn(sent, 'consoleTabsEnabled') && tabs.value.some(tab => tab.key !== section && hasChanges(tab.key))) {
+    message.warning('切换多标签页会重新加载工作区，请先保存其他页签的修改')
+    return
+  }
+  const account = authStore.user?.id
   saving.value = true
   try {
-    const result = await updateProfile({
-      username: profileForm.username,
-      gender: profileForm.gender,
-      bio: profileForm.bio,
-      website: profileForm.website,
-      location: profileForm.location,
-      birthday: profileForm.birthday,
-      birthdayCalendar: profileForm.birthdayCalendar,
-      closeBirthEffect: profileForm.closeBirthEffect,
-      personalDates: profileForm.personalDates,
-      ...(activeTab.value === 'preferences' && authStore.canAccessPath('/console/weather-map') && { weather: profileForm.weather }),
-      closeSiteEntranceEffect: profileForm.closeSiteEntranceEffect,
-      closeMajorFestivalEffect: profileForm.closeMajorFestivalEffect,
-      consoleTabsEnabled: profileForm.consoleTabsEnabled,
-      articleAuthorCardEnabled: profileForm.articleAuthorCardEnabled,
-      themePreference: profileForm.themePreference,
-      entranceEffect: normalizeEntranceEffectConfig(profileForm.entranceEffect)
-    })
-    authStore.user = { ...authStore.user, ...result }
-    appStore.syncUserThemePreference(authStore.user)
-    syncProfileForm(result)
-    message.success('个人资料更新成功')
+    const notifications = section === 'notification'
+    const result = notifications ? await updateNotificationSettings(sent) : await updateProfile(sent)
+    if (authStore.user?.id !== account) return
+    const saved = notifications ? { notificationSettings: result } : result
+    draft.accept(sent, profileValues(saved))
+    // 只合并已提交字段，保留请求期间通过头像菜单等入口更新的账号状态。
+    const patch = notifications ? saved : Object.fromEntries(Object.keys(sent).map(key => [key, result[key]]))
+    authStore.user = { ...authStore.user, ...patch }
+    message.success(tabs.value.find(tab => tab.key === section).label + '已保存')
   } catch (error) {
-    message.error(error.message || '更新失败')
+    message.error(error.message || '保存失败')
   } finally {
     saving.value = false
   }
@@ -878,23 +799,6 @@ async function handleDeleteAvatar() {
   }
 }
 
-async function handleSaveNotifications() {
-  savingNotifications.value = true
-  try {
-    const result = await updateNotificationSettings({ ...notificationSettings })
-    syncNotificationSettings(result)
-    authStore.user = {
-      ...authStore.user,
-      notificationSettings: { ...result }
-    }
-    message.success('通知设置已保存')
-  } catch (error) {
-    message.error(error.message || '通知设置保存失败')
-  } finally {
-    savingNotifications.value = false
-  }
-}
-
 async function handleChangePassword() {
   try {
     await passwordFormRef.value?.validate()
@@ -902,13 +806,19 @@ async function handleChangePassword() {
     return
   }
 
+  if (tabs.value.some(tab => hasChanges(tab.key))) {
+    message.warning('改密后需要重新登录，请先保存其他页签的修改')
+    return
+  }
   changingPassword.value = true
   try {
     await changePassword({
       oldPassword: passwordForm.oldPassword,
       newPassword: passwordForm.newPassword
     })
-    message.success('密码修改成功')
+    message.success('登录密码已修改，请重新登录')
+    authStore.clearSession({ clearEntranceAutoPlay: true })
+    await router.replace('/login')
     passwordForm.oldPassword = ''
     passwordForm.newPassword = ''
     passwordForm.confirmPassword = ''
@@ -949,16 +859,32 @@ async function handleChangeVaultPassword() {
   }
 }
 
+let permissionLoad = 0
+watch(() => route.query.request, () => {
+  if (ready.value && activeTab.value === 'permission') loadPermissionRequests()
+})
+
 async function loadPermissionRequests() {
+  const sequence = ++permissionLoad
+  const selected = activeTab.value === 'permission' && typeof route.query.request === 'string' && /^[a-f\d]{24}$/i.test(route.query.request)
+    ? route.query.request : ''
   loadingPermissionRequests.value = true
   try {
     const result = await listMyPermissionRequests({ pageSize: 20 })
-    permissionRequests.value = result.items || []
+    let items = result.items || []
+    if (selected) {
+      // 从审批消息进入时，即使原申请已排到第二页也要能定位。
+      const match = items.find(item => item.id === selected) ||
+        (await listMyPermissionRequests({ requestId: selected, pageSize: 1 })).items?.[0]
+      if (match) items = [match, ...items.filter(item => item.id !== selected)]
+    }
+    if (sequence === permissionLoad) permissionRequests.value = items
   } catch (error) {
+    if (sequence !== permissionLoad) return
     permissionRequests.value = []
     console.error('获取权限申请记录失败:', error)
   } finally {
-    loadingPermissionRequests.value = false
+    if (sequence === permissionLoad) loadingPermissionRequests.value = false
   }
 }
 
@@ -1011,31 +937,18 @@ async function submitPermissionApplication() {
 
 onMounted(async () => {
   loadingLoginRecords.value = true
-  const [profileResult, notificationResult, recordResult] = await Promise.allSettled([
-    getProfile(),
-    getNotificationSettings(),
-    getLoginRecords(),
-    loadVaultPasswordStatus()
+  const account = authStore.user?.id
+  const [profileResult, recordResult] = await Promise.allSettled([
+    getProfile(), getLoginRecords(), loadVaultPasswordStatus()
   ])
-
+  if (authStore.user?.id !== account) return
   if (profileResult.status === 'fulfilled') {
-    const profile = profileResult.value || {}
-    authStore.user = { ...authStore.user, ...profile }
-    syncProfileForm(profile)
-    if (notificationResult.status !== 'fulfilled') {
-      syncNotificationSettings(profile.notificationSettings)
-    }
+    authStore.user = { ...authStore.user, ...profileResult.value }
   } else {
-    syncProfileForm(authStore.user || {})
-    console.error('获取个人资料失败:', profileResult.reason)
+    message.warning('资料读取失败，暂时显示当前账号已加载的信息')
   }
-
-  if (notificationResult.status === 'fulfilled') {
-    syncNotificationSettings(notificationResult.value)
-  } else {
-    syncNotificationSettings(authStore.user?.notificationSettings)
-    console.error('获取通知设置失败:', notificationResult.reason)
-  }
+  draft.load(profileValues(authStore.user || {}))
+  ready.value = true
 
   if (recordResult.status === 'fulfilled') {
     loginRecords.value = recordResult.value.items || []
@@ -1094,7 +1007,7 @@ onMounted(async () => {
   align-items: center;
   padding: 20px;
   text-align: left;
-  background: linear-gradient(135deg, #f0f7ff 0%, #e6f4ff 100%);
+  background: var(--console-surface-muted);
 }
 
 .avatar-wrapper {
@@ -1193,7 +1106,17 @@ onMounted(async () => {
   -ms-overflow-style: none;
 }
 
+.draft-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--console-primary-strong);
+}
+
 .tab-item {
+  width: 100%;
+  border: none;
+  background: transparent;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1394,52 +1317,6 @@ onMounted(async () => {
   margin-top: 2px;
 }
 
-.feature-hint {
-  text-align: center;
-  color: var(--console-text-secondary);
-  font-size: 13px;
-  margin: 16px 0 0;
-  font-style: italic;
-}
-
-/* 绑定列表 */
-.binding-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.binding-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px;
-  background: var(--console-surface-muted);
-  border-radius: 8px;
-}
-
-.binding-info {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.binding-icon {
-  font-size: 24px;
-}
-
-.binding-name {
-  font-weight: 500;
-  display: block;
-  font-size: 14px;
-}
-
-.binding-desc {
-  font-size: 12px;
-  color: var(--console-text-secondary);
-}
-
-/* 设置列表 */
 .setting-list {
   display: flex;
   flex-direction: column;
@@ -1448,6 +1325,7 @@ onMounted(async () => {
 
 .setting-item {
   display: flex;
+  gap: 12px;
   align-items: center;
   justify-content: space-between;
   padding: 16px;
@@ -1543,6 +1421,11 @@ onMounted(async () => {
   color: #cf1322;
 }
 
+.permission-request-item--selected {
+  outline: 2px solid var(--console-primary-strong);
+  outline-offset: -2px;
+}
+
 .permission-request-meta {
   flex: 0 0 auto;
   display: grid;
@@ -1588,7 +1471,18 @@ onMounted(async () => {
   }
 
   .tab-list {
-    max-height: 200px;
+    display: flex;
+    overflow-x: auto;
+    padding: 8px;
+  }
+
+  .tab-item {
+    width: auto;
+    flex-shrink: 0;
+  }
+
+  .tab-arrow {
+    display: none;
   }
 
   .profile-main {

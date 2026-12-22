@@ -185,7 +185,7 @@ async function loadTimelineList() {
 function handleItemClick(item) {
   markLocalAnnouncementRead(item)
   dropdownVisible.value = false
-  if (openFeedbackNotification(item)) return
+  if (openSystemNotification(item)) return
   detailData.value = item
   detailVisible.value = true
 }
@@ -193,14 +193,22 @@ function handleItemClick(item) {
 function handleTimelineItemClick(item) {
   markLocalAnnouncementRead(item)
   timelineVisible.value = false
-  if (openFeedbackNotification(item)) return
+  if (openSystemNotification(item)) return
   detailData.value = item
   detailVisible.value = true
 }
 
-function openFeedbackNotification(item) {
-  if (item.type !== 'system' || !/^\/console\/(?:manage\/)?feedback\?id=[a-f\d]{24}$/i.test(item.link || '')) return false
-  router.push(item.link)
+function openSystemNotification(item) {
+  if (item.type !== 'system') return false
+  const link = item.link || ''
+  // 仅允许识别过的站内目标，兼容旧版审批结果中的个人页地址。
+  if (link === '/console/profile' || /^\/console\/profile\?section=permission&request=[a-f\d]{24}$/i.test(link)) {
+    router.push(link === '/console/profile' ? '/console/profile?section=permission' : link)
+    return true
+  }
+  if (!/^\/console\/(?:manage\/)?feedback\?id=[a-f\d]{24}$/i.test(link)
+    && !/^\/console\/articles\/[\w%-]+$/.test(link)) return false
+  router.push(link)
   return true
 }
 

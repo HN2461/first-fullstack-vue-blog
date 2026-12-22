@@ -149,7 +149,7 @@
             <template #overlay>
               <a-menu @click="({ key }) => handleAction(key, record)">
                 <template v-if="record.isSuperAdmin">
-                  <a-menu-item key="reset-password">修改本人密码</a-menu-item>
+                  <a-menu-item v-if="record.id === authStore.user?.id" key="my-security">修改本人密码</a-menu-item>
                   <a-menu-item key="reset-records">查看重置记录</a-menu-item>
                 </template>
                 <template v-else>
@@ -781,6 +781,9 @@ function handleAction(key, record) {
   if (key === 'gender') {
     openGenderModal(record)
     return
+  }
+  if (key === 'my-security') {
+    return router.push('/console/profile?section=security')
   }
   if (key === 'reset-password') {
     openPasswordRecovery(record, 'direct')

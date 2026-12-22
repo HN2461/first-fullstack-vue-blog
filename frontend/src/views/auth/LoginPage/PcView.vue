@@ -120,7 +120,6 @@
         </a-form>
 
         <AccountRecoveryModal v-if="forgotPasswordVisible" v-model:open="forgotPasswordVisible" :lang="lang" :theme="theme" />
-        <SocialLoginButtons :lang="lang" />
 
         <div class="form-footer">
           <span>{{ lang === 'zh' ? '还没有账号？' : "Don't have an account?" }}</span>
@@ -151,7 +150,6 @@ import { useAuthStore } from '@/stores/auth'
 import SlideCaptcha from '@/components/SlideCaptcha.vue'
 import AuthSettings from '@/components/AuthSettings.vue'
 import SiteBeianLinks from '@/components/SiteBeianLinks.vue'
-import SocialLoginButtons from './SocialLoginButtons.vue'
 import { useAuthPageSettings } from '@/composables/useAuthPageSettings'
 import { usePublicHomeStats } from '@/composables/usePublicHomeStats'
 import { useSiteStore } from '@/stores/site'

@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/app.js'
 import { Media } from '#modules/media/models/Media.js'
 import { Article } from '#modules/content/models/Article.js'
+import { Notification } from '#modules/notification/models/Notification.js'
 import { Setting } from '#modules/settings/models/Setting.js'
 import { User } from '#modules/user/models/User.js'
 import { createArticle, updateArticle } from '#modules/content/services/article.service.js'
@@ -79,6 +80,62 @@ describe('operations routes', () => {
       duration: 4.5,
       triggerPages: ['home', 'consoleHome']
     })
+  })
+
+  it('站点资料与上传、回收策略独立保存，旧表单不能覆盖媒体限制', async () => {
+    const auth = { Authorization: 'Bearer ' + adminToken }
+    const media = { mediaMaxFileSizeMB: 48, mediaThumbnailSize: 512, mediaConcurrency: 1, mediaSessionHours: 12 }
+    await request(app).patch('/api/admin/media-maintenance/settings').set(auth).send(media).expect(200)
+    await request(app).put('/api/admin/media-maintenance/retention').set(auth).send({ days: 0 }).expect(200)
+    const original = await request(app).get('/api/admin/settings').set(auth).expect(200)
+    expect(Object.keys(original.body.data).some(key => key.startsWith('media'))).toBe(false)
+    const identity = { brandName: '个人知识库', siteTitle: '我的博客', icpRegistration: '', policeRegistration: '' }
+    const saved = await request(app).patch('/api/admin/settings').set(auth).send(identity).expect(200)
+    expect(saved.body.data).toMatchObject(identity)
+    expect(saved.body.data).not.toHaveProperty('mediaTrashPolicy')
+    await request(app).patch('/api/admin/settings').set(auth)
+      .send({ siteTitle: '旧标题', mediaMaxFileSizeMB: 20 }).expect(400)
+    const profile = await request(app).get('/api/public/site/profile').expect(200)
+    expect(profile.body.data).toMatchObject(identity)
+    expect((await Setting.findOne({ key: 'mediaMaxFileSizeMB' })).value).toBe(48)
+    expect((await Setting.findOne({ key: 'mediaThumbnailSize' })).value).toBe(512)
+  })
+
+  it('作者只收到已启用的可见评论和点赞通知，过滤本人和重复事件', async () => {
+    const auth = { Authorization: 'Bearer ' + adminToken }
+    const reader = await User.create({ username: '读者甲', email: 'notify-reader@example.com', passwordHash: 'test' })
+    const from = { Authorization: 'Bearer ' + signAccessToken(reader) }
+    const article = await createArticle({ title: '互动通知', slug: 'notification-test', status: 'published' }, admin)
+    const notify = data => request(app).put('/api/profile/notifications').set(auth).send(data).expect(200)
+    const comment = (content, who = from) => request(app).post('/api/comments').set(who)
+      .send({ articleId: article.id, content }).expect(201)
+    const count = () => Notification.countDocuments({ recipient: admin._id, type: 'system' })
+    const like = '/api/articles/' + article.id + '/like'
+    await comment('自己的评论', auth)
+    await request(app).post(like).set(from).expect(200)
+    expect(await count()).toBe(0)
+    const pending = await comment('请参考 https://example.org/')
+    expect(await count()).toBe(0)
+    const review = '/api/admin/comments/' + pending.body.data.id
+    await request(app).post(review + '/approve').set(auth).expect(200)
+    await request(app).post(review + '/hide').set(auth).expect(200)
+    await request(app).post(review + '/approve').set(auth).expect(200)
+    expect(await count()).toBe(1)
+    await notify({ comment: false, like: true })
+    await comment('已关闭评论提醒')
+    await request(app).delete(like).set(from).expect(200)
+    await request(app).post(like).set(from).expect(200)
+    await request(app).delete(like).set(from).expect(200)
+    await request(app).post(like).set(from).expect(200)
+    expect(await count()).toBe(2)
+    expect(await Notification.countDocuments({ recipient: reader._id })).toBe(0)
+    const disabled = await notify({ site: false, comment: true })
+    expect(disabled.body.data.like).toBe(true)
+    await comment('已关闭互动总开关')
+    expect(await count()).toBe(2)
+    await notify({ site: true })
+    await comment('新公开评论')
+    expect(await count()).toBe(3)
   })
 
   it('rejects unsupported site entrance effect settings', async () => {

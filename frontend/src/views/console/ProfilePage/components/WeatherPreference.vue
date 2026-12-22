@@ -1,6 +1,6 @@
 <template>
   <section class="weather-settings">
-    <strong>天气与出行</strong>
+    <strong>常用地点与工作台展示</strong>
     <label><span>常用城市</span><CityPicker v-model="value.city" /></label>
     <label><span>关注城市</span><CityPicker v-model="value.favorites" multiple placeholder="工作台可快速切换，最多 4 个" /></label>
     <div>
@@ -37,14 +37,17 @@
     <div>
       <span class="weather-label">
         风景缓慢切换
-        <a-tooltip title="停留时间和渐显速度可在个人设置中调整。关闭后保留一张照片，系统减少动态效果时暂停切换。">
+        <a-tooltip title="停留时间和渐显速度可在自定义风景中调整。关闭后保留一张照片，系统减少动态效果时暂停切换。">
           <button type="button" aria-label="查看风景切换说明"><QuestionCircleOutlined /></button>
         </a-tooltip>
       </span>
-      <a-switch :checked="value.sceneryChange" @change="changeRotation" :disabled="!value.tint || value.mode === 'off'" aria-label="风景缓慢切换" />
+      <a-switch :checked="value.sceneryChange" @change="changeRotation" :disabled="!value.tint || value.mode === 'off' || !rotationAvailable" aria-label="风景缓慢切换" />
     </div>
     <a-alert v-if="error" type="warning" :message="error"><template #action><a-button size="small" @click="reload">重试</a-button></template></a-alert>
-    <SceneryPreference v-else-if="!loading" :prefs="value" :gallery="gallery" />
+    <template v-else-if="!loading">
+      <a-alert v-if="gallery.playback.mode === 'off'" type="info" show-icon message="站点已关闭工作台背景，重新启用后将沿用你的风景偏好。" />
+      <SceneryPreference :prefs="value" :gallery="gallery" />
+    </template>
     <div class="weather-sample">
       <span v-if="value.mode === 'off'">欢迎栏天气已隐藏</span>
       <a-spin v-else-if="loading" />
@@ -63,6 +66,7 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { QuestionCircleOutlined } from '@ant-design/icons-vue'
 import CityPicker from '@/components/weather/CityPicker.vue'
 import SceneryPreference from '@/components/weather/SceneryPreference.vue'
@@ -71,6 +75,14 @@ import { useWeatherGallery } from '@/components/weather/useWeatherScenery'
 
 const props = defineProps({ value: { type: Object, required: true } })
 const { gallery, loading, error, reload } = useWeatherGallery()
+const rotationAvailable = computed(() => {
+  const site = gallery.value?.playback
+  const personal = props.value.scenery
+  if (!site || site.mode === 'off') return false
+  if (personal?.custom) return !['fixed', 'off'].includes(personal.playback?.mode)
+  return site.mode !== 'fixed' && site.rotate
+})
+
 function changeRotation(enabled) {
   props.value.sceneryChange = enabled
   const choice = props.value.scenery

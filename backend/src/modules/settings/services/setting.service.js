@@ -5,16 +5,16 @@ import { defaultHomeGallery, HOME_GALLERY_KEY } from '#modules/settings/constant
 import { homeGallerySchema } from '#modules/settings/validators/homeGallery.validator.js'
 import { DEFAULT_MEDIA_ALLOWED_EXTENSIONS } from '#modules/media/constants/mediaUpload.constants.js'
 
-const DEFAULT_SETTINGS = {
+const SITE_DEFAULTS = {
+  brandName: 'Knowledge OS',
+  icpRegistration: '皖ICP备2026019318号-1',
+  policeRegistration: '皖公网安备34122202000573号',
   siteTitle: '浩南的全栈博客系统',
   siteDescription: '一个持续建设的个人技术知识库，记录前端、后端、数据库、项目部署与日常实践。',
   authorName: '浩南',
   commentEnabled: true,
   defaultTheme: 'light',
   systemVersion: 'v1.0.0',
-  mediaMaxFilesPerUpload: 5,
-  mediaMaxFileSizeMB: 20,
-  mediaAllowedExtensions: [...DEFAULT_MEDIA_ALLOWED_EXTENSIONS],
   accountRecovery: {
     enabled: true,
     instructions: '请通过下方联系方式与管理员核验身份，核验通过后管理员会发送一次性密码重置链接。',
@@ -24,6 +24,22 @@ const DEFAULT_SETTINGS = {
     email: { enabled: false, address: '' }
   },
   siteEntranceEffect: { ...DEFAULT_SITE_ENTRANCE_EFFECT }
+}
+
+const DEFAULT_SETTINGS = {
+  ...SITE_DEFAULTS,
+  mediaMaxFilesPerUpload: 5,
+  mediaMaxFileSizeMB: 20,
+  mediaAllowedExtensions: [...DEFAULT_MEDIA_ALLOWED_EXTENSIONS]
+}
+
+/**
+ * 从完整配置中选取站点表单负责的字段，避免把媒体维护的策略带回旧页面。
+ * @param {object} settings 站点及其他业务配置
+ * @returns {object} 只包含站点字段，缺失项使用默认值。未知键不会被透传。
+ */
+export function siteSettingsOnly(settings) {
+  return Object.fromEntries(Object.keys(SITE_DEFAULTS).map(key => [key, settings[key] ?? SITE_DEFAULTS[key]]))
 }
 
 export async function getSettings() {
@@ -85,6 +101,9 @@ export async function getPublicSiteProfile() {
   const hasRecoveryContact = qqEnabled || wechatEnabled || emailEnabled
 
   return {
+    brandName: settings.brandName,
+    icpRegistration: settings.icpRegistration,
+    policeRegistration: settings.policeRegistration,
     siteTitle: settings.siteTitle,
     homeGalleryEnabled: gallery.mode !== 'classic',
     siteDescription: settings.siteDescription,

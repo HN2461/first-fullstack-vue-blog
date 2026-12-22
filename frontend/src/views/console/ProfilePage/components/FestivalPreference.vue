@@ -2,13 +2,13 @@
   <div class="festival-preference">
     <div>
       <strong>重大节日提醒</strong>
-      <span>控制生日以外的重大节日庆祝弹框；节日氛围仍可在控制台顶部单独开关。</span>
+      <span>控制台内弹出重大节日祝福。当前设备的节日氛围可在顶部日历单独切换。</span>
     </div>
     <a-switch
-      :checked="value"
-      checked-children="屏蔽"
-      un-checked-children="接收"
-      @change="$emit('update:value', $event)"
+      :checked="!value"
+      checked-children="开启"
+      un-checked-children="关闭"
+      @change="$emit('update:value', !$event)"
     />
   </div>
 </template>

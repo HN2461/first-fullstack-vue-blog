@@ -14,7 +14,7 @@
         <a-select v-model:value="rules.selectedIds" mode="multiple" show-search option-filter-prop="label" allow-clear :max-tag-count="4" :options="options" />
       </label>
       <template v-if="rules.mode !== 'fixed'">
-        <label class="toggle">风景缓慢切换<a-switch v-model:checked="rules.rotate" aria-label="自动切换风景" /></label>
+        <label v-if="!personal" class="toggle">风景缓慢切换<a-switch v-model:checked="rules.rotate" aria-label="自动切换风景" /></label>
         <label class="toggle">随机时避免连续重复<a-switch v-model:checked="rules.avoidRepeat" :disabled="rules.order !== 'random'" /></label>
         <label class="field">每张停留
           <a-input-number v-model:value="rules.stay" aria-label="每张停留秒数" :min="5" :max="600" :precision="0" addon-after="秒" />
@@ -55,7 +55,7 @@
 import { computed } from 'vue'
 import { placeName } from './weatherGallery'
 
-const props = defineProps({ rules: { type: Object, required: true }, photos: { type: Array, required: true } })
+const props = defineProps({ personal: Boolean, rules: { type: Object, required: true }, photos: { type: Array, required: true } })
 const options = computed(() => props.photos.filter(row => row.enabled && row.imageUrl)
   .map(row => ({ value: row.id, label: row.title + ' · ' + placeName(row) })))
 const directions = [{ value: 'right', label: '从左向右渐显' }, { value: 'left', label: '从右向左渐显' }, { value: 'fade', label: '淡入淡出' }]

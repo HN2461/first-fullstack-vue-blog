@@ -2,7 +2,7 @@
   <section class="recovery-settings">
     <div class="recovery-settings__head">
       <div>
-        <strong>账号找回</strong>
+        <strong>登录页找回渠道</strong>
         <span>配置登录页展示的人工联系渠道与二维码</span>
       </div>
       <a-switch v-model:checked="model.enabled" />

@@ -2,7 +2,7 @@
   <section class="festival-settings">
     <div class="festival-settings__title">
       <div class="festival-label">
-        <strong>日历数据</strong>
+        <strong>公共日历{{ readonly ? '（只读）' : '' }}</strong>
         <a-tooltip title="法定安排、固定节日和管理员维护的系统广播纪念日会进入站点日历；个人生日和个人日期只对当前用户显示。">
           <QuestionCircleOutlined class="field-help" />
         </a-tooltip>
@@ -10,7 +10,7 @@
       <span>管理员只维护面向全站用户的系统广播纪念日，不修改固定节日分类。</span>
     </div>
 
-    <div class="festival-sync">
+    <div v-if="!readonly" class="festival-sync">
       <div class="festival-sync__copy">
         <div class="festival-label">
           <strong>法定节假日</strong>
@@ -41,7 +41,7 @@
         </div>
         <span>{{ activeItems.length ? `已启用 ${activeItems.length} 项` : '暂无启用的系统广播纪念日' }}</span>
       </div>
-      <a-button type="primary" @click="openCreateModal">
+      <a-button v-if="!readonly" type="primary" @click="openCreateModal">
         <template #icon><Plus :size="15" /></template>
         新增广播纪念日
       </a-button>
@@ -67,7 +67,7 @@
                 </div>
               </template>
             </a-list-item-meta>
-            <template #actions>
+            <template v-if="!readonly" #actions>
               <template v-if="item.deletedAt">
                 <a-button type="link" size="small" @click="restore(item)">恢复</a-button>
               </template>
@@ -94,12 +94,12 @@
     </div>
 
     <a-modal
+      v-if="!readonly"
       v-model:open="open"
       :title="editingId ? '编辑系统广播纪念日' : '新增系统广播纪念日'"
       :width="560"
       :confirm-loading="saving"
       :body-style="{ maxHeight: '64vh', overflowY: 'auto' }"
-      centered
       @ok="save"
     >
       <a-alert
@@ -157,6 +157,8 @@ import {
   syncAdminFestivals,
   updateAdminFestival
 } from '@/services/admin'
+
+defineProps({ readonly: Boolean })
 
 const initialForm = {
   name: '',

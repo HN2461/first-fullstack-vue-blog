@@ -14,7 +14,7 @@
       <button class="enterprise-topnav-brand" type="button" @click="router.push('/console/articles')">
         <img class="enterprise-brand-icon" src="/favicon.svg" alt="" aria-hidden="true">
         <div>
-          <strong>Knowledge OS</strong>
+          <strong class="product-name" :title="siteStore.profile.brandName">{{ siteStore.profile.brandName }}</strong>
           <small>{{ siteStore.siteTitle }}</small>
         </div>
       </button>
@@ -1225,3 +1225,12 @@ watch(() => appStore.isMobile, (isMobile) => {
   }
 }, { immediate: true })
 </script>
+
+<style scoped>
+.product-name {
+  max-width: 150px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+</style>

@@ -55,7 +55,6 @@
 
       </form>
 
-      <SocialLoginButtons :lang="lang" />
 
       <div class="mobile-auth__links">
         <router-link :to="{ path: '/register', query: route.query.redirect ? { redirect: getReturnPath(route.query.redirect) } : {} }">{{ lang === 'zh' ? '立即注册' : 'Sign Up' }}</router-link>
@@ -79,7 +78,6 @@ import AuthSettings from '@/components/AuthSettings.vue'
 import SlideCaptcha from '@/components/SlideCaptcha.vue'
 import SiteBeianLinks from '@/components/SiteBeianLinks.vue'
 import { useAuthPageSettings } from '@/composables/useAuthPageSettings'
-import SocialLoginButtons from './SocialLoginButtons.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useSiteStore } from '@/stores/site'
 

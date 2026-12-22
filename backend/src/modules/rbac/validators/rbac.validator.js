@@ -143,6 +143,7 @@ export const permissionRequestSchema = z.object({
 }).strict('存在不支持的权限申请字段')
 
 export const permissionRequestQuerySchema = z.object({
+  requestId: z.string().regex(objectIdPattern, '申请编号不正确').optional(),
   page: z.coerce.number().int().min(1).optional(),
   pageSize: z.coerce.number().int().min(1).max(100).optional(),
   userId: z.string().regex(objectIdPattern, '用户 id 不正确').optional(),

@@ -26,7 +26,6 @@ const DEFAULT_MENUS = [
   { code: 'knowledge.tools', name: '工具箱', icon: 'ToolOutlined', routePath: '/console/tools', routeKey: 'knowledge.tools', parentCode: 'knowledge.root', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 23, type: MENU_TYPES.SYSTEM },
   // 使用独立编码，避免新建访客和管理员基础角色时自动授予所有 knowledge.* 菜单。
   { code: 'personal.weathermap', name: '天气与地图', icon: 'CloudOutlined', routePath: '/console/weather-map', routeKey: 'personal.weather-map', parentCode: 'knowledge.root', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 23.1, type: MENU_TYPES.SYSTEM },
-  { code: 'personal.weatherquota', name: '高德用量', icon: 'DashboardOutlined', routePath: '/console/weather-quota', routeKey: 'personal.weather-quota', parentCode: 'knowledge.root', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 23.2, type: MENU_TYPES.SYSTEM },
   { code: 'collaboration.discussions', name: '项目讨论', icon: 'MessageOutlined', routePath: '/console/discussions', routeKey: 'collaboration.discussion.list', parentCode: 'knowledge.root', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 22, type: MENU_TYPES.SYSTEM },
   { code: 'knowledge.bookmarks', name: '书签中转站', icon: 'LinkOutlined', routePath: '/console/bookmarks', routeKey: 'knowledge.bookmarks', parentCode: 'knowledge.root', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 24, type: MENU_TYPES.SYSTEM },
   { code: 'knowledge.logRelay', name: '日志中转', icon: 'ApiOutlined', routePath: '/console/log-relay', routeKey: 'knowledge.log-relay', parentCode: 'knowledge.root', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 26, type: MENU_TYPES.SYSTEM },
@@ -39,7 +38,7 @@ const DEFAULT_MENUS = [
   { code: 'knowledge.ledger.categories', name: '分类字段', icon: 'TagsOutlined', routePath: '', routeKey: 'knowledge.ledger.categories', parentCode: 'knowledge.ledger', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 90, hidden: true, type: MENU_TYPES.SYSTEM },
   { code: 'knowledge.ledger.imports', name: '导入记录', icon: 'ImportOutlined', routePath: '', routeKey: 'knowledge.ledger.imports', parentCode: 'knowledge.ledger', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 100, hidden: true, type: MENU_TYPES.SYSTEM },
   { code: 'knowledge.search', name: '全文检索', icon: 'SearchOutlined', routePath: '/console/search', routeKey: 'knowledge.search', parentCode: 'knowledge.root', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 30, hidden: true, type: MENU_TYPES.SYSTEM },
-  { code: 'knowledge.profile', name: '个人信息', icon: 'UserOutlined', routePath: '/console/profile', routeKey: 'knowledge.profile', parentCode: 'knowledge.root', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 40, hidden: true, type: MENU_TYPES.SYSTEM },
+  { code: 'knowledge.profile', name: '个人中心', icon: 'UserOutlined', routePath: '/console/profile', routeKey: 'knowledge.profile', parentCode: 'knowledge.root', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 40, hidden: true, type: MENU_TYPES.SYSTEM },
   { code: 'knowledge.categories', name: '分类文章', icon: 'FolderOutlined', routePath: '/console/categories', routeKey: 'knowledge.category.articles', parentCode: 'knowledge.root', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 50, hidden: true, type: MENU_TYPES.SYSTEM },
   { code: 'knowledge.tags', name: '标签文章', icon: 'TagsOutlined', routePath: '/console/tags', routeKey: 'knowledge.tag.articles', parentCode: 'knowledge.root', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 60, hidden: true, type: MENU_TYPES.SYSTEM },
   { code: 'resume.root', name: '简历模块', icon: 'ProfileOutlined', routePath: '', routeKey: 'resume.root', parentType: MENU_PARENT_TYPES.ROOT, sortOrder: 15, type: MENU_TYPES.SYSTEM },
@@ -65,7 +64,7 @@ const DEFAULT_MENUS = [
   { code: 'content.mediaCategories', name: '资源分类', icon: 'FolderOutlined', routePath: '/console/manage/media-categories', routeKey: 'admin.media-category.list', parentCode: 'content.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 42 },
   { code: 'content.mediaShares', name: '资源分享', icon: 'ShareAltOutlined', routePath: '/console/manage/media-shares', routeKey: 'admin.media-share.list', parentCode: 'content.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 45 },
   { code: 'content.articleShares', name: '共享阅读', icon: 'LinkOutlined', routePath: '/console/manage/article-shares', routeKey: 'admin.article-share.list', parentCode: 'content.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 47 },
-  { code: 'content.migration', name: '迁移配置', icon: 'SwapOutlined', routePath: '/console/manage/migration', routeKey: 'admin.migration', parentCode: 'content.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 50 },
+  { code: 'content.migration', name: '分类编排与文章迁移', icon: 'SwapOutlined', routePath: '/console/manage/migration', routeKey: 'admin.migration', parentCode: 'content.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 35 },
   { code: 'operation.group', name: '互动运营', icon: 'BellOutlined', routePath: '', parentCode: 'management.root', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 30 },
   { code: 'governance.comments', name: '评论审核', icon: 'AuditOutlined', routePath: '/console/manage/comments', routeKey: 'admin.comment.list', parentCode: 'operation.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 10 },
   { code: 'governance.notifications', name: '公告管理', icon: 'BellOutlined', routePath: '/console/manage/notifications', routeKey: 'admin.notification.list', parentCode: 'operation.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 20 },
@@ -77,6 +76,7 @@ const DEFAULT_MENUS = [
   { code: 'governance.approvals', name: '权限审批', icon: 'SafetyOutlined', routePath: '/console/manage/approvals', routeKey: 'admin.approval.list', parentCode: 'access.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 40 },
   { code: 'system.group', name: '系统运维', icon: 'ToolOutlined', routePath: '', parentCode: 'management.root', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 50 },
   { code: 'governance.settings', name: '系统设置', icon: 'SettingOutlined', routePath: '/console/manage/settings', routeKey: 'admin.setting.list', parentCode: 'system.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 10 },
+  { code: 'personal.weatherquota', name: '高德用量', icon: 'DashboardOutlined', routePath: '/console/weather-quota', routeKey: 'personal.weather-quota', parentCode: 'system.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 45, type: MENU_TYPES.SYSTEM },
   { code: 'governance.monitor', name: '服务监控', icon: 'MonitorOutlined', routePath: '/console/manage/monitor', routeKey: 'admin.monitor.list', parentCode: 'system.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 20 },
   { code: 'governance.projectTimeline', name: '项目记录台账', icon: 'ClockCircleOutlined', routePath: '/console/manage/project-timeline', routeKey: 'admin.project.timeline', parentCode: 'system.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 25 },
   { code: 'governance.trash', name: '回收站', icon: 'DeleteOutlined', routePath: '/console/manage/trash', routeKey: 'admin.trash.list', parentCode: 'system.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 30 },
@@ -1103,6 +1103,7 @@ export async function listPermissionRequests(options = {}) {
   const query = options.status && options.status !== 'all' ? { status: options.status } : {}
   if (options.userId) {
     query.user = options.userId
+    if (options.requestId) query._id = options.requestId
   }
   const skip = (page - 1) * pageSize
 
@@ -1176,7 +1177,7 @@ export async function reviewPermissionRequest(id, reviewer, input) {
       ? `你的「${safeRequest.targetRole?.name || '管理员权限'}」申请已通过，系统已自动授予对应角色。`
       : `你的「${safeRequest.targetRole?.name || '管理员权限'}」申请已驳回。原因：${request.rejectReason || '未填写原因'}`,
     level: approved ? 'info' : 'warning',
-    link: '/console/profile',
+    link: '/console/profile?section=permission&request=' + request._id,
     autoPopup: true,
     authorId: reviewer._id
   }, request.user._id || request.user)

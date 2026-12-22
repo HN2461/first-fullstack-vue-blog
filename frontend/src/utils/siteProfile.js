@@ -1,18 +1,14 @@
+import { DEFAULT_SITE_ENTRANCE_EFFECT } from './entranceEffects/siteEntranceEffect'
+
 const SITE_PROFILE_STORAGE_KEY = 'blog-site-profile'
 
-const defaultSiteEntranceEffect = {
-  enabled: false,
-  effectKey: 'confetti-fireworks',
-  titleTemplate: '欢迎 {username} 进入',
-  subtitle: '今晚的知识库已点亮',
-  duration: 4,
-  triggerPages: ['consoleHome']
-}
-
 export const defaultSiteProfile = {
-  siteTitle: '个人全栈博客系统',
-  siteDescription: '一个由 Vue、Express 和 MongoDB 驱动的个人技术博客。',
-  authorName: 'Haonan',
+  brandName: 'Knowledge OS',
+  icpRegistration: '皖ICP备2026019318号-1',
+  policeRegistration: '皖公网安备34122202000573号',
+  siteTitle: '浩南的全栈博客系统',
+  siteDescription: '一个持续建设的个人技术知识库，记录前端、后端、数据库、项目部署与日常实践。',
+  authorName: '浩南',
   commentEnabled: true,
   defaultTheme: 'light',
   homeGalleryEnabled: true,
@@ -25,24 +21,31 @@ export const defaultSiteProfile = {
     wechat: { enabled: false, account: '', qrCodeUrl: '' },
     email: { enabled: false, address: '' }
   },
-  siteEntranceEffect: { ...defaultSiteEntranceEffect }
+  siteEntranceEffect: { ...DEFAULT_SITE_ENTRANCE_EFFECT }
+}
+
+// 旧版本可能把整份管理员表单写入公开缓存，丢弃结构不符的历史数据，等待公开接口刷新。
+function publicFields(profile) {
+  if (profile?.accountRecovery?.qq?.qrCode || profile?.accountRecovery?.wechat?.qrCode) {
+    return { ...defaultSiteProfile }
+  }
+  return Object.fromEntries(Object.entries(defaultSiteProfile).map(([key, fallback]) => [key, profile?.[key] ?? fallback]))
 }
 
 export function getCachedSiteProfile() {
   try {
     const raw = localStorage.getItem(SITE_PROFILE_STORAGE_KEY)
     if (!raw) return { ...defaultSiteProfile }
-    return { ...defaultSiteProfile, ...JSON.parse(raw) }
+    const profile = publicFields(JSON.parse(raw))
+    if (raw !== JSON.stringify(profile)) setCachedSiteProfile(profile)
+    return profile
   } catch {
     return { ...defaultSiteProfile }
   }
 }
 
 export function setCachedSiteProfile(profile) {
-  localStorage.setItem(SITE_PROFILE_STORAGE_KEY, JSON.stringify({
-    ...defaultSiteProfile,
-    ...profile
-  }))
+  localStorage.setItem(SITE_PROFILE_STORAGE_KEY, JSON.stringify(publicFields(profile)))
 }
 
 export function getSiteTitleSuffix() {

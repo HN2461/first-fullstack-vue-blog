@@ -1,47 +1,17 @@
 <template>
   <div class="settings-page">
     <div class="settings-workspace">
-      <div class="settings-toolbar">
-        <div class="system-status" aria-label="系统运行信息">
-          <span class="system-status__item system-status__item--online">
-            <i class="system-status__dot"></i>
-            服务运行中
-          </span>
-          <span class="system-status__divider"></span>
-          <span class="system-status__item">Node.js</span>
-          <span class="system-status__item">MongoDB</span>
-          <span class="system-status__time">
-            <ClockCircleOutlined />
-            {{ currentTime }}
-          </span>
-        </div>
-        <div class="settings-actions">
-          <a-button :loading="loading" @click="loadSettings">
-            <template #icon><UndoOutlined /></template>
-            重置
-          </a-button>
-          <a-button type="primary" :loading="saving" :disabled="loading" @click="saveSettings">
-            <template #icon><SaveOutlined /></template>
-            保存设置
-          </a-button>
-        </div>
-      </div>
-
-      <div v-if="loadError" class="settings-alert settings-alert--error">
+      <div v-if="loadError && activeSection !== 'calendar'" class="settings-alert settings-alert--error">
         <ExclamationCircleOutlined />
         <span>{{ loadError }}</span>
         <a-button type="link" size="small" @click="loadSettings">重新加载</a-button>
       </div>
-      <div v-else-if="saving" class="settings-alert settings-alert--saving">
-        <LoadingOutlined spin />
-        <span>正在保存设置...</span>
-      </div>
-
+      <div v-else-if="loading && activeSection !== 'calendar'" class="settings-alert">正在读取站点设置…</div>
       <a-tabs v-model:active-key="activeSection" class="settings-tabs">
-        <a-tab-pane key="site" tab="基础信息">
-          <section class="settings-section">
+        <a-tab-pane v-if="authStore.isSuperAdmin" key="site" tab="站点资料">
+          <section class="settings-section" :inert="loading || !!loadError">
             <div class="settings-section__header">
-              <h3>基础信息</h3>
+              <h3>站点资料</h3>
               <span>站点身份、公开描述和版本信息</span>
             </div>
             <a-form layout="vertical" class="settings-form">
@@ -61,7 +31,12 @@
                 >
                   <template #prefix><FontColorsOutlined /></template>
                 </a-input>
-                <span class="form-hint">用于浏览器标题栏和 SEO 标题</span>
+                <span class="form-hint">显示在浏览器标题栏和公开站点页眉</span>
+              </div>
+
+              <div class="form-item" id="setting-brandName">
+                <label for="brandName">产品品牌</label>
+                <a-input id="brandName" v-model:value.trim="form.brandName" :maxlength="24" placeholder="用于控制台和共享阅读" />
               </div>
 
               <div id="setting-siteDescription" class="form-item">
@@ -79,13 +54,13 @@
                   :maxlength="200"
                   show-count
                 />
-                <span class="form-hint">用于搜索引擎优化（SEO）和社交分享预览</span>
+                <span class="form-hint">显示在经典首页及登录、注册页</span>
               </div>
 
               <div class="form-row">
                 <div id="setting-authorName" class="form-item form-item--half">
                   <div class="field-header">
-                    <label for="authorName">作者名称</label>
+                    <label for="authorName">站点署名</label>
                     <a-tooltip :title="settingHelp.authorName">
                       <QuestionCircleOutlined class="field-help" />
                     </a-tooltip>
@@ -93,7 +68,7 @@
                   <a-input
                     id="authorName"
                     v-model:value.trim="form.authorName"
-                    placeholder="显示在文章页面"
+                    placeholder="用于门户和认证页"
                     :maxlength="32"
                   >
                     <template #prefix><UserOutlined /></template>
@@ -101,7 +76,7 @@
                 </div>
                 <div id="setting-systemVersion" class="form-item form-item--half">
                   <div class="field-header">
-                    <label for="systemVersion">系统版本</label>
+                    <label for="systemVersion">产品版本</label>
                     <a-tooltip :title="settingHelp.systemVersion">
                       <QuestionCircleOutlined class="field-help" />
                     </a-tooltip>
@@ -115,6 +90,12 @@
                     <template #prefix><TagOutlined /></template>
                   </a-input>
                   <span class="form-hint">手动维护的产品版本或里程碑，不随每次发布自动变化</span>
+                </div>
+              </div>
+              <div class="form-row">
+                <div v-for="field in registrationFields" :key="field.key" class="form-item form-item--half" :id="'setting-' + field.key">
+                  <label :for="field.key">{{ field.label }}</label>
+                  <a-input :id="field.key" v-model:value.trim="form[field.key]" :maxlength="50" placeholder="留空则隐藏" />
                 </div>
               </div>
               <div class="form-row">
@@ -133,11 +114,11 @@
           </section>
         </a-tab-pane>
 
-        <a-tab-pane key="experience" tab="外观与体验">
-          <section class="settings-section">
+        <a-tab-pane v-if="authStore.isSuperAdmin" key="experience" tab="外观与展示">
+          <section class="settings-section" :inert="loading || !!loadError">
             <div class="settings-section__header">
-              <h3>外观与体验</h3>
-              <span>统一新访客主题、评论入口和网站欢迎效果</span>
+              <h3>外观与展示</h3>
+              <span>站点默认主题与欢迎效果在此保存，两个图库独立保存</span>
             </div>
             <a-form layout="vertical" class="settings-form">
               <div class="form-row form-row--preferences">
@@ -158,22 +139,6 @@
                   </a-radio-group>
                   <span class="form-hint">用于访客和选择“跟随站点默认”的用户</span>
                 </div>
-
-                <div id="setting-commentEnabled" class="form-item form-item--half">
-                  <div class="field-header">
-                    <label>评论功能</label>
-                    <a-tooltip :title="settingHelp.commentEnabled">
-                      <QuestionCircleOutlined class="field-help" />
-                    </a-tooltip>
-                  </div>
-                  <div class="toggle-field">
-                    <div class="toggle-field__copy">
-                      <strong>允许登录用户发表评论</strong>
-                      <span>关闭后保留历史评论，仅停止新增评论。</span>
-                    </div>
-                    <a-switch v-model:checked="form.commentEnabled" />
-                  </div>
-                </div>
               </div>
 
               <div class="section-divider"></div>
@@ -190,11 +155,26 @@
           </section>
         </a-tab-pane>
 
-        <a-tab-pane key="recovery" tab="账号服务">
-          <section class="settings-section">
+        <a-tab-pane v-if="authStore.isSuperAdmin" key="recovery" tab="互动与账号服务">
+          <section class="settings-section" :inert="loading || !!loadError">
             <div class="settings-section__header">
-              <h3>账号服务</h3>
-              <span>配置登录页展示的人工找回渠道</span>
+              <h3>互动与账号服务</h3>
+              <span>管理全站评论规则和登录页找回渠道</span>
+            </div>
+            <div id="setting-commentEnabled" class="form-item">
+              <div class="field-header">
+                <label>评论功能</label>
+                <a-tooltip :title="settingHelp.commentEnabled">
+                  <QuestionCircleOutlined class="field-help" />
+                </a-tooltip>
+              </div>
+              <div class="toggle-field">
+                <div class="toggle-field__copy">
+                  <strong>允许登录用户发表评论</strong>
+                  <span>关闭后保留历史评论，仅停止新增评论。</span>
+                </div>
+                <a-switch v-model:checked="form.commentEnabled" />
+              </div>
             </div>
             <div id="setting-accountRecovery">
               <AccountRecoverySettings v-model:value="form.accountRecovery" />
@@ -202,26 +182,36 @@
           </section>
         </a-tab-pane>
 
-        <a-tab-pane key="calendar" tab="日历数据">
+        <a-tab-pane key="calendar" tab="公共日历">
           <section class="settings-section settings-section--calendar">
-            <FestivalSettings />
+            <FestivalSettings :readonly="!authStore.isSuperAdmin" />
           </section>
         </a-tab-pane>
       </a-tabs>
+      <div v-if="authStore.isSuperAdmin && activeSection !== 'calendar'" class="settings-toolbar">
+        <div class="settings-actions">
+          <a-button :disabled="!canSave || saving" @click="draft.reset(activeSection)">
+            <template #icon><UndoOutlined /></template>
+            放弃本组修改
+          </a-button>
+          <a-button type="primary" :loading="saving" :disabled="!canSave" @click="saveSettings">
+            <template #icon><SaveOutlined /></template>
+            保存{{ sectionLabels[activeSection] }}
+          </a-button>
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   ExclamationCircleOutlined,
-  LoadingOutlined,
   FontColorsOutlined,
   UserOutlined,
   TagOutlined,
-  ClockCircleOutlined,
   QuestionCircleOutlined,
   UndoOutlined,
   SaveOutlined
@@ -229,7 +219,9 @@ import {
 import { Sun, Moon } from '@lucide/vue'
 import { getAdminDashboardContext, getAdminSettings, updateAdminSettings } from '@/services/admin'
 import { formatReleaseInfo } from '@/utils/releaseInfo'
-import { useAdminActions, useUnsavedChanges } from '@/composables/useAdminUi'
+import { message } from 'ant-design-vue'
+import { useSettingsDraft } from '@/composables/useSettingsDraft'
+import { defaultSiteProfile } from '@/utils/siteProfile'
 import { useSiteStore } from '@/stores/site'
 import { useAuthStore } from '@/stores/auth'
 import HomeGallerySettings from './components/HomeGallerySettings.vue'
@@ -242,7 +234,20 @@ import {
   normalizeSiteEntranceEffectConfig
 } from '@/utils/entranceEffects/siteEntranceEffect'
 
+const groups = {
+  site: ['siteTitle', 'siteDescription', 'authorName', 'brandName', 'systemVersion', 'icpRegistration', 'policeRegistration'],
+  experience: ['defaultTheme', 'siteEntranceEffect'],
+  recovery: ['commentEnabled', 'accountRecovery']
+}
+const sectionLabels = { site: '站点资料', experience: '外观与展示', recovery: '互动与账号服务' }
+const registrationFields = [
+  { key: 'icpRegistration', label: 'ICP备案号' },
+  { key: 'policeRegistration', label: '公安备案号' }
+]
 const defaultForm = {
+  brandName: defaultSiteProfile.brandName,
+  icpRegistration: defaultSiteProfile.icpRegistration,
+  policeRegistration: defaultSiteProfile.policeRegistration,
   siteTitle: '',
   siteDescription: '',
   authorName: '',
@@ -261,16 +266,16 @@ const defaultForm = {
 }
 
 const settingHelp = {
-  siteTitle: '站点标题会同步到公开站点页眉、浏览器标题和 SEO 标题，用于让访客快速识别站点身份。',
-  siteDescription: '站点描述用于首页简介、搜索引擎摘要和社交分享预览，建议写成一句完整说明。',
-  authorName: '作者名称会展示在文章页、站点品牌区和公开入口中，代表站点内容的署名主体。',
+  siteTitle: '用于站点页眉和浏览器标题，产品品牌可独立设置。',
+  siteDescription: '简要介绍站点的内容与用途。',
+  authorName: '用于站点身份展示。文章的作者仍使用创作者的账号昵称。',
   commentEnabled: '关闭后会统一禁止新增评论，前台提交入口将直接返回“评论功能已关闭”。',
   defaultTheme: '默认主题决定新访客首次进入站点时采用的浅色或暗色外观。',
   systemVersion: '系统版本用于记录人工维护的产品版本或里程碑；每次发布的实际时间会单独自动记录。'
 }
 
 function normalizeSettings(settings = {}) {
-  const { homeGalleryEnabled, homeGallery, ...generalSettings } = settings
+  const generalSettings = Object.fromEntries(Object.entries(settings).filter(([key]) => Object.hasOwn(defaultForm, key)))
   return {
     ...defaultForm,
     ...generalSettings,
@@ -290,104 +295,65 @@ const saving = ref(false)
 const loading = ref(false)
 const activeSection = ref('site')
 const route = useRoute()
-const currentTime = ref('')
 const loadError = ref('')
 const releaseInfo = ref(null)
 const releaseInfoText = computed(() => formatReleaseInfo(releaseInfo.value))
-const { runAction, toMessage } = useAdminActions()
 const siteStore = useSiteStore()
 const authStore = useAuthStore()
 
-const form = reactive(normalizeSettings())
-watch(() => [route.query.section, route.query.settingKey], async ([section, key]) => {
-  const settingSection = typeof section === 'string' ? section : ''
-  const validSections = ['site', 'experience', 'recovery', 'calendar']
-  const sectionByKey = {
-    accountRecovery: 'recovery',
-    commentEnabled: 'experience',
-    defaultTheme: 'experience',
-    siteEntranceEffect: 'experience',
-    homeGallery: 'experience',
-    weatherGallery: 'experience'
-  }
-  if (validSections.includes(settingSection)) {
-    activeSection.value = settingSection
-  } else if (typeof key === 'string') {
-    activeSection.value = sectionByKey[key] || (key.startsWith('site') || key.startsWith('author') || key === 'systemVersion' ? 'site' : activeSection.value)
-  }
+const draft = useSettingsDraft(groups, normalizeSettings())
+const form = draft.form
+const canSave = computed(() => !loading.value && !loadError.value && Object.keys(draft.changes(activeSection.value)).length > 0)
 
-  if (typeof key !== 'string' || !/^[\w.-]+$/.test(key)) return
+// 历史资源链接可能仍指定旧分组，优先根据具体配置项定位。
+watch(() => [route.query.section, route.query.settingKey, authStore.isSuperAdmin], async ([section, key, isSuper]) => {
+  if (!isSuper) {
+    activeSection.value = 'calendar'
+    return
+  }
+  const byKey = Object.keys(groups).find(group => groups[group].includes(key)) ||
+    (['homeGallery', 'weatherGallery'].includes(key) ? 'experience' : '')
+  activeSection.value = byKey || (['site', 'experience', 'recovery', 'calendar'].includes(section) ? section : 'site')
+  if (typeof key !== 'string' || !byKey) return
   await nextTick()
-  document.getElementById(`setting-${key}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  document.getElementById('setting-' + key)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
 }, { immediate: true })
-const { markClean } = useUnsavedChanges({
-  getSnapshot: () => ({ ...form }),
-  enabled: computed(() => !loading.value && !saving.value),
-  title: '离开设置页面？',
-  content: '当前站点设置还未保存，离开后本次修改会丢失。'
-})
-
-let timer = null
-
-function updateTime() {
-  currentTime.value = new Date().toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit'
-  })
-}
 
 async function loadSettings() {
+  if (!authStore.isSuperAdmin || loading.value) return
   loading.value = true
   loadError.value = ''
   try {
-    const [settingsResult, contextResult] = await Promise.allSettled([
-      getAdminSettings(),
-      getAdminDashboardContext()
-    ])
-    if (settingsResult.status === 'rejected') throw settingsResult.reason
-    releaseInfo.value = contextResult.status === 'fulfilled'
-      ? contextResult.value?.releaseInfo || null
-      : null
-    const settings = settingsResult.value
-    Object.assign(form, normalizeSettings(settings))
-    siteStore.setProfile({ ...siteStore.profile, ...form })
-    markClean()
+    const [settings, context] = await Promise.allSettled([getAdminSettings(), getAdminDashboardContext()])
+    if (settings.status === 'rejected') throw settings.reason
+    releaseInfo.value = context.status === 'fulfilled' ? context.value?.releaseInfo || null : null
+    draft.load(normalizeSettings(settings.value))
   } catch (error) {
-    loadError.value = toMessage(error, '加载失败')
+    loadError.value = error.message || '加载失败'
   } finally {
     loading.value = false
   }
 }
 
 async function saveSettings() {
+  if (!authStore.isSuperAdmin || saving.value || !canSave.value) return
+  const section = activeSection.value
+  const payload = draft.changes(section)
   saving.value = true
   try {
-    const payload = normalizeSettings(form)
-    await runAction(() => updateAdminSettings(payload), {
-      successMessage: '设置已保存',
-      errorMessage: '保存失败'
-    })
-    Object.assign(form, payload)
-    siteStore.setProfile({ ...siteStore.profile, ...payload })
-    markClean()
+    const saved = await updateAdminSettings(payload)
+    draft.accept(payload, normalizeSettings(saved))
+    message.success(sectionLabels[section] + '已保存')
+    // 找回渠道等管理字段包含未公开信息，只允许公开接口刷新访客缓存。
+    await siteStore.loadProfile(true).catch(() => message.warning('已保存，当前页面的公开资料暂未刷新'))
+  } catch (error) {
+    message.error(error.message || '保存失败')
   } finally {
     saving.value = false
   }
 }
 
-onMounted(() => {
-  loadSettings()
-  updateTime()
-  timer = setInterval(updateTime, 1000)
-})
-
-onUnmounted(() => {
-  clearInterval(timer)
-})
+onMounted(loadSettings)
 </script>
 
 <style scoped>
@@ -414,56 +380,10 @@ onUnmounted(() => {
 
 .settings-toolbar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  min-height: 62px;
+  justify-content: flex-end;
   padding: 12px 20px;
-  border-bottom: 1px solid var(--console-border);
-  background: var(--console-surface-muted);
-}
-
-.system-status,
-.system-status__item,
-.system-status__time {
-  display: flex;
-  align-items: center;
-}
-
-.system-status {
-  min-width: 0;
-  gap: 14px;
-  color: var(--console-text-secondary);
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.system-status__item,
-.system-status__time {
-  gap: 7px;
-}
-
-.system-status__item--online {
-  color: var(--console-text);
-  font-weight: 600;
-}
-
-.system-status__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #52c41a;
-  box-shadow: 0 0 0 3px color-mix(in srgb, #52c41a 16%, transparent);
-}
-
-.system-status__divider {
-  width: 1px;
-  height: 16px;
-  background: var(--console-border);
-}
-
-.system-status__time {
-  font-variant-numeric: tabular-nums;
+  border-top: 1px solid var(--console-border);
+  background: var(--console-surface);
 }
 
 .settings-actions {
@@ -592,6 +512,10 @@ onUnmounted(() => {
   margin-bottom: 10px;
 }
 
+.form-item > label {
+  margin-bottom: 10px;
+}
+
 .form-item label {
   display: block;
   font-size: 14px;
@@ -642,6 +566,7 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 22px;
+  margin-bottom: 24px;
 }
 
 .form-item--half {
@@ -649,6 +574,7 @@ onUnmounted(() => {
 }
 
 .form-row--preferences {
+  grid-template-columns: 1fr;
   align-items: stretch;
   margin-bottom: 24px;
 }
@@ -741,23 +667,10 @@ onUnmounted(() => {
   line-height: 1.6;
 }
 
-@media (max-width: 1024px) {
-  .system-status__divider,
-  .system-status__item:not(.system-status__item--online) {
-    display: none;
-  }
-}
-
 @media (max-width: 640px) {
   .settings-toolbar {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 12px;
-    padding: 14px 16px;
-  }
-
-  .system-status {
-    justify-content: space-between;
+    display: block;
+    padding: 10px 12px;
   }
 
   .settings-actions {
@@ -794,8 +707,6 @@ onUnmounted(() => {
     padding: 0 12px;
   }
 
-  .system-status__time {
-    font-size: 12px;
-  }
+
 }
 </style>

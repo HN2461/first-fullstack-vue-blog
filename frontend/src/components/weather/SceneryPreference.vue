@@ -19,7 +19,7 @@
             <a-button size="small">恢复系统默认</a-button>
           </a-popconfirm>
         </div>
-        <SceneryPlayback v-if="draft.custom" :rules="draft.playback" :photos="available" />
+        <SceneryPlayback v-if="draft.custom" personal :rules="draft.playback" :photos="available" />
         <small v-else>当前使用站点默认设置。选择「使用个人设置」可调整图片、停留时间和渐显速度。</small>
         <SceneryPreview :gallery="gallery" :prefs="{ ...prefs, scenery: draft, sceneryChange: draft.custom ? draft.playback.rotate : prefs.sceneryChange }" />
         <div class="line">
@@ -39,7 +39,7 @@
           </div>
           <a-empty v-if="!filtered.length" description="没有符合筛选的风景" />
         </div>
-        <small>点击完成后，请在个人信息页保存偏好。喜欢和隐藏只对当前账号生效。</small>
+        <small>点击完成后，请在“天气与出行”保存偏好。喜欢和隐藏只对当前账号生效。</small>
       </template>
     </a-modal>
   </section>
@@ -74,6 +74,8 @@ function begin(custom) {
   query.value = ''
   scope.value = 'all'
   draft.value = copy({ ...choice.value, custom, playback: choice.value.playback || props.gallery.playback })
+  // 自动切换统一由外层开关控制，进入自定义时继承当前选择。
+  draft.value.playback.rotate = props.prefs.sceneryChange
   visible.value = true
 }
 onDeactivated(() => { visible.value = false })
@@ -88,7 +90,7 @@ function apply() {
   if (draft.value.custom && ((rules.mode === 'fixed' && !valid(rules.fixedId)) ||
     (rules.mode === 'selected' && !rules.selectedIds.some(valid)))) return message.warning('请选择可显示的风景')
   props.prefs.scenery = copy(draft.value)
-  if (draft.value.custom) props.prefs.sceneryChange = rules.rotate
+  if (draft.value.custom) props.prefs.scenery.playback.rotate = props.prefs.sceneryChange
   visible.value = false
 }
 </script>

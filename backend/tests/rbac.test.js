@@ -109,6 +109,12 @@ describe('rbac account and permission flows', () => {
       .set('Authorization', 'Bearer ' + superAdminToken).expect(200)
     expect(usage.body.data.daily.limit).toBe(36)
     expect(usage.body.data.monthly.limit).toBe(1000)
+    await Role.updateOne({ _id: visitorRole._id }, { $addToSet: { menuIds: quotaMenu._id } })
+    await request(app).get('/api/location/usage').set('Authorization', 'Bearer ' + visitorToken).expect(200)
+    await request(app).post('/api/location/usage/reset-daily')
+      .set('Authorization', 'Bearer ' + visitorToken).expect(403)
+    await request(app).post('/api/location/usage/reset-daily')
+      .set('Authorization', 'Bearer ' + superAdminToken).expect(200)
   })
 
   afterAll(async () => {

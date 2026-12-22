@@ -374,7 +374,7 @@ export const router = createRouter({
           path: 'profile',
           name: 'ConsoleProfile',
           component: ProfilePage,
-          meta: { title: '个人信息', requiresAuth: true }
+          meta: { title: '个人中心', requiresAuth: true }
         },
         {
           path: 'unavailable',
@@ -428,7 +428,7 @@ export const router = createRouter({
           path: 'manage/migration',
           name: 'AdminMigration',
           component: AdminMigration,
-          meta: { title: '迁移配置', requiresAdmin: true }
+          meta: { title: '分类编排与文章迁移', requiresAdmin: true }
         },
         {
           path: 'manage/tags',

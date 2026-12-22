@@ -77,7 +77,7 @@ async function change(field) {
     const result = await updateProfile({ weather })
     if (auth.user?.id !== account) return
     auth.user.weather = result.weather
-    message.success(field === 'hidden' ? '已隐藏，可在个人信息中恢复' : remove ? '已取消喜欢' : '已加入喜欢的风景')
+    message.success(field === 'hidden' ? '已隐藏，可在个人中心的天气与出行中恢复' : remove ? '已取消喜欢' : '已加入喜欢的风景')
     if (field === 'hidden') open.value = false
   } catch (error) {
     message.error(error.message)

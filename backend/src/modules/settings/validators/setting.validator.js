@@ -49,6 +49,9 @@ const accountRecoverySchema = z.object({
 }).strict('存在不支持的账号找回字段')
 
 export const settingSchema = z.object({
+  brandName: z.string().trim().min(1, '产品品牌不能为空').max(24, '产品品牌最多 24 个字符').optional(),
+  icpRegistration: z.string().trim().max(50, 'ICP备案号最多 50 个字符').optional(),
+  policeRegistration: z.string().trim().max(50).refine(value => !value || /^[^0-9]*[0-9]{14}号?$/.test(value), '公安备案号应包含 14 位数字').optional(),
   siteTitle: z.string().trim().min(1, '站点标题不能为空').max(60, '站点标题不能超过 60 个字符').optional(),
   siteDescription: z.string().trim().max(200, '站点描述不能超过 200 个字符').optional(),
   authorName: z.string().trim().min(1, '作者名称不能为空').max(32, '作者名称不能超过 32 个字符').optional(),
