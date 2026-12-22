@@ -231,6 +231,8 @@ marker = '    location /api/ {'
 if marker not in content:
     raise SystemExit('Cannot find generic API location in Nginx config')
 locations = '''    # BEGIN managed resource isolation
+    # 内置清单含内联原件，供后端按权限读取。页面引用的公开素材仍按原地址加载。
+    location = /builtin-media.json { return 404; }
     location ^~ /uploads/resources/ { return 404; }
     location ^~ /uploads/discussions/ { return 404; }
     location ^~ /uploads/resumes/ { return 404; }

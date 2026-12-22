@@ -151,6 +151,26 @@ class ScriptTest(unittest.TestCase):
         self.assertIn('npm run question-bank:seed:apply', special['script'])
         self.assertIn('initializeFeedback.js --verify', special['script'])
 
+    def test_builtin_manifest_is_internal_across_releases(self):
+        # 首次上线与后续发布复用同一段隔离规则，重复写入会使 Nginx 拒绝重载。
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'site.conf'
+            public = '    location / { try_files $uri $uri/ /index.html; }\n'
+            path.write_text(public + '    location /api/ {\n    }\n', encoding='utf-8')
+            previous = None
+            for target in ('full', 'backend'):
+                source = render(target)['nginx_setup'].split("<<'PY'\n", 1)[1].split('\nPY\n', 1)[0]
+                source = source.replace("'/etc/nginx/conf.d/personal-blog.conf'", repr(str(path)))
+                exec(compile(source, 'nginx', 'exec'), {})
+                content = path.read_text(encoding='utf-8')
+                self.assertIn(public, content)
+                self.assertEqual(content.count('location = /builtin-media.json { return 404; }'), 1)
+                self.assertIn('location ^~ /uploads/vault/ { return 404; }', content)
+                if previous is not None:
+                    self.assertEqual(content, previous)
+                previous = content
+            self.assertNotIn('/etc/nginx/', render('frontend')['nginx_setup'])
+
     def test_commit_metadata_keeps_only_verified_sides(self):
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp) / 'runtime'
