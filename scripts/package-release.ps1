@@ -4,49 +4,56 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$Target = $Target.ToLowerInvariant()
 
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 $frontendDir = Join-Path $root 'frontend'
 $backendDir = Join-Path $root 'backend'
 $releaseDir = Join-Path $root 'release'
-$backendStageDir = Join-Path $releaseDir 'backend-release'
 $frontendZip = Join-Path $releaseDir 'frontend-dist.zip'
 $backendZip = Join-Path $releaseDir 'backend-release.zip'
 $includeFrontend = $Target -in @('full', 'frontend')
 $includeBackend = $Target -in @('full', 'backend')
 
-function Copy-RequiredItem {
-  param(
-    [Parameter(Mandatory = $true)][string]$Source,
-    [Parameter(Mandatory = $true)][string]$Destination
-  )
+# 直接写入同目录下的临时 ZIP，成功关闭后只替换本目标。历史包和另一端产物必须保留。
+function New-ReleaseArchive {
+  param([string]$Source, [string]$Destination, [string[]]$Entries)
 
-  if (-not (Test-Path -LiteralPath $Source)) {
-    throw "缺少必需发布文件：$Source"
-  }
-
-  Copy-Item -LiteralPath $Source -Destination $Destination -Recurse -Force
-}
-
-function Copy-OptionalItem {
-  param(
-    [Parameter(Mandatory = $true)][string]$Source,
-    [Parameter(Mandatory = $true)][string]$Destination
-  )
-
-  if (Test-Path -LiteralPath $Source) {
-    Copy-Item -LiteralPath $Source -Destination $Destination -Recurse -Force
-  }
-}
-
-function Assert-ExcludedPathMissing {
-  param(
-    [Parameter(Mandatory = $true)][string]$Path,
-    [Parameter(Mandatory = $true)][string]$Name
-  )
-
-  if (Test-Path -LiteralPath $Path) {
-    throw "后端发布包暂存目录中不应包含 $Name：$Path"
+  $temporary = Join-Path $releaseDir ([IO.Path]::GetRandomFileName())
+  try {
+    $archive = [IO.Compression.ZipFile]::Open($temporary, 'Create')
+    try {
+      foreach ($entry in $Entries) {
+        $path = Join-Path $Source $entry
+        $item = Get-Item -LiteralPath $path -Force
+        if ($item.LinkType) { throw "白名单入口不能是链接：$entry" }
+        $files = if ($item.PSIsContainer) {
+          if ($entry -eq 'tests') {
+            # 不遍历集成测试生成的上传目录，即使其中有大量临时原件。
+            Get-ChildItem -LiteralPath $path -Force | Where-Object Name -ne '.tmp' | ForEach-Object {
+              if ($_.LinkType) { throw "测试目录不能包含链接：$($_.Name)" }
+              if ($_.PSIsContainer) { Get-ChildItem -LiteralPath $_.FullName -Recurse -File -Force } else { $_ }
+            }
+          } else {
+            Get-ChildItem -LiteralPath $path -Recurse -File -Force
+          }
+        } else {
+          $item
+        }
+        foreach ($file in $files) {
+          $name = [IO.Path]::GetRelativePath($Source, $file.FullName).Replace('\', '/')
+          if ($file.LinkType -or ($file.Name -like '.env*' -and $file.Name -ne '.env.example')) {
+            throw "发布包中不允许包含链接或私有配置：$name"
+          }
+          [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $name)
+        }
+      }
+    } finally {
+      $archive.Dispose()
+    }
+    [IO.File]::Move($temporary, $Destination, $true)
+  } finally {
+    if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) }
   }
 }
 
@@ -67,41 +74,24 @@ if ($includeFrontend) {
   }
 }
 
-Remove-Item -LiteralPath $releaseDir -Recurse -Force -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Path $releaseDir | Out-Null
-New-Item -ItemType Directory -Path $backendStageDir | Out-Null
-
+[void][IO.Directory]::CreateDirectory($releaseDir)
+$generated = @()
 if ($includeFrontend) {
   Write-Host "正在打包前端发布包（目标：$Target）..."
-  Compress-Archive -Path (Join-Path $frontendDir 'dist\*') -DestinationPath $frontendZip -Force
+  New-ReleaseArchive -Source (Join-Path $frontendDir 'dist') -Destination $frontendZip -Entries '.'
+  $generated += $frontendZip
 }
 
 if ($includeBackend) {
-  Write-Host "正在准备后端发布暂存目录（目标：$Target）..."
-  Copy-RequiredItem -Source (Join-Path $backendDir 'package.json') -Destination $backendStageDir
-  Copy-RequiredItem -Source (Join-Path $backendDir 'package-lock.json') -Destination $backendStageDir
-  Copy-RequiredItem -Source (Join-Path $backendDir 'ecosystem.config.cjs') -Destination $backendStageDir
-  Copy-RequiredItem -Source (Join-Path $backendDir 'src') -Destination (Join-Path $backendStageDir 'src')
-
-  Copy-OptionalItem -Source (Join-Path $backendDir '.env.example') -Destination $backendStageDir
-  Copy-OptionalItem -Source (Join-Path $backendDir 'README.md') -Destination $backendStageDir
-  Copy-OptionalItem -Source (Join-Path $backendDir 'vitest.config.js') -Destination $backendStageDir
-  Copy-OptionalItem -Source (Join-Path $backendDir 'tests') -Destination (Join-Path $backendStageDir 'tests')
-  Remove-Item -LiteralPath (Join-Path $backendStageDir 'tests\.tmp') -Recurse -Force -ErrorAction SilentlyContinue
-
-  Assert-ExcludedPathMissing -Path (Join-Path $backendStageDir '.env') -Name '.env'
-  Assert-ExcludedPathMissing -Path (Join-Path $backendStageDir 'node_modules') -Name 'node_modules'
-  Assert-ExcludedPathMissing -Path (Join-Path $backendStageDir 'uploads') -Name 'uploads'
-  Assert-ExcludedPathMissing -Path (Join-Path $backendStageDir 'tests\.tmp') -Name 'tests/.tmp'
-
-  Write-Host '正在打包后端发布包...'
-  Compress-Archive -Path (Join-Path $backendStageDir '*') -DestinationPath $backendZip -Force
+  Write-Host "正在按白名单打包后端（目标：$Target）..."
+  $entries = @('package.json', 'package-lock.json', 'ecosystem.config.cjs', 'src')
+  foreach ($name in @('.env.example', 'README.md', 'vitest.config.js', 'tests')) {
+    if (Test-Path -LiteralPath (Join-Path $backendDir $name)) { $entries += $name }
+  }
+  New-ReleaseArchive -Source $backendDir -Destination $backendZip -Entries $entries
+  $generated += $backendZip
 }
 
-Remove-Item -LiteralPath $backendStageDir -Recurse -Force -ErrorAction SilentlyContinue
-
-Write-Host ''
 Write-Host '发布包生成完成：'
-Get-ChildItem -LiteralPath $releaseDir -File -Filter '*.zip' | Select-Object FullName, Length, LastWriteTime | Format-Table -AutoSize
-Write-Host ''
-Write-Host '上传到服务器目录：/www/personal-blog/backups/'
+Get-Item -LiteralPath $generated | Select-Object FullName, Length, LastWriteTime | Format-Table -AutoSize
+Write-Host '自动部署将校验本轮独立上传包，完成后回收服务器传输文件。'

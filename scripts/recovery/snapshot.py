@@ -1,4 +1,4 @@
-"""单机部署的配套备份、隔离还原与按日期保留。备份数据和临时目录仅属主可读。"""
+"""单机部署的配套备份、隔离还原与最近两次轮转。备份数据和临时目录仅属主可读。"""
 import argparse
 import datetime as dt
 import hashlib
@@ -244,31 +244,40 @@ def restore_in_namespace(point):
 
 
 def expire_points(apply):
+    """只轮转演练并封装成功的恢复点。独立预览与正式清理都先核对将要保留的归档。"""
     verified = []
     for point in sorted(STORE.iterdir(), reverse=True):
         if not POINT.fullmatch(point.name) or point.is_symlink() or not point.is_dir():
             continue
-        report = point / 'verified.json'
-        if not report.is_file() or not (point / 'data.tar.gz').is_file() or not (point / 'sha256').is_file():
+        names = {'data.tar.gz', 'sha256', 'verified.json', 'sealed.sha256'}
+        entries = list(point.iterdir())
+        if ({p.name for p in entries} not in (names, names | {'data.cms'})
+                or any(p.is_symlink() or not p.is_file() or p.stat().st_size == 0 for p in entries)):
+            print('review ' + point.name)
             continue
-        ready = (point / 'data.cms').is_file() or (point / 'sealed.sha256').is_file()
-        if ready and json.loads(report.read_text()).get('point') == point.name:
-            verified.append(point)
-    if not verified:
+        expected = (point / 'sha256').read_text().strip()
+        if (not re.fullmatch('[a-f0-9]{64}', expected)
+                or (point / 'sealed.sha256').read_text().strip() != expected
+                or json.loads((point / 'verified.json').read_text()).get('point') != point.name):
+            raise ValueError('恢复点标记不一致，保留现有副本')
+        verified.append(point)
+    if len(verified) < 2:
         return
     latest = verified[0]
-    # 保留最近两个不同日期的点。同日多次演练时，优先保留上一日的可还原数据。
-    previous = next((p for p in verified[1:] if p.name[:14] != latest.name[:14]),
-                    verified[1] if len(verified) > 1 else None)
+    if (STORE / 'latest-sealed').read_text().strip() != latest.name or not (latest / 'data.cms').is_file():
+        raise ValueError('最新密文与取回指针不一致，停止轮转')
+    # 同一天完成的两次独立备份也按时间计数。大文件只在定时轮转时校验，不占用代码发布流程。
+    previous = verified[1]
+    for point in verified[:2]:
+        if digest(point / 'data.tar.gz') != (point / 'sha256').read_text().strip():
+            raise ValueError('待保留的归档摘要不一致，停止轮转')
+        print('keep ' + point.name)
     for point in verified[1:]:
         if point == previous:
             sealed = point / 'data.cms'
             if sealed.is_file() and (latest / 'data.cms').is_file():
                 print(('remove ' if apply else 'candidate ') + point.name + '/data.cms')
                 if apply:
-                    marker = point / 'sealed.sha256'
-                    if not marker.exists():
-                        marker.write_text((point / 'sha256').read_text(), encoding='ascii')
                     sealed.unlink()
             continue
         print(('remove ' if apply else 'candidate ') + point.name)
