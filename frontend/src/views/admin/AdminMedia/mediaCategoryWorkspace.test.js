@@ -116,6 +116,26 @@ describe('分类管理工作区', () => {
     await nextTick()
   }
 
+  it('内置目录与密码箱并列，搜索子级保留完整路径，只能查看', async () => {
+    const browse = vi.fn()
+    const builtin = { id: 'builtin', name: '内置资源', origin: 'builtin', system: true }
+    const group = { ...builtin, id: 'builtin:weather', name: '天气风景', parentId: 'builtin' }
+    const photo = { ...builtin, id: 'builtin:weather:photo', name: '风景照片', parentId: group.id }
+    mountModal({ currentUserId: 'admin', categories: [...categories, builtin, group, photo], canView: true }, { browse })
+    const tree = host.querySelector('.category-tree')
+    expect([...tree.querySelectorAll('strong')].slice(0, 2).map(n => n.textContent)).toEqual(['密码箱', '内置资源'])
+    await search('风景照片')
+    await vi.waitFor(() => expect(tree.querySelector('[title="风景照片"]')).toBeTruthy())
+    tree.querySelector('[title="风景照片"]').click()
+    await nextTick()
+    const detail = host.querySelector('.media-category-manager__detail-pane')
+    expect(detail.textContent).toContain('内置资源 / 天气风景 / 风景照片')
+    expect(detail.textContent).toContain('只读')
+    expect(detail.querySelectorAll('button')).toHaveLength(1)
+    detail.querySelector('button').click()
+    expect(browse).toHaveBeenCalledWith(photo)
+  })
+
   it('密码箱置顶，自定义分类默认展开，系统分类默认收起且只允许查看', async () => {
     const browse = vi.fn()
     mountModal({ currentUserId: 'admin', categories, canView: true }, { browse })

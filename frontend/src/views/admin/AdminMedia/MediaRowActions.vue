@@ -5,7 +5,8 @@
         <template #icon><EyeOutlined /></template>
       </a-button>
     </a-tooltip>
-    <a-dropdown :trigger="['click']" placement="bottomRight">
+    <a-tag v-if="record.origin === 'builtin'" color="cyan" :bordered="false">内置 · 只读</a-tag>
+    <a-dropdown v-else :trigger="['click']" placement="bottomRight">
       <a-tooltip title="更多操作">
         <a-button type="text" size="small" class="media-row-action" aria-label="打开媒体操作菜单">
           <template #icon><MoreOutlined /></template>

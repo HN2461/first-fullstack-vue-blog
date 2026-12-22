@@ -18,11 +18,15 @@
           </button>
           <div v-else class="media-folder-browser__current-folder">
             <strong :title="getMediaCategoryPath(folder, categories)">{{ folder.name }}</strong>
-            <span>{{ total }} 个当前目录资源<span v-if="activeFolder.ownerName"> · {{ activeFolder.ownerName }}</span></span>
+            <span v-if="activeFolder.origin === 'builtin'">{{ total }} 个资源{{ activeFolder.childCount ? ' · 含子目录' : '' }}</span>
+            <span v-else>{{ total }} 个当前目录资源<span v-if="activeFolder.ownerName"> · {{ activeFolder.ownerName }}</span></span>
           </div>
         </template>
       </div>
       <div class="media-folder-browser__tools">
+        <a-select v-if="activeFolder?.origin === 'builtin'" :value="builtinType || undefined" size="small"
+          aria-label="内置文件类型" show-search option-filter-prop="label" allow-clear placeholder="类型"
+          style="width: 100px" :options="builtinTypes" @change="emit('filter-type', $event)" />
         <a-input-search
           v-model:value="keywordDraft"
           allow-clear
@@ -41,7 +45,9 @@
               <span class="media-folder-browser__new-folder-label">新建子文件夹</span>
             </a-button>
           </a-tooltip>
+          <a-tag v-if="activeFolder?.origin === 'builtin'" color="cyan" :bordered="false">内置 · 只读</a-tag>
           <a-button
+            v-else
             type="primary"
             size="small"
             :disabled="Boolean(activeFolder && !canUploadCurrentFolder)"
@@ -210,7 +216,7 @@
             @references="emit('references', $event)"
             @delete="emit('delete', $event)"
           />
-          <a-empty v-else class="media-folder-content__empty" description="当前文件夹暂无资源，请从左侧选择子文件夹或上传资源" />
+          <a-empty v-else class="media-folder-content__empty" :description="activeFolder.origin === 'builtin' ? '没有匹配的内置资源，请更换关键词' : '当前文件夹暂无资源，请从左侧选择子文件夹或上传资源'" />
         </div>
       </div>
     </template>
@@ -234,6 +240,7 @@ const props = defineProps({
   page: { type: Number, default: 1 },
   pageSize: { type: Number, default: 24 },
   keyword: { type: String, default: '' },
+  builtinType: { type: String, default: '' },
   selectedKeys: { type: Array, default: () => [] },
   canManageShares: { type: Boolean, default: false },
   currentUserId: { type: String, default: '' }
@@ -245,6 +252,7 @@ const emit = defineEmits([
   'upload',
   'manage-categories',
   'search',
+  'filter-type',
   'page-change',
   'selection-change',
   'view',
@@ -260,6 +268,9 @@ const emit = defineEmits([
   'clear-selection'
 ])
 
+const builtinTypes = [
+  { label: '图片', value: 'image' }, { label: '视频', value: 'video' }, { label: '字体', value: 'font' }
+]
 const keywordDraft = ref(props.keyword)
 const sidebarCollapsed = ref(false)
 let sidebarMediaQuery = null
@@ -269,10 +280,11 @@ const activeFolder = computed(() => props.categories.find((item) => (
 )) || null)
 const isVaultCategory = (item) => item?.accessMode === 'vault' || item?.builtinKey === 'vault'
 const customFolders = computed(() => props.categories.filter((item) => !item.system && item.id && !isVaultCategory(item)))
-// 密码箱是高频个人入口，仅在系统资源卡片中置顶，保留服务端给出的其他分类顺序。
+// 密码箱与内置资源各有独立权限，其他系统目录仍使用后端排序。
+const folderRank = item => isVaultCategory(item) ? 0 : item.origin === 'builtin' ? 1 : 2
 const systemFolders = computed(() => props.categories
   .filter((item) => item.system || !item.id || isVaultCategory(item))
-  .sort((left, right) => Number(isVaultCategory(right)) - Number(isVaultCategory(left))))
+  .sort((left, right) => folderRank(left) - folderRank(right)))
 const activeFolderPath = computed(() => {
   if (!activeFolder.value) return []
   const categoryById = new Map(props.categories.filter((item) => item.id).map((item) => [String(item.id), item]))
@@ -286,7 +298,10 @@ const activeFolderPath = computed(() => {
   }
   return path
 })
-const childFolders = computed(() => customFolders.value.filter((item) => (
+const currentTree = computed(() => activeFolder.value?.origin === 'builtin'
+  ? props.categories.filter(item => item.origin === 'builtin')
+  : customFolders.value)
+const childFolders = computed(() => currentTree.value.filter((item) => (
   String(item.parentId || '') === String(activeFolder.value?.id || '') && Boolean(activeFolder.value)
 )))
 const canManageCurrentFolder = computed(() => Boolean(activeFolder.value &&
@@ -296,7 +311,7 @@ const selectedItems = computed(() => props.items.filter((item) => props.selected
 const moveBlocked = computed(() => selectedItems.value.some((item) => getMediaActionRestrictions(item).moveReason))
 const deleteBlocked = computed(() => selectedItems.value.some((item) => getMediaActionRestrictions(item).deleteReason))
 const selectedKeys = computed(() => props.selectedKeys.map(String))
-const itemKeys = computed(() => props.items.map((item) => String(item.id)))
+const itemKeys = computed(() => props.items.filter(item => item.origin !== 'builtin').map((item) => String(item.id)))
 const allItemsSelected = computed(() => itemKeys.value.length > 0 && itemKeys.value.every((id) => selectedKeys.value.includes(id)))
 const canUploadCurrentFolder = computed(() => (
   !activeFolder.value || (
@@ -312,9 +327,9 @@ const visibleCustomFolders = computed(() => customFolders.value
   .map((item) => ({ ...item, path: getMediaCategoryPath(item, props.categories) })))
 const visibleSystemFolders = computed(() => systemFolders.value
   .filter((item) => !item.parentId)
-  .filter(folderMatchesKeyword))
+  .filter(item => folderMatchesKeyword(item) || (item.origin === 'builtin' && systemFolders.value.some(child => child.origin === 'builtin' && folderMatchesKeyword(child)))))
 const visibleChildFolders = computed(() => childFolders.value
-  .filter(folderMatchesKeyword)
+  .filter(item => item.origin === 'builtin' || folderMatchesKeyword(item))
   .map((item) => ({ ...item, path: getMediaCategoryPath(item, props.categories) })))
 
 watch(() => props.keyword, (value) => {
@@ -346,7 +361,7 @@ function handleSelectionChange(keys, rows) {
 
 function toggleSelectAll() {
   const nextKeys = allItemsSelected.value ? [] : itemKeys.value
-  const rows = allItemsSelected.value ? [] : props.items
+  const rows = allItemsSelected.value ? [] : props.items.filter(item => item.origin !== 'builtin')
   emit('selection-change', nextKeys, rows)
 }
 
@@ -707,6 +722,15 @@ button.media-folder-browser__crumb:hover {
     max-height: min(52vh, 460px);
   }
 
+  .media-folder-browser__path {
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .media-folder-browser__current-folder {
+    flex: 0 0 auto;
+  }
+
   .media-folder-browser__toolbar {
     align-items: flex-start;
     flex-direction: column;
@@ -714,6 +738,7 @@ button.media-folder-browser__crumb:hover {
 
   .media-folder-browser__tools {
     width: 100%;
+    flex-wrap: wrap;
   }
 
   .media-folder-browser__path {

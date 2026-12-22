@@ -56,6 +56,7 @@
             <FolderOutlined v-else aria-hidden="true" />
             <strong :title="node.name">{{ node.name }}</strong>
             <span v-if="node.kind === 'vault'" class="category-tree-badge">密码保护</span>
+            <span v-else-if="node.kind === 'builtin' && !node.parentId" class="category-tree-badge">只读</span>
             <span v-else-if="node.virtual" class="category-tree-badge">待归档</span>
             <span
               v-else-if="node.kind === 'custom' && node.ownerName && node.owner !== currentUserId"
@@ -141,6 +142,7 @@ const categoryTree = computed(() => {
   const custom = { id: CUSTOM_GROUP, kind: 'custom', name: '自定义资源分类', group: true, children: [], size: 0 }
   const system = { id: SYSTEM_GROUP, kind: 'system', name: '系统资源分类', group: true, children: [], size: 0 }
   const vaults = []
+  const presets = []
   const nodes = visibleCategories.value.map((item) => ({
     ...item, id: String(item.id), kind: getMediaCategoryKind(item), children: []
   }))
@@ -148,6 +150,10 @@ const categoryTree = computed(() => {
   for (const node of nodes) {
     if (node.kind === 'vault') {
       vaults.push(node)
+    } else if (node.kind === 'builtin') {
+      const parent = byId.get(node.parentId)
+      if (parent?.kind === 'builtin') parent.children.push(node)
+      else if (!node.parentId) presets.push(node)
     } else if (node.kind === 'system') {
       system.children.push(node)
       system.size++
@@ -161,7 +167,7 @@ const categoryTree = computed(() => {
   // 超级管理员也优先看到本人可维护的文件夹，其他账号仍保留原有相对顺序。
   custom.children.sort((a, b) => Number(b.owner === props.currentUserId) - Number(a.owner === props.currentUserId))
   // 密码箱单独置顶，避免展开个人目录后需要滚过全部文件夹才能找到它。
-  return vaults.concat([custom, system].filter((group) => group.children.length))
+  return vaults.concat(presets, [custom, system].filter((group) => group.children.length))
 })
 
 // 搜索使用临时展开状态，清空关键词时恢复用户手动展开的目录。
@@ -200,7 +206,7 @@ async function reveal(id) {
   if (!current) return
   const keys = new Set(normalKeys.value)
   const kind = getMediaCategoryKind(current)
-  if (kind !== 'vault') keys.add(kind === 'system' ? SYSTEM_GROUP : CUSTOM_GROUP)
+  if (kind === 'system' || kind === 'custom') keys.add(kind === 'system' ? SYSTEM_GROUP : CUSTOM_GROUP)
   const visited = new Set()
   while (current?.parentId && !visited.has(current.parentId)) {
     visited.add(current.parentId)

@@ -262,6 +262,36 @@ describe('初代媒体页面实际操作链路', () => {
     })
   })
 
+  it('密码箱之后显示内置入口，内置树可嵌套但不显示上传或写操作', async () => {
+    const { default: FolderBrowser } = await vi.importActual('./MediaFolderBrowser.vue')
+    const preset = { id: 'builtin', origin: 'builtin', name: '内置资源', system: true }
+    const weather = { ...preset, id: 'builtin:weather', name: '天气风景', parentId: 'builtin' }
+    const ordinary = { id: 'normal', name: '天气背景图片', system: true }
+    const props = reactive({ categories: [ordinary, preset, mine, weather, vault], keyword: '', activeFolderId: 'builtin', currentUserId: 'admin' })
+    const browser = scope.run(() => FolderBrowser.setup(props, { expose: vi.fn(), emit: vi.fn() }))
+    expect(browser.visibleSystemFolders.value.map(row => row.id)).toEqual([vault.id, 'builtin', 'normal'])
+    expect(browser.visibleChildFolders.value[0].id).toBe(weather.id)
+    expect(browser.canUploadCurrentFolder.value).toBe(false)
+    expect(browser.canManageCurrentFolder.value).toBe(false)
+    page.categories.value = props.categories
+    page.folderCategories.value = props.categories
+    page.activeFolderId.value = weather.id
+    await page.loadFolderItems()
+    expect(fixture.api.listAdminMedia.mock.lastCall[0]).toMatchObject({ categoryId: weather.id, builtinMode: 'builtin' })
+    page.changeViewMode('list')
+    expect(page.tableParams.value).toMatchObject({ categoryId: weather.id, builtinMode: 'builtin' })
+    expect(page.mediaRowSelection.value.getCheckboxProps(preset).disabled).toBe(true)
+    expect(page.canUploadCurrentFolder.value).toBe(false)
+  })
+
+  it('根目录关键字搜索包含内置文件，普通列表不自动混入内置资源', async () => {
+    await page.handleFolderSearch('春节')
+    expect(fixture.api.listAdminMedia.mock.lastCall[0]).toMatchObject({ keyword: '春节', builtinMode: 'combined', workspace: 'folders' })
+    expect(page.tableParams.value.builtinMode).toBeUndefined()
+    page.keyword.value = '杭州'
+    expect(page.tableParams.value.builtinMode).toBe('combined')
+  })
+
   it('密码箱只在系统资源分组置顶，其他文件夹保留原有次序和搜索筛选', async () => {
     const { default: FolderBrowser } = await vi.importActual('./MediaFolderBrowser.vue')
     const avatar = { id: 'avatar', name: '用户头像', system: true }

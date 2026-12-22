@@ -512,7 +512,7 @@ export function batchMoveAdminMediaCategory(ids, target) {
 }
 
 export function listAdminMediaCategories(params = {}) {
-  return http.get('/api/admin/media/categories', { params })
+  return http.get('/api/admin/media/categories', { params: { ...params, includeBuiltins: true } })
 }
 
 export function getAdminMediaVaultStatus() {

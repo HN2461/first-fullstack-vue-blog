@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",
-    "build": "vite build",
+    "predev": "node scripts/buildBuiltinMedia.js --dev",
+    "build": "vite build && node scripts/buildBuiltinMedia.js",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "vitest run --passWithNoTests"
   },

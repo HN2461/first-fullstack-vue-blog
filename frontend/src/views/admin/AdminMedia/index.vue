@@ -69,6 +69,10 @@
           @search="refreshTable"
         />
         <a-select
+          v-model:value="mediaScope" allow-clear show-search option-filter-prop="label" placeholder="资源范围"
+          style="width: 146px" :options="scopeOptions" @change="changeScope"
+        />
+        <a-select
           v-model:value="filterCategory"
           allow-clear
           show-search
@@ -87,9 +91,10 @@
           placeholder="类型"
           style="width: 110px"
           size="middle"
-          :options="fileClassOptions"
+          :options="visibleFileClasses"
         />
         <a-select
+          v-if="!builtinList"
           v-model:value="filterUsageStatus"
           allow-clear
           show-search
@@ -99,10 +104,10 @@
           size="middle"
           :options="usageStatusOptions"
         />
-        <a-select v-model:value="filterScene" show-search option-filter-prop="label" allow-clear placeholder="文件来源" style="width: 145px" :options="resourceSceneOptions" />
-        <a-select v-model:value="filterLifecycle" show-search option-filter-prop="label" allow-clear placeholder="保留状态" style="width: 145px" :options="resourceLifecycleOptions" />
-        <a-select v-model:value="quick" show-search option-filter-prop="label" allow-clear placeholder="个人快捷筛选" style="width: 145px" :options="options" />
-        <a-select v-model:value="tag" show-search option-filter-prop="label" allow-clear placeholder="个人标签" style="width: 135px" :options="tags" />
+        <a-select v-if="!builtinList" v-model:value="filterScene" show-search option-filter-prop="label" allow-clear placeholder="文件来源" style="width: 145px" :options="resourceSceneOptions" />
+        <a-select v-if="!builtinList" v-model:value="filterLifecycle" show-search option-filter-prop="label" allow-clear placeholder="保留状态" style="width: 145px" :options="resourceLifecycleOptions" />
+        <a-select v-if="!builtinList" v-model:value="quick" show-search option-filter-prop="label" allow-clear placeholder="个人快捷筛选" style="width: 145px" :options="options" />
+        <a-select v-if="!builtinList" v-model:value="tag" show-search option-filter-prop="label" allow-clear placeholder="个人标签" style="width: 135px" :options="tags" />
         <a-button v-if="hasFilters" type="link" size="small" @click="clearFilters">重置全部</a-button>
       </div>
       <div class="media-cloud__type-filter">
@@ -189,7 +194,9 @@
                   <div v-if="byId.get(record.id)?.tags.length" class="media-file__name" :title="byId.get(record.id).tags.join(' · ')">
                     {{ byId.get(record.id).tags.join(' · ') }}
                   </div>
+                  <span v-if="record.origin === 'builtin'" class="media-file__url">{{ record.filename }}</span>
                   <a-typography-text
+                    v-else
                     :content="record.url"
                     :copyable="{ text: record.url, tooltips: ['复制地址', '已复制'] }"
                     class="media-file__url"
@@ -220,14 +227,16 @@
 
           <!-- 引用状态 -->
           <template v-else-if="column.key === 'resourceState'">
-            <div>{{ resourceSceneOptions.find((item) => item.value === record.scene)?.label || '历史资源' }}</div>
+            <a-tag v-if="record.origin === 'builtin'" color="cyan" :bordered="false">内置 · 只读</a-tag>
+            <div v-else>{{ resourceSceneOptions.find((item) => item.value === record.scene)?.label || '历史资源' }}</div>
             <a-tag v-if="record.accessScope === 'private'" :bordered="false" color="gold">私有</a-tag>
-            <a-tag :bordered="false">{{ resourceLifecycleOptions.find((item) => item.value === record.lifecycleStatus)?.label || '已保留' }}</a-tag>
+            <a-tag v-if="record.origin !== 'builtin'" :bordered="false">{{ resourceLifecycleOptions.find((item) => item.value === record.lifecycleStatus)?.label || '已保留' }}</a-tag>
           </template>
 
           <template v-else-if="column.key === 'usage'">
+            <a-button v-if="record.origin === 'builtin'" type="link" size="small" @click="handleView(record)">{{ record.status }}</a-button>
             <a-button
-              v-if="!isMaskedVaultRecord(record)"
+              v-else-if="!isMaskedVaultRecord(record)"
               type="link"
               size="small"
               class="media-usage-link"
@@ -271,6 +280,8 @@
         :page="folderPage"
         :page-size="folderPageSize"
         :keyword="folderKeyword"
+        :builtin-type="folderBuiltinType"
+        @filter-type="setFolderType"
         :selected-keys="folderSelectedKeys"
         :can-manage-shares="canManageMediaShares"
         :current-user-id="authStore.user?.id"
@@ -334,7 +345,9 @@
       :record="referenceRecord"
     />
 
-    <MediaPreviewModal v-model:open="previewVisible" :record="previewRecord" @download="downloadSingleMedia" />
+    <BuiltinMediaPreview v-if="previewVisible && previewRecord?.origin === 'builtin'" :key="previewRecord.id"
+      :record="previewRecord" @close="previewVisible = false" />
+    <MediaPreviewModal v-else v-model:open="previewVisible" :record="previewRecord" @download="downloadSingleMedia" />
 
     <MediaShareCreateModal
       v-model:open="shareCreateVisible"
@@ -382,7 +395,7 @@
 </template>
 
 <script setup>
-import { computed, h, nextTick, onActivated, onMounted, onUnmounted, provide, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, h, nextTick, onActivated, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
@@ -447,6 +460,9 @@ import {
 import { getMediaThumbnailUrl, hideFailedThumbnail } from './mediaThumbnailUrl'
 import { useMediaDownloads } from './useMediaDownloads'
 import { useMediaConfirm } from './useMediaConfirm'
+import { isBuiltinId, scopeOptions, useMediaScope } from './useMediaScope'
+
+const BuiltinMediaPreview = defineAsyncComponent(() => import('./BuiltinMediaPreview.vue'))
 
 const tableRef = ref(null)
 const router = useRouter()
@@ -456,7 +472,7 @@ const errorMessage = ref('')
 const categories = ref([])
 const folderCategories = ref([])
 const keyword = ref('')
-const filterCategory = ref(undefined)
+const filterCategory = ref(route.query.view === 'list' && isBuiltinId(route.query.categoryId) ? route.query.categoryId : undefined)
 const filterFileClass = ref(undefined)
 const filterUsageStatus = ref(undefined)
 const filterScene = ref(undefined)
@@ -495,6 +511,7 @@ const selectedMediaRecords = ref([])
 const viewMode = ref(route.query.view === 'list' ? 'list' : 'folders')
 const activeFolderId = ref(String(route.query.categoryId || route.query.category || ''))
 const folderKeyword = ref(String(route.query.keyword || ''))
+const folderBuiltinType = ref('')
 const folderPage = ref(1)
 const folderPageSize = ref(20)
 const folderItems = ref([])
@@ -535,12 +552,13 @@ const currentUploadCategory = computed(() => viewMode.value === 'folders'
   ? activeFolder.value
   : categories.value.find((item) => String(item.id || item.name) === String(filterCategory.value)))
 const canUploadCurrentFolder = computed(() => {
+  if (viewMode.value === 'list' && (builtinList.value || mediaScope.value === 'business')) return false
   const category = currentUploadCategory.value
   return !uploadLocation.value || Boolean(category && !category.system && !category.virtual && String(category.owner) === String(authStore.user?.id))
 })
 const vaultContext = computed(() => (
-  activeFolder.value?.accessMode === 'vault' || activeFolder.value?.builtinKey === 'vault' ||
-  (viewMode.value === 'list' && (
+  (viewMode.value === 'folders' && isVaultCategory(activeFolder.value)) ||
+  (viewMode.value === 'list' && !builtinList.value && (
     vaultStatus.value.configured ||
     categories.value.find((item) => String(item.id) === String(filterCategory.value))?.accessMode === 'vault' ||
     vaultRecordsPresent.value
@@ -580,6 +598,8 @@ const {
 
 const fileClassOptions = [
   { label: '图片', value: 'image' },
+  { label: '内置视频', value: 'video' },
+  { label: '内置字体', value: 'font' },
   { label: '代码', value: 'code' },
   { label: '文档', value: 'document' },
   { label: '压缩包/安装包', value: 'archive' },
@@ -591,10 +611,16 @@ const usageStatusOptions = [
   { label: '疑似未引用', value: 'unreferenced' }
 ]
 
-const filterCategoryOptions = computed(() => categories.value.map((item) => ({
-  label: `${getMediaCategoryPath(item, categories.value)}${item.ownerName ? ` · ${item.ownerName}` : ''}${item.count ? ` (${item.count})` : ''}`,
-  value: item.id || item.name
-})))
+const { scope: mediaScope, builtin: builtinList, categoryOptions: filterCategoryOptions, query: scopeQuery } = useMediaScope({
+  categories, account: authStore, filter: filterCategory, keyword, initial: filterCategory.value
+})
+
+function changeScope() {
+  filterCategory.value = undefined
+  filterFileClass.value = undefined
+  for (const field of [filterUsageStatus, filterScene, filterLifecycle, quick, tag]) field.value = undefined
+  updateFolderRoute()
+}
 
 const categoryMoveRecords = computed(() => categoryMoveRecord.value ? [categoryMoveRecord.value]
   : viewMode.value === 'folders' ? folderSelectedRecords.value : selectedMediaRecords.value)
@@ -602,23 +628,25 @@ const categoryMoveVaultIds = computed(() => categoryMoveRecords.value.filter((it
 const categoryMoveOptions = computed(() => getMovableMediaCategories(categories.value, categoryMoveRecords.value, authStore.user?.id))
 
 const tableParams = computed(() => ({
-  quick: quick.value,
-  tag: tag.value,
+  ...scopeQuery.value,
   keyword: keyword.value || undefined,
-  ...getMediaCategoryQuery(filterCategory.value || '', categories.value),
   fileClass: filterFileClass.value || undefined,
-  usageStatus: filterUsageStatus.value || undefined,
-  scene: filterScene.value || undefined,
-  lifecycleStatus: filterLifecycle.value || undefined
+  ...(!builtinList.value && {
+    quick: quick.value, tag: tag.value,
+    usageStatus: filterUsageStatus.value || undefined,
+    scene: filterScene.value || undefined,
+    lifecycleStatus: filterLifecycle.value || undefined
+  })
 }))
 
 const hasFilters = computed(() => Object.values(tableParams.value).some(Boolean))
 
-function clearFilters() {
+function clearFilters(syncRoute = true) {
   keyword.value = ''
-  for (const field of [filterCategory, filterFileClass, filterUsageStatus, filterScene, filterLifecycle, quick, tag]) {
+  for (const field of [mediaScope, filterCategory, filterFileClass, filterUsageStatus, filterScene, filterLifecycle, quick, tag]) {
     field.value = undefined
   }
+  if (syncRoute && viewMode.value === 'list' && isBuiltinId(route.query.categoryId)) updateFolderRoute()
   clearMediaSelection()
 }
 
@@ -633,25 +661,33 @@ const columns = [
   { title: '大小', key: 'size', width: 95, align: 'right' },
   { title: '分类', key: 'category', width: 120, align: 'center' },
   { title: '来源 / 保留状态', key: 'resourceState', width: 175 },
-  { title: '引用状态', key: 'usage', width: 140, align: 'center' },
+  { title: '使用状态', key: 'usage', width: 140, align: 'center' },
   { title: '上传时间', key: 'createdAt', width: 170, align: 'center' },
-  { title: '操作', key: 'action', width: 110, align: 'center', fixed: 'right' }
+  { title: '操作', key: 'action', width: 150, align: 'center', fixed: 'right' }
 ]
 
 const mediaRowSelection = computed(() => ({
   fixed: true,
   selectedRowKeys: selectedMediaKeys.value,
-  getCheckboxProps: (record) => ({ disabled: isMaskedVaultRecord(record) }),
+  getCheckboxProps: (record) => ({ disabled: record.origin === 'builtin' || isMaskedVaultRecord(record) }),
   onChange: (keys, rows) => {
-    selectedMediaRecords.value = rows.filter((item) => !isMaskedVaultRecord(item))
+    selectedMediaRecords.value = rows.filter((item) => item.origin !== 'builtin' && !isMaskedVaultRecord(item))
     selectedMediaKeys.value = selectedMediaRecords.value.map((item) => item.id)
   }
 }))
 
+const visibleFileClasses = computed(() => fileClassOptions.filter(item => {
+  const presetType = ['image', 'video', 'font'].includes(item.value)
+  if (builtinList.value) return presetType
+  return !['video', 'font'].includes(item.value) || scopeQuery.value.builtinMode === 'combined'
+}))
+
+watch(visibleFileClasses, options => {
+  if (filterFileClass.value && !options.some(item => item.value === filterFileClass.value)) filterFileClass.value = undefined
+})
+
 const summaryCards = computed(() => {
-  const countMap = Object.fromEntries(fileClassOptions.map((item) => [item.value, 0]))
-  categories.value.forEach(() => {})
-  return fileClassOptions.map((item) => ({
+  return visibleFileClasses.value.map((item) => ({
     key: item.value,
     label: item.label,
     value: item.value,
@@ -700,7 +736,7 @@ function refreshTable() {
 
 
 function handleMediaSelectionChange(keys) {
-  selectedMediaKeys.value = keys
+  selectedMediaKeys.value = keys.filter(key => !isBuiltinId(key))
 }
 
 function clearMediaSelection() {
@@ -823,7 +859,8 @@ function updateFolderRoute() {
     query: {
       ...query,
       view: viewMode.value,
-      categoryId: viewMode.value === 'folders' && activeFolderId.value ? activeFolderId.value : undefined,
+      categoryId: viewMode.value === 'folders' ? activeFolderId.value || undefined
+        : builtinList.value ? filterCategory.value || 'builtin' : undefined,
       keyword: viewMode.value === 'folders' && folderKeyword.value ? folderKeyword.value : undefined
     }
   })
@@ -839,9 +876,21 @@ function changeViewMode(value) {
   clearFolderSelection()
   previewVisible.value = false
   referenceModalVisible.value = false
+  const currentBuiltin = value === 'list' ? activeFolderId.value : filterCategory.value || (builtinList.value && 'builtin')
   viewMode.value = value
+  if (value === 'list' && (isBuiltinId(currentBuiltin) || builtinList.value)) {
+    clearFilters(false)
+    if (isBuiltinId(currentBuiltin)) {
+      mediaScope.value = 'builtin'
+      filterCategory.value = currentBuiltin
+      filterFileClass.value = folderBuiltinType.value || undefined
+      keyword.value = folderKeyword.value
+    }
+  }
   if (value === 'folders') {
-    activeFolderId.value = ''
+    activeFolderId.value = isBuiltinId(currentBuiltin) ? currentBuiltin : ''
+    folderKeyword.value = activeFolderId.value ? keyword.value : ''
+    folderBuiltinType.value = activeFolderId.value ? filterFileClass.value || '' : ''
     folderPage.value = 1
     folderSelectedKeys.value = []
     loadFolderCategoriesAndItems()
@@ -965,6 +1014,11 @@ async function lockVault() {
 }
 
 async function handleCategoryFilterChange(value) {
+  if (isBuiltinId(value)) {
+    if (!['image', 'video', 'font'].includes(filterFileClass.value)) filterFileClass.value = undefined
+    for (const field of [filterUsageStatus, filterScene, filterLifecycle, quick, tag]) field.value = undefined
+  } else if (['video', 'font'].includes(filterFileClass.value)) filterFileClass.value = undefined
+  updateFolderRoute()
   const category = categories.value.find((item) => String(item.id || item.name) === String(value || ''))
   if (category?.accessMode !== 'vault' && category?.builtinKey !== 'vault') return
   vaultTargetFolder.value = category
@@ -1005,6 +1059,7 @@ async function openFolder(folder) {
 function enterVaultFolder(folder) {
   vaultRequest += 1
   activeFolderId.value = folder?.id || folder?.name || ''
+  folderBuiltinType.value = ''
   folderPage.value = 1
   folderKeyword.value = ''
   // 文件夹视图在密码验证通过后直接展示内容；眼睛按钮只服务于列表视图。
@@ -1068,10 +1123,17 @@ function backToFolderRoot() {
   folderItems.value = []
   folderTotal.value = 0
   activeFolderId.value = ''
+  folderBuiltinType.value = ''
   folderPage.value = 1
   folderKeyword.value = ''
   clearFolderSelection()
   updateFolderRoute()
+}
+
+function setFolderType(value) {
+  folderBuiltinType.value = value || ''
+  folderPage.value = 1
+  loadFolderItems()
 }
 
 function handleFolderSearch(value) {
@@ -1201,21 +1263,23 @@ async function loadFolderItems() {
     folderLoading.value = false
     return
   }
-  const key = JSON.stringify([activeFolderId.value, folderKeyword.value, folderPage.value, folderPageSize.value])
+  const key = JSON.stringify([activeFolderId.value, folderKeyword.value, folderBuiltinType.value, folderPage.value, folderPageSize.value])
   if (key !== folderResultKey) {
     folderItems.value = []
     folderTotal.value = 0
   }
   const stillCurrent = () => !disposed && current === folderRequest && viewMode.value === 'folders' &&
-    key === JSON.stringify([activeFolderId.value, folderKeyword.value, folderPage.value, folderPageSize.value]) &&
+    key === JSON.stringify([activeFolderId.value, folderKeyword.value, folderBuiltinType.value, folderPage.value, folderPageSize.value]) &&
     (!vault || vaultStatus.value.unlocked)
   folderLoading.value = true
   errorMessage.value = ''
   try {
     const result = await listAdminMedia({
       ...getMediaCategoryQuery(activeFolderId.value, folderCategories.value),
+      ...(category?.origin === 'builtin' && folderBuiltinType.value ? { fileClass: folderBuiltinType.value } : {}),
       // 根目录搜索不展示密码箱文件，只有完成独立验证的密码箱目录可请求。
       workspace: vault ? 'vault' : 'folders',
+      ...(!category && folderKeyword.value.trim() ? { builtinMode: 'combined' } : {}),
       keyword: folderKeyword.value.trim() || undefined,
       page: folderPage.value,
       pageSize: folderPageSize.value
@@ -1267,7 +1331,7 @@ const previewVisible = ref(false)
 const previewRecord = ref(null)
 
 function handleView(record) {
-  used(record)
+  if (record.origin !== 'builtin') used(record)
   previewRecord.value = record
   previewVisible.value = true
 }
@@ -1497,6 +1561,12 @@ watch(() => route.fullPath, () => {
   const nextView = route.query.view === 'list' ? 'list' : 'folders'
   const nextId = String(route.query.categoryId || route.query.category || '')
   const nextKeyword = String(route.query.keyword || '')
+  if (nextView === 'list' && viewMode.value === 'list' && isBuiltinId(nextId)) {
+    if (nextId !== (filterCategory.value || (builtinList.value && 'builtin'))) {
+      mediaScope.value = 'builtin'
+      filterCategory.value = nextId
+    }
+  }
   if (nextView === viewMode.value && (nextView !== 'folders' ||
     (nextId === activeFolderId.value && nextKeyword === folderKeyword.value))) return
   closeVaultModal()
@@ -1509,7 +1579,12 @@ watch(() => route.fullPath, () => {
   previewVisible.value = false
   referenceModalVisible.value = false
   viewMode.value = nextView
+  if (nextView === 'list' && isBuiltinId(nextId)) {
+    mediaScope.value = 'builtin'
+    filterCategory.value = nextId
+  }
   activeFolderId.value = nextId
+  folderBuiltinType.value = ''
   folderKeyword.value = nextKeyword
   folderPage.value = 1
   if (nextView === 'folders') loadFolderItems()

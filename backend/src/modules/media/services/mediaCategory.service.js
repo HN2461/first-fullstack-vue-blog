@@ -209,6 +209,9 @@ export async function listMediaCategoryEntities(actor, options = {}) {
 
 export async function assertMediaCategoryExists(name, actor, categoryId = '') {
   const normalizedName = normalizeCategoryName(name)
+  if (/^builtin(?::|$)/.test(String(categoryId)) || normalizedName === '内置资源') {
+    throw createHttpError(403, 'BUILTIN_READONLY', '内置资源只能通过项目发布维护')
+  }
   if (!normalizedName && !categoryId) {
     throw createHttpError(400, 'MEDIA_CATEGORY_NAME_REQUIRED', '目标资源分类不能为空')
   }
@@ -412,7 +415,7 @@ async function createMediaCategoryLocked(input, actor) {
   if (!name) {
     throw createHttpError(400, 'MEDIA_CATEGORY_NAME_REQUIRED', '分类名称不能为空')
   }
-  if (isSystemMediaCategory(name) || name === '密码箱') {
+  if (isSystemMediaCategory(name) || ['密码箱', '内置资源'].includes(name) || /^builtin(?::|$)/.test(name)) {
     throw createHttpError(409, 'MEDIA_CATEGORY_RESERVED', '该名称属于系统资源分类')
   }
 
@@ -469,7 +472,7 @@ async function updateMediaCategoryLocked(id, input, actor) {
       throw createHttpError(400, 'MEDIA_CATEGORY_NAME_REQUIRED', '分类名称不能为空')
     }
 
-    if (isSystemMediaCategory(nextName) || nextName === '密码箱') {
+    if (isSystemMediaCategory(nextName) || ['密码箱', '内置资源'].includes(nextName) || /^builtin(?::|$)/.test(nextName)) {
       throw createHttpError(409, 'MEDIA_CATEGORY_RESERVED', '该名称属于系统资源分类')
     }
 

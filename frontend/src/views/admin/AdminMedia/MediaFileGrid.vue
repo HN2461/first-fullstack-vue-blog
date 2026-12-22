@@ -12,7 +12,7 @@
         :class="{ 'is-selected': selectedKeys.includes(record.id) }"
         @click="toggleSelection(record)"
       >
-        <div class="media-file-card__select">
+        <div v-if="record.origin !== 'builtin'" class="media-file-card__select">
           <a-checkbox
             :checked="selectedKeys.includes(record.id)"
             :disabled="isMaskedVaultRecord(record)"
@@ -33,6 +33,7 @@
           </template>
           <img
             v-else-if="record.kind === 'image'"
+            :class="{ 'builtin-icon': record.origin === 'builtin' && record.mimeType === 'image/svg+xml' }"
             :src="getMediaThumbnailUrl(record)"
             :alt="record.originalName"
             loading="lazy"
@@ -49,6 +50,11 @@
             <strong>密码箱文件</strong>
             <span>点击上方“显示文件信息”后查看</span>
             <span>文件内容仍受密码箱会话保护</span>
+          </template>
+          <template v-else-if="record.origin === 'builtin'">
+            <strong :title="record.title">{{ record.title }}</strong>
+            <span :title="record.filename">{{ record.filename }} · {{ formatFileSize(record.size) }}</span>
+            <span>{{ record.category }} · {{ record.status }}</span>
           </template>
           <template v-else>
             <strong :title="record.originalName">
@@ -165,6 +171,7 @@ function formatFileSize(size = 0) {
 }
 
 function toggleSelection(record) {
+  if (record.origin === 'builtin') return emit('view', record)
   if (isMaskedVaultRecord(record)) return
   const recordId = String(record.id)
   const next = selectedKeys.value.includes(recordId)
@@ -264,6 +271,12 @@ function handlePageSizeChange(page, pageSize) {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.media-file-card__preview img.builtin-icon {
+  object-fit: contain;
+  padding: 12px;
+  background: #f1f5f9;
 }
 
 .media-file-card__badge {

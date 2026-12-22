@@ -10,6 +10,7 @@
   >
     <div class="media-folder-card__icon" aria-hidden="true">
       <LockOutlined v-if="folder.accessMode === 'vault' || folder.builtinKey === 'vault'" />
+      <AppstoreOutlined v-else-if="folder.origin === 'builtin'" />
       <FolderOpenOutlined v-else />
     </div>
     <div class="media-folder-card__body">
@@ -19,7 +20,8 @@
       <div class="media-folder-card__meta">
         <span>{{ folder.count || 0 }} 个资源</span>
         <span v-if="folder.childCount">{{ folder.childCount }} 个子文件夹</span>
-        <a-tag v-if="folder.system" class="media-folder-card__system-tag" :bordered="true" color="blue">系统</a-tag>
+        <a-tag v-if="folder.origin === 'builtin'" class="media-folder-card__system-tag" :bordered="true" color="cyan">内置 · 只读</a-tag>
+        <a-tag v-else-if="folder.system" class="media-folder-card__system-tag" :bordered="true" color="blue">系统</a-tag>
         <a-tag v-else-if="folder.accessMode === 'vault' || folder.builtinKey === 'vault'" class="media-folder-card__system-tag" :bordered="true" color="orange">密码保护</a-tag>
       </div>
       <small v-if="folder.parentId" class="media-folder-card__path" :title="folder.path">{{ folder.path }}</small>
@@ -32,7 +34,7 @@
 </template>
 
 <script setup>
-import { FolderOpenOutlined, LockOutlined, RightOutlined } from '@ant-design/icons-vue'
+import { AppstoreOutlined, FolderOpenOutlined, LockOutlined, RightOutlined } from '@ant-design/icons-vue'
 
 defineProps({
   folder: {

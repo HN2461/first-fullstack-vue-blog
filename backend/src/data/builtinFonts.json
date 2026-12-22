@@ -1,0 +1,46 @@
+[
+  {
+    "key": "font:pdf:cjk:bold",
+    "folder": "font:pdf",
+    "file": "fonts/noto-sans-sc/NotoSansSC-CJK-Bold.ttf",
+    "title": "中文粗体 · 简历 PDF",
+    "filename": "NotoSansSC-CJK-Bold.ttf",
+    "size": 2523124,
+    "sha256": "c67e453fa022c783eee75d781799aedff371ef814548163040e7a63e84cd641a",
+    "credit": "Noto Sans SC",
+    "license": "SIL OFL 1.1"
+  },
+  {
+    "key": "font:pdf:cjk:regular",
+    "folder": "font:pdf",
+    "file": "fonts/noto-sans-sc/NotoSansSC-CJK-Regular.ttf",
+    "title": "中文常规 · 简历 PDF",
+    "filename": "NotoSansSC-CJK-Regular.ttf",
+    "size": 2522504,
+    "sha256": "9ff5435856d8c408b9c3e2def4d85b195fb615198ec4348800091cf48cafa801",
+    "credit": "Noto Sans SC",
+    "license": "SIL OFL 1.1"
+  },
+  {
+    "key": "font:pdf:latin:bold",
+    "folder": "font:pdf",
+    "file": "fonts/noto-sans-sc/NotoSansSC-Latin-Bold.ttf",
+    "title": "拉丁文粗体 · 简历 PDF",
+    "filename": "NotoSansSC-Latin-Bold.ttf",
+    "size": 34720,
+    "sha256": "2e1726055173de5d16ff47c581e1760921a4dfe2eea71b137e6e4e993969a377",
+    "credit": "Noto Sans SC",
+    "license": "SIL OFL 1.1"
+  },
+  {
+    "key": "font:pdf:latin:regular",
+    "folder": "font:pdf",
+    "file": "fonts/noto-sans-sc/NotoSansSC-Latin-Regular.ttf",
+    "title": "拉丁文常规 · 简历 PDF",
+    "filename": "NotoSansSC-Latin-Regular.ttf",
+    "size": 34724,
+    "sha256": "b4e4e0d7e50c5daa8e58ecef844c8075e234f0f412af5e7a2a36940a68e1a85f",
+    "credit": "Noto Sans SC",
+    "license": "SIL OFL 1.1"
+  }
+]

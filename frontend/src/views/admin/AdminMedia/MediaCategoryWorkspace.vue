@@ -69,6 +69,7 @@
           </div>
           <a-tag v-if="selectedKind === 'vault'" class="media-category-manager__vault-badge" :bordered="false">密码保护</a-tag>
           <a-tag v-else-if="selectedCategory.virtual" :bordered="false" color="orange">待归档</a-tag>
+          <a-tag v-else-if="selectedKind === 'builtin'" :bordered="false" color="cyan">内置 · 只读</a-tag>
           <a-tag v-else-if="selectedKind === 'system'" :bordered="false">系统分类 · 只读</a-tag>
           <a-tag v-else :bordered="false" color="blue">自定义分类</a-tag>
         </div>
@@ -77,7 +78,7 @@
         </p>
         <dl class="media-category-manager__stats">
           <div><dt>资源</dt><dd>{{ selectedCategory.count || 0 }}</dd></div>
-          <div v-if="selectedKind === 'custom'"><dt>子文件夹</dt><dd>{{ selectedCategory.childCount || 0 }}</dd></div>
+          <div v-if="['custom', 'builtin'].includes(selectedKind)"><dt>子文件夹</dt><dd>{{ selectedCategory.childCount || 0 }}</dd></div>
           <div v-if="selectedCategory.ownerName"><dt>所属用户</dt><dd>{{ selectedCategory.ownerName }}</dd></div>
         </dl>
         <div class="media-category-manager__detail-actions">
@@ -165,6 +166,7 @@ const draft = ref({ name: '', description: '', parentId: null })
 const pendingSave = ref(null)
 const defaultDescription = {
   custom: '个人资源文件夹。',
+  builtin: '随项目版本发布的只读原件。',
   system: '由对应业务上传和维护。',
   vault: '需要本人验证密码后才能访问的私有资源空间。'
 }

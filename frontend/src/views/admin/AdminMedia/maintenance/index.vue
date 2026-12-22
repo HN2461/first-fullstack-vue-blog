@@ -14,6 +14,7 @@
       <MediaThumbnailCacheModal v-else-if="tab === 'cache'" open />
       <PolicyPanel v-else-if="tab === 'settings' || tab === 'quota'" :quota="tab === 'quota'" />
       <EventLog v-else-if="tab === 'events'" />
+      <BuiltinReport v-else-if="tab === 'builtins'" />
       <InspectionReport v-else :mode="tab" />
     </div>
   </section>
@@ -25,6 +26,7 @@ import { QuestionCircleOutlined } from '@ant-design/icons-vue'
 import MediaInventoryModal from '../MediaInventoryModal.vue'
 import MediaThumbnailCacheModal from '../MediaThumbnailCacheModal.vue'
 import StorageReport from './StorageReport.vue'
+import BuiltinReport from './BuiltinReport.vue'
 import PolicyPanel from './PolicyPanel.vue'
 import InspectionReport from './InspectionReport.vue'
 import EventLog from './EventLog.vue'
@@ -32,6 +34,7 @@ import './maintenance.css'
 
 const tabs = [
   ['storage', '存储概览', '物理目录包含缓存及私有区域。业务统计按未删除原件计算，排除密码箱。不同维度不能相加。'],
+  ['builtins', '内置资源检查', '核对当前前后端发布文件。原件体积包含内联图标，不能与运行目录占用相加。'],
   ['inventory', '未登记资源', '核对历史文件。补登记前确认归属，受保护文件请回所属业务处理。'],
   ['files', '原件检查', '核对非密码箱资源的原件、大小及空文件，检查本身不会修改数据。'],
   ['references', '引用检查', '合并业务扫描与引用表。待核对和回收站引用仍保护文件，疑似未引用的素材也可长期保留。'],

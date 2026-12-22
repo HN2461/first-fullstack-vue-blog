@@ -10,6 +10,7 @@ import { inspectMedia, listEvents, rebuildPreviews, recycleDuplicate, setLimit, 
 import { changeTag, listMarks, markMedia, readVersions, renameBatch, updateVersions } from '../services/mediaLibrary.service.js'
 import { cleanupExpiredMediaUploads } from '../services/mediaUploadSession.service.js'
 import { listResourceTrash } from '../services/media.service.js'
+import { auditBuiltins } from '../services/builtinCatalog.service.js'
 import { invalidateMediaStorageUsageCache } from '../services/mediaStorage.service.js'
 
 const id = z.string().regex(/^[0-9a-f]{24}$/, '资源编号不正确')
@@ -27,6 +28,9 @@ const settings = settingSchema.pick({ mediaAllowedExtensions: true, mediaMaxFile
 
 export const maintenanceRouter = Router()
 maintenanceRouter.use(requireMenuAccess('/console/manage/media-maintenance'), requireSuperAdmin)
+maintenanceRouter.get('/builtins', asyncHandler(async (_req, res) => {
+  res.json(ok(await auditBuiltins()))
+}))
 maintenanceRouter.get('/storage', asyncHandler(async (req, res) => {
   res.json(ok(await storageOverview(req.query.refresh === 'true')))
 }))

@@ -5,10 +5,11 @@ const MAX_CATEGORY_DEPTH = 3
 /**
  * 统一分类树和详情区的类型标识，密码箱独立显示，避免按文件夹名称误判。
  * @param {object} category 接口返回的分类。
- * @returns {'vault'|'system'|'custom'} 展示类型，不参与目录路径或权限计算。
+ * @returns {'vault'|'builtin'|'system'|'custom'} 展示类型，不参与目录路径或权限计算。
  * @throws {Error} 不执行外部操作，缺少分类标识时按普通自定义分类展示。
  */
 export function getMediaCategoryKind(category) {
+  if (category?.origin === 'builtin') return 'builtin'
   if (category?.accessMode === 'vault' || category?.builtinKey === 'vault') return 'vault'
   return category?.system ? 'system' : 'custom'
 }
@@ -97,6 +98,7 @@ export function getMediaCategoryParentOptions(categories = [], currentUserId = '
  * @throws {Error} 无外部操作，最终约束仍由后端执行。
  */
 export function getMediaActionRestrictions(record = {}) {
+  if (record.origin === 'builtin') return { moveReason: '内置资源只读', deleteReason: '内置资源永久保护' }
   const managed = record.systemManaged || record.feedback || record.workJournalLog ||
     Boolean(record.scene && record.scene !== 'admin-library') || SYSTEM_CATEGORY_NAMES.includes(record.category)
   return {
@@ -143,6 +145,8 @@ export function getUploadMediaCategories(categories = [], currentUserId = '', va
  */
 export function getMediaCategoryQuery(value, categories = []) {
   if (!value) return {}
+  // 只传稳定编号，同名目录与真实分类分别查询。
+  if (/^builtin(?::|$)/.test(value)) return { categoryId: value, builtinMode: 'builtin' }
   const category = categories.find((item) => String(item.id) === value || item.name === value)
   if (/^[a-f\d]{24}$/i.test(value)) {
     const sameName = category

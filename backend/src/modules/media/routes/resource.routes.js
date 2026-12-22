@@ -52,14 +52,22 @@ resourceRouter.delete('/:id/pending', asyncHandler(async (req, res) => {
   })
   res.json(ok(null, '已放弃待保存文件'))
 }))
+function assertUploadDestination(input) {
+  if ([input?.categoryId, input?.category].some(value => /^builtin(?::|$)|^内置资源$/.test(String(value)))) {
+    throw resourceError(403, 'BUILTIN_READONLY', '不能向内置目录上传')
+  }
+}
+
 // 不开放客户端自定义场景；新增业务先登记服务端策略及授权适配器。
 for (const scene of Object.keys(RESOURCE_SCENES)) {
   resourceRouter.post(`/upload/${scene}`, asyncHandler(async (req, _res, next) => {
+    assertUploadDestination(req.query)
     const targetId = String(req.query.targetId || '')
     if (targetId && !mongoose.isObjectIdOrHexString(targetId)) throw resourceError(400, 'RESOURCE_TARGET_INVALID', '业务对象 ID 不正确')
     await authorizeResourceUpload(scene, targetId, req.user)
     next()
   }), receiveResourceFile(scene), asyncHandler(async (req, res) => {
+    assertUploadDestination(req.body)
     const media = await createResource(req.file, req.user, { scene, targetId: req.query.targetId, retained: scene === 'admin-library' })
     res.status(201).json(ok(resourceDescriptor(media), '文件已上传'))
   }))

@@ -7,6 +7,9 @@
  */
 export function getMediaWorkspaceConditions(workspace, actorId) {
   if (workspace === 'folders') return [{ accessScope: { $ne: 'vault' } }]
+  if (workspace === 'personal') {
+    return [{ uploader: actorId || null, accessScope: { $ne: 'vault' }, scene: { $in: ['admin-library', '', null] }, feedback: null, workJournalLog: null }]
+  }
   if (workspace === 'library') {
     return [
       { accessScope: 'public' },

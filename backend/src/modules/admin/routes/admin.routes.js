@@ -1,4 +1,6 @@
 import { maintenanceRouter, libraryRouter, trashListHandler } from '#modules/media/routes/mediaManagement.routes.js'
+import { appendBuiltinFolders, queryMediaCatalog } from '#modules/media/services/builtinMedia.service.js'
+import { readBuiltin } from '#modules/media/services/builtinCatalog.service.js'
 import { getResourceStorageAreas } from '#modules/media/services/resourceStorage.service.js'
 import { articleRevisionRouter } from '#modules/content/routes/articleRevision.routes.js'
 import fs from 'node:fs'
@@ -14,7 +16,7 @@ import { batchDeleteAdminUsers, batchReviewComments, batchUpdateUserRoles, batch
 import { createPasswordResetLink, deletePasswordResetRecord, listPasswordResetRecords, resetPasswordDirectly, revokePasswordResetLink } from '#modules/passwordReset/services/passwordReset.service.js'
 import { directPasswordResetSchema, passwordResetCredentialSchema, passwordResetLinkCreateSchema } from '#modules/passwordReset/validators/passwordReset.validator.js'
 import { createMediaCategory, deleteMediaCategory, listMediaCategories, updateMediaCategory } from '#modules/media/services/mediaCategory.service.js'
-import { batchDeleteMedia, batchPermanentDeleteMedia, batchRestoreMedia, deleteMedia, emptyMediaTrash, getMediaContent, getMediaDeleteRisk, getMediaReferences, getMediaStatistics, getUploadSubdir, listMedia, moveMediaCategories, moveMediaCategory, permanentDeleteMedia, renameMedia, restoreMedia } from '#modules/media/services/media.service.js'
+import { batchDeleteMedia, batchPermanentDeleteMedia, batchRestoreMedia, deleteMedia, emptyMediaTrash, getMediaContent, getMediaDeleteRisk, getMediaReferences, getUploadSubdir, moveMediaCategories, moveMediaCategory, permanentDeleteMedia, renameMedia, restoreMedia } from '#modules/media/services/media.service.js'
 import { getMediaStorageUsage, invalidateMediaStorageUsageCache } from '#modules/media/services/mediaStorage.service.js'
 import { clearMediaThumbnailCache, getMediaThumbnailCacheOverview } from '#modules/media/services/mediaThumbnail.service.js'
 import { attachMediaVaultAccess, changeMediaVaultPassword, getMediaVaultStatus, lockMediaVault, setupMediaVault, unlockMediaVault } from '#modules/media/services/mediaVault.service.js'
@@ -716,12 +718,33 @@ adminRouter.get('/monitor/overview', asyncHandler(async (req, res) => {
   res.json(ok(await getMonitorOverview()))
 }))
 
+// 内置编号不进入 MongoDB，前端也不能借用上传、移动和批量操作写入内置目录。
+adminRouter.use('/media', (req, res, next) => {
+  if (['GET', 'HEAD'].includes(req.method)) return next()
+  const ids = [req.body?.categoryId, req.body?.parentId, ...(Array.isArray(req.body?.ids) ? req.body.ids : [])]
+  if (/^\/(?:categories\/)?builtins?(?::|%3a|\/|$)/i.test(req.path) || ids.some(id => /^builtin(?::|$)/.test(String(id)))) {
+    return res.status(403).json({ success: false, code: 'BUILTIN_READONLY', message: '内置资源由项目发布维护，仅供查看' })
+  }
+  next()
+})
+
+adminRouter.get('/media/builtins/:id', asyncHandler(async (req, res) => {
+  const download = req.query.download === '1'
+  const { bytes, filename, mimeType } = await readBuiltin(req.params.id, download, req.query.v)
+  res.set({
+    'Content-Type': mimeType, 'Content-Disposition': (download ? 'attachment' : 'inline') + '; filename="' + filename + '"',
+    'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+  })
+  res.send(bytes)
+}))
+
 adminRouter.get('/media', asyncHandler(async (req, res) => {
-  res.json(ok(await listMedia({ ...req.query, actor: req.user })))
+  res.json(ok(await queryMediaCatalog({ ...req.query, actor: req.user })))
 }))
 
 adminRouter.get('/media/statistics', asyncHandler(async (req, res) => {
-  res.json(ok(await getMediaStatistics({ ...req.query, actor: req.user })))
+  res.json(ok(await queryMediaCatalog({ ...req.query, actor: req.user }, true)))
 }))
 
 // 媒体管理员只需读取上传约束，不应为初始化页面请求超级管理员的完整系统设置。
@@ -752,7 +775,8 @@ adminRouter.delete('/media/thumbnail-cache/all', requireSuperAdmin, asyncHandler
 adminRouter.get('/media/trash', trashListHandler)
 
 adminRouter.get('/media/categories', asyncHandler(async (req, res) => {
-  res.json(ok(await listMediaCategories(req.user, { scope: req.query.scope, workspace: req.query.workspace })))
+  const categories = await listMediaCategories(req.user, { scope: req.query.scope, workspace: req.query.workspace })
+  res.json(ok(req.query.includeBuiltins === 'true' ? await appendBuiltinFolders(categories) : categories))
 }))
 
 adminRouter.get('/media-vault/status', asyncHandler(async (req, res) => {
