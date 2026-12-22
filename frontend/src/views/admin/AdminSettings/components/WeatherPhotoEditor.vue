@@ -170,7 +170,8 @@ function accept() {
 .crop img { width: 100%; height: 100%; display: block; object-fit: cover; pointer-events: none; }
 .fields, .ranges { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 16px; }
 .ranges { grid-template-columns: repeat(3,minmax(0,1fr)); }
-label { display: grid; gap: 4px; min-width: 0; font-size: 13px; }
+/* 取景按钮的根节点也是 label，仅为编辑表单的直属字段设置网格。 */
+.editor > label, .fields > label, .ranges > label { display: grid; gap: 4px; min-width: 0; font-size: 13px; }
 small { color: var(--console-text-secondary); overflow-wrap: anywhere; }
 .coordinates > * { flex: 1 1 75px; }
 @media (max-width: 600px) { .fields { grid-template-columns: minmax(0,1fr); } }

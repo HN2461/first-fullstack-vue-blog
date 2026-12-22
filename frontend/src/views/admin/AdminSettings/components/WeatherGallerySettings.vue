@@ -174,7 +174,14 @@ async function save() {
 <style scoped>
 .heading, .source, .source-search { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .gallery-tabs { min-height: 0; flex: 1 1 auto; }
-.gallery-tabs :deep(.ant-tabs-content-holder) { overflow-y: auto; overscroll-behavior: contain; }
+.gallery-tabs :deep(.ant-tabs-content-holder) {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  padding: 2px 8px 4px 2px;
+}
 .source-search > :first-child { flex: 1 1 200px; }
 .source { padding-block: 12px; border-bottom: 1px solid var(--console-border); }
 p { margin: 14px 0 6px; font-size: 13px; color: var(--console-text-secondary); }
