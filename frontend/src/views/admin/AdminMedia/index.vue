@@ -221,6 +221,7 @@
           <!-- 引用状态 -->
           <template v-else-if="column.key === 'resourceState'">
             <div>{{ resourceSceneOptions.find((item) => item.value === record.scene)?.label || '历史资源' }}</div>
+            <a-tag v-if="record.accessScope === 'private'" :bordered="false" color="gold">私有</a-tag>
             <a-tag :bordered="false">{{ resourceLifecycleOptions.find((item) => item.value === record.lifecycleStatus)?.label || '已保留' }}</a-tag>
           </template>
 

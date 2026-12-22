@@ -15,7 +15,7 @@ import { saveResourceBindings } from '#modules/media/services/resourceBinding.se
 import { cleanupPendingResources } from '#modules/media/services/resourceLifecycle.service.js'
 import { reconcileResources } from '#modules/media/services/resourceMigration.service.js'
 import { removeDiscussionResources } from '#modules/discussion/services/discussionAttachment.service.js'
-import { resolveResourcePath } from '#modules/media/services/resourceStorage.service.js'
+import { resolveResourcePath, planResourceRelocation } from '#modules/media/services/resourceStorage.service.js'
 import { getResourceStorageAreas } from '#modules/media/services/resourceStorage.service.js'
 import { attachMediaReferenceSummaries, getMediaReferenceDetail } from '#modules/media/services/mediaReference.service.js'
 import { MediaCategory } from '#modules/media/models/MediaCategory.js'
@@ -42,6 +42,24 @@ describe('统一文件管理', () => {
   afterAll(disconnectTestDatabase)
 
   const image = () => ({ buffer: jpegFixture, originalname: '照片.jpg', mimetype: 'image/jpeg', size: jpegFixture.length })
+
+  it('历史公开文件转入私有归档后原地址失效，只有超级管理员能读取，撤销时恢复原件', async () => {
+    const media = await createResource(image(), owner, { scene: 'admin-library', retained: true })
+    const legacy = path.join(resolveUploadRoot(), 'legacy-photo.jpg')
+    await fs.rename(media.storagePath, legacy)
+    const move = await planResourceRelocation({ storagePath: legacy }, 'private')
+    await request(app).get('/uploads/legacy-photo.jpg').expect(200)
+    await move.move()
+    expect(move.fields.storageKey).toMatch(/^private\/resources\/admin-library\//)
+    await Media.updateOne({ _id: media._id }, { $set: { ...move.fields, accessScope: 'private' } })
+    await request(app).get('/uploads/legacy-photo.jpg').expect(404)
+    await request(app).get(media.url).expect(401)
+    await request(app).get(media.url).set('Authorization', `Bearer ${otherToken}`).expect(403)
+    const result = await request(app).get(media.url).set('Authorization', `Bearer ${token}`).expect(200)
+    expect(result.body).toEqual(jpegFixture)
+    await move.undo()
+    expect(await fs.readFile(legacy)).toEqual(jpegFixture)
+  })
 
   it('清理候选生成后移入回收站的资源不能被清理，主动恢复后转为保留', async () => {
     const media = await createResource(image(), owner, { scene: 'article-cover' })

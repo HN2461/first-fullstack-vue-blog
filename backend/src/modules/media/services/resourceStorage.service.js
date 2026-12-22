@@ -117,16 +117,17 @@ export async function removeResourceFile(media) {
 }
 
 /**
- * 为普通素材和密码箱之间的切换预检原件，并生成可逆的同盘移动操作。
+ * 为授权后的范围变更预检原件，并生成可逆的同盘移动操作。私人归档与密码箱物理分开。
  * @param {object} media 已核实归属、用途和访问范围的资源。
- * @param {'vault'|'public'} scope 目标访问范围。
+ * @param {'vault'|'public'|'private'} scope 目标访问范围，private 仅供显式确认的历史归档。
  * @returns {Promise<object>} 新存储字段、移动与撤销函数，预检阶段不移动文件。
  * @throws {Error} 原件不可用、路径无效或文件系统拒绝移动时抛出。
  */
 export async function planResourceRelocation(media, scope) {
+  if (!['public', 'private', 'vault'].includes(scope)) throw resourceError(400, 'RESOURCE_SCOPE_INVALID', '未知的目标访问范围')
   const source = await resolveResourcePath(media)
   const vault = scope === 'vault'
-  const area = getResourceStorageAreas().find((entry) => entry.key === (vault ? 'private' : 'public'))
+  const area = getResourceStorageAreas().find((entry) => entry.key === (scope === 'public' ? 'public' : 'private'))
   const month = getBusinessDate().slice(0, 7).replace('-', '/')
   // 每次迁移使用新的随机存储名，历史文件即使同名也不会相互覆盖，显示名保持不变。
   const filename = randomUUID() + path.extname(source)

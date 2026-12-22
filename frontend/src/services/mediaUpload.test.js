@@ -24,6 +24,7 @@ describe('media upload transport', () => {
     http.put.mockResolvedValueOnce(session(6))
     const progress = vi.fn()
     expect(await uploadMediaFile(new File(['abcdef'], 'a.txt'), { uploadId: 'task-1' }, { onProgress: progress })).toEqual({ id: 'media-1' })
+    expect(http.post.mock.calls[0][1].category).toBe('')
     expect(http.put).toHaveBeenCalledTimes(1)
     const [, chunk, config] = http.put.mock.calls[0]
     expect(await chunk.text()).toBe('def')

@@ -48,7 +48,8 @@ const modalBodyStyle = { maxHeight: '68vh', overflow: 'hidden', display: 'grid',
 async function loadMedia() {
   loading.value = true
   try {
-    const result = await listAdminMedia({ page: page.value, pageSize, kind: 'image', keyword: keyword.value || undefined })
+    // 登录页需要匿名读取，不能让受保护的照片出现在找回账号的二维码候选中。
+    const result = await listAdminMedia({ page: page.value, pageSize, kind: 'image', accessScope: 'public', keyword: keyword.value || undefined })
     items.value = result.items || []
     total.value = result.total || 0
   } catch (error) {

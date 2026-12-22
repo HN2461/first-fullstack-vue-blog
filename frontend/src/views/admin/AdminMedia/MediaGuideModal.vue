@@ -293,7 +293,6 @@
         <section class="media-guide__section">
           <h3>系统分类</h3>
           <dl class="media-guide__definitions">
-            <div><dt>默认素材</dt><dd>保留原有素材的历史系统分类；新素材未指定个人分类时进入本人的“未分类”。</dd></div>
             <div><dt>文章封面</dt><dd>文章列表和详情页封面字段使用的图片，不属于正文图片。</dd></div>
             <div><dt>文章正文图片</dt><dd>文章保存后仍被 Markdown 正文引用的图片；编辑器会在保存时将命中的临时图片自动转入该分类。</dd></div>
             <div><dt>文章正文临时图片</dt><dd>编辑器刚插入、尚未保存绑定的图片。是否自动清理由保留状态和引用共同决定，不能只按分类名称判断。</dd></div>

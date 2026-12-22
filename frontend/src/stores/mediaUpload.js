@@ -18,8 +18,8 @@ export const useMediaUploadStore = defineStore('mediaUpload', () => {
   const rules = ref({ maxFiles: 5, maxFileSizeMB: 20, allowedExtensions: [] })
   const categoryOptions = ref([])
   const categoryId = ref(undefined)
-  const categoryName = ref('默认素材')
-  const categoryLabel = ref('默认素材')
+  const categoryName = ref('')
+  const categoryLabel = ref('未分类')
   const errorMessage = ref('')
   const state = ref('idle')
   const completedVersion = ref(0)
@@ -46,8 +46,8 @@ export const useMediaUploadStore = defineStore('mediaUpload', () => {
     if (started.value) return
     categoryId.value = id
     const option = categoryOptions.value.find((item) => item.value === id)
-    categoryName.value = option?.name || '默认素材'
-    categoryLabel.value = option?.label || option?.name || '默认素材'
+    categoryName.value = option?.name || ''
+    categoryLabel.value = option?.label || option?.name || '未分类'
   }
 
   /**
@@ -65,7 +65,7 @@ export const useMediaUploadStore = defineStore('mediaUpload', () => {
       if (options.rules) rules.value = { ...options.rules }
       if (options.categoryOptions) categoryOptions.value = options.categoryOptions.map((option) => ({ ...option }))
       ownerId.value = options.ownerId || ownerId.value
-      const id = options.categoryId || categoryId.value || categoryOptions.value.find((option) => option.name === '默认素材')?.value
+      const id = options.categoryId || categoryId.value
       updateCategory(id)
     }
     modalOpen.value = true
@@ -261,8 +261,8 @@ export const useMediaUploadStore = defineStore('mediaUpload', () => {
     errorMessage.value = ''
     categoryOptions.value = []
     categoryId.value = undefined
-    categoryName.value = '默认素材'
-    categoryLabel.value = '默认素材'
+    categoryName.value = ''
+    categoryLabel.value = '未分类'
     refreshProgress()
   }
 

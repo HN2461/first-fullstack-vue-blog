@@ -26,7 +26,7 @@ import { getMediaThumbnailFile, removeMediaThumbnail } from './mediaThumbnail.se
 
 function normalizeMediaCategory(value) {
   const category = String(value || '').trim()
-  return category || '默认素材'
+  return category || '未分类'
 }
 
 function canManageAllMedia(actor) {

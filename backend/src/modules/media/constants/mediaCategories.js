@@ -6,11 +6,6 @@ export const SYSTEM_MEDIA_CATEGORIES = Object.freeze([
   { name: '首页展览图片', description: '首页展示作品及作品链接封面', sortOrder: 13 },
   { name: '天气背景图片', description: '工作台天气横条和预报详情使用的风景照片', sortOrder: 14 },
   {
-    name: '默认素材',
-    description: '系统默认资源分类',
-    sortOrder: 0
-  },
-  {
     name: '文章封面',
     description: '文章封面专用资源分类',
     sortOrder: 1
@@ -59,5 +54,6 @@ export const SYSTEM_MEDIA_CATEGORIES = Object.freeze([
  * @throws {Error} 不执行外部操作，未知名称返回false。
  */
 export function isSystemMediaCategory(name) {
-  return SYSTEM_MEDIA_CATEGORIES.some((item) => item.name === name)
+  // 旧站点可能尚未迁移。保留旧名的只读保护，避免与个人同名目录混淆，但不再自动创建该目录。
+  return name === '默认素材' || SYSTEM_MEDIA_CATEGORIES.some((item) => item.name === name)
 }

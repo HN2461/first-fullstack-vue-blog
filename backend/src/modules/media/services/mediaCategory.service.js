@@ -294,7 +294,7 @@ export async function listMediaCategories(actor, options = {}) {
       $group: {
         _id: {
           categoryId: '$categoryId',
-          name: { $ifNull: ['$category', '默认素材'] },
+          name: { $ifNull: ['$category', '未分类'] },
           owner: '$uploader'
         },
         count: { $sum: 1 }

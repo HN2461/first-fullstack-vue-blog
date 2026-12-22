@@ -55,7 +55,7 @@
               <StarFilled v-if="personal?.byId.value.get(record.id)?.favorite" aria-label="已收藏" style="color: var(--accent-color)" />
               {{ record.originalName }}
             </strong>
-            <span>{{ formatFileSize(record.size) }} · {{ getFileClassLabel(record.fileClass) }}</span>
+            <span>{{ formatFileSize(record.size) }} · {{ getFileClassLabel(record.fileClass) }}{{ record.accessScope === 'private' ? ' · 私有' : '' }}</span>
             <a-badge
               :status="record.usage?.referenceCount > 0 ? 'success' : 'warning'"
               :text="`${record.usage?.usageStatusLabel || '待扫描'} · ${record.usage?.referenceCount || 0}`"

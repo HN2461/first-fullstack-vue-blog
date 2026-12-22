@@ -159,7 +159,8 @@ describe('media access scope', () => {
     const legacy = await createMedia(mediaManager, 'legacy.txt')
     const image = await createMedia(superAdmin, 'article.txt')
     await request(app).get('/api/admin/media/categories').set('Authorization', `Bearer ${superToken}`).expect(200)
-    const category = await MediaCategory.findOne({ name: '默认素材', system: true })
+    // 模拟尚未完成专项迁移的旧站点，继续核对跨账号库存及历史无编号的文件。
+    const category = await MediaCategory.create({ name: '默认素材', system: true })
     await Media.updateMany({ _id: { $in: [first._id, second._id] } }, { $set: { scene: 'admin-library', categoryId: category._id } })
     await Media.updateOne({ _id: image._id }, { $set: { scene: 'article-content', categoryId: category._id } })
     const categories = async (workspace, token = superToken) => (await request(app).get('/api/admin/media/categories')
@@ -394,8 +395,9 @@ describe('media access scope', () => {
 
     expect(firstList.body.data).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: firstCategory.body.data.id, name: '项目资料' }),
-      expect.objectContaining({ name: '默认素材', system: true })
+      expect.objectContaining({ name: '用户头像', system: true })
     ]))
+    expect(firstList.body.data.some((item) => item.name === '默认素材')).toBe(false)
     expect(firstList.body.data.some((item) => item.id === secondCategory.body.data.id)).toBe(false)
     expect(secondList.body.data.some((item) => item.id === firstCategory.body.data.id)).toBe(false)
 

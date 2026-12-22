@@ -41,6 +41,8 @@ mediaDownloadAdminRouter.get('/content/:id', asyncHandler(async (req, res) => {
 mediaDownloadAdminRouter.get('/thumbnail/:id', asyncHandler(async (req, res) => {
   const id = parseMediaPayload(mediaIdSchema, req.params.id)
   const thumbnail = await getMediaThumbnail(id, req.user, req.query.quality === 'high')
+  // 切换目录或视图时浏览器可能已取消请求，避免为关闭的响应再打开缩略图文件流。
+  if (res.destroyed || res.writableEnded) return
   res.set({
     'Content-Type': 'image/webp',
     'Content-Length': String(thumbnail.size),

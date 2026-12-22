@@ -74,7 +74,8 @@ export async function uploadMediaFile(file, task, options = {}) {
   const create = () => http.post(BASE_PATH, {
     uploadId: task.uploadId, name: file.name, size: file.size,
     mimeType: file.type || 'application/octet-stream', lastModified: file.lastModified || 0,
-    category: options.category || '默认素材',
+    // 未选目录时由服务端按账号定位顶层“未分类”，避免命中同名子目录。
+    category: options.category || '',
     ...(options.categoryId ? { categoryId: options.categoryId } : {})
   }, config)
 
