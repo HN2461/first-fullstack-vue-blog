@@ -534,7 +534,8 @@ button.media-folder-browser__crumb:hover {
 
 .media-folder-browser__folder-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  flex: 0 0 auto;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
   gap: 12px;
 }
 
@@ -751,24 +752,7 @@ button.media-folder-browser__crumb:hover {
   }
 
   .media-folder-browser__folder-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-  }
-
-  .media-folder-card {
-    min-height: 100px;
-    padding: 12px;
-  }
-
-  .media-folder-card__icon {
-    width: 32px;
-    height: 32px;
-    flex-basis: 32px;
-    font-size: 17px;
-  }
-
-  .media-folder-card__arrow {
-    display: none;
   }
 
   .media-folder-browser__selection-heading {
@@ -797,10 +781,5 @@ button.media-folder-browser__crumb:hover {
     width: 34px;
     padding-inline: 0;
   }
-
-  .media-folder-browser__folder-grid {
-    grid-template-columns: 1fr;
-  }
-
 }
 </style>
