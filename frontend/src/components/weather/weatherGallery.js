@@ -4,18 +4,18 @@ const assets = import.meta.glob('../../assets/weather/*.webp', { eager: true, im
 const photos = Object.fromEntries(Object.entries(assets).map(([path, url]) => [path.split('/').at(-1).slice(0, -5), url]))
 
 export const sceneryGroups = {
-  sun: ['jiuzhai', 'fairy-lake', 'tea-house'],
-  partly: ['longevity-hill', 'hangzhou', 'tiger-hill'],
-  cloud: ['west-lake', 'valley', 'mist'],
-  fog: ['palace', 'mist', 'cloud-sea'],
-  rain: ['canal', 'west-lake', 'valley'],
-  storm: ['mist', 'canal', 'cloud-sea'],
-  snow: ['rime', 'gongga', 'cloud-sea'],
-  dusk: ['kunming-lake', 'east-lake', 'summer-palace', 'pujiang'],
-  night: ['bund', 'bridge', 'oriental-pearl'],
-  'night-cloud': ['oriental-pearl', 'leifeng', 'bridge'],
-  'night-rain': ['bridge', 'oriental-pearl', 'bund'],
-  'night-snow': ['ice', 'rime', 'gongga']
+  sun: ['jiuzhai', 'fairy-lake', 'tea-house', 'cable', 'greenfield', 'wuzhi', 'yalong', 'pearlshoal'],
+  partly: ['longevity-hill', 'hangzhou', 'tiger-hill', 'wanfields', 'rivercity', 'xichong', 'willow', 'turquoise', 'emeipavilion'],
+  cloud: ['west-lake', 'valley', 'mist', 'seabridge', 'saikung', 'abavalley', 'highvalley', 'haihe'],
+  fog: ['palace', 'mist', 'cloud-sea', 'wanmist', 'qutang', 'hazycity', 'foggycape', 'autumnridge'],
+  rain: ['canal', 'west-lake', 'valley', 'qutang', 'seabridge', 'rainbay', 'abavalley', 'huanglong'],
+  storm: ['mist', 'canal', 'cloud-sea', 'rainbay', 'highvalley', 'denaliclouds'],
+  snow: ['rime', 'gongga', 'cloud-sea', 'icecastle', 'frozenlake', 'shroudedpeak', 'rockies'],
+  dusk: ['kunming-lake', 'east-lake', 'summer-palace', 'pujiang', 'marbleboat', 'lakeglow', 'shenzhentwilight', 'rosebay', 'quietsea', 'cangxi'],
+  night: ['bund', 'bridge', 'oriental-pearl', 'shenzhenlights', 'lighttrails', 'tianjineye'],
+  'night-cloud': ['oriental-pearl', 'leifeng', 'bridge', 'baybridge', 'xichong', 'central', 'denaliclouds'],
+  'night-rain': ['bridge', 'oriental-pearl', 'bund', 'baybridge', 'lighttrails', 'central', 'tianjineye'],
+  'night-snow': ['ice', 'rime', 'gongga', 'icecastle', 'frozenlake', 'shroudedpeak', 'moonpeak']
 }
 
 export const labels = {
@@ -43,8 +43,8 @@ export function emptyPhoto(id) {
 // 原始出处和文件属性只与内置文件关联，替换图片时不自动沿用原摄影作品的署名。
 const originals = builtins.map(item => ({
   ...emptyPhoto(item.id), ...item, imageUrl: photos[item.id], filename: item.id + '.webp',
-  category: /山|湖|林|谷|池|云雾|九寨沟/.test(item.title) ? '自然山水' : '人文景观',
-  license: 'CC0 / 公有领域', reflection: ['jiuzhai', 'bridge', 'bund'].includes(item.id)
+  category: item.category || (/山|湖|林|谷|池|云雾|九寨沟/.test(item.title) ? '自然山水' : '人文景观'),
+  license: 'CC0 / 公有领域', reflection: ['jiuzhai', 'bridge', 'bund', 'lakeglow', 'baybridge', 'yalong', 'xichong', 'quietsea', 'tianjineye'].includes(item.id)
 }))
 export const builtinPhotos = new Map(originals.map(row => [row.id, row]))
 

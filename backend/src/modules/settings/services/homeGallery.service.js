@@ -22,7 +22,7 @@ async function addImageUrls(works, publicOnly) {
 
 /**
  * 读取后台首页作品设置，补充当前有效的图片预览地址。
- * @returns {Promise<object>} 所有候选作品及收藏、时段设置，首次使用默认随机轮播四件内置作品。
+ * @returns {Promise<object>} 所有候选作品及收藏、时段设置，首次使用默认轮播清单。
  * @throws {Error} 数据库读取失败时交由接口处理。
  */
 export async function getHomeGallery() {

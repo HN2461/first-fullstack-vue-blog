@@ -4,6 +4,7 @@ import { createPinia } from 'pinia'
 import { routeLocationKey, routerKey } from 'vue-router'
 import Antd, { message } from 'ant-design-vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { builtinPhotos, emptyPhoto, galleryFrom, galleryPayload } from '@/components/weather/weatherGallery'
 import WeatherGallerySettings from './WeatherGallerySettings.vue'
 import http from '@/services/http'
 
@@ -45,9 +46,9 @@ describe('管理工作台风景', { timeout: 30000 }, () => {
     button('管理风景与展示').click()
     await vi.waitFor(() => expect(tab('风景图库')).toBeTruthy())
     tab('风景图库').click()
-    await vi.waitFor(() => expect(document.querySelectorAll('.grid article')).toHaveLength(23))
+    await vi.waitFor(() => expect(document.querySelectorAll('.grid article')).toHaveLength(builtinPhotos.size))
     const input = document.querySelector('input[aria-label="搜索风景"]')
-    input.value = '贡嘎'
+    input.value = 'gongga.webp'
     input.dispatchEvent(new Event('input', { bubbles: true }))
     await nextTick()
     expect(document.querySelectorAll('.grid article')).toHaveLength(1)
@@ -63,6 +64,26 @@ describe('管理工作台风景', { timeout: 30000 }, () => {
     expect(data.works[0]).not.toHaveProperty('imageUrl')
     button('保存背景配置').click()
     await vi.waitFor(() => expect(message.success).toHaveBeenCalledOnce())
+  })
+
+  it.each([99, 100])('保留全部内置图及 %i 张自定义风景时按剩余容量开放收录', async count => {
+    const gallery = galleryPayload(galleryFrom())
+    gallery.works.push(...Array.from({ length: count }, (_, i) => ({
+      ...emptyPhoto('photo-' + i), title: '自定义风景' + i, imageMediaId: 'a'.repeat(24)
+    })))
+    http.get.mockResolvedValueOnce({ ...gallery, configured: true })
+    const warning = vi.spyOn(message, 'warning').mockImplementation(() => {})
+    mount()
+    button('管理风景与展示').click()
+    await vi.waitFor(() => expect(tab('图片来源')).toBeTruthy())
+    tab('图片来源').click()
+    await vi.waitFor(() => expect(button('收录图片')).toBeTruthy())
+    button('收录图片').click()
+    if (count === 100) {
+      expect(warning).toHaveBeenCalledWith('图库已满，请先移除不再使用的风景')
+    } else {
+      await vi.waitFor(() => expect(document.querySelector('.editor')).toBeTruthy())
+    }
   })
 
   it('工作台直达目标照片，取景编辑保存时保留同图多组匹配', async () => {

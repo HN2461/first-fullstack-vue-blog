@@ -1,8 +1,9 @@
 import request from 'supertest'
 import { beforeAll, beforeEach, afterAll, describe, it, expect } from 'vitest'
 import { createApp } from '../src/app.js'
-import { WEATHER_GROUPS } from '#modules/settings/constants/weatherGallery.js'
-import { weatherGallerySchema } from '#modules/settings/validators/weatherGallery.validator.js'
+import { WEATHER_BUILTINS, WEATHER_GROUPS } from '#modules/settings/constants/weatherGallery.js'
+import { personalScenerySchema, weatherGallerySchema } from '#modules/settings/validators/weatherGallery.validator.js'
+import { weatherAdditions } from '../src/scripts/expandBuiltinGalleries.js'
 import { updateSettings } from '#modules/settings/services/setting.service.js'
 import { User } from '#modules/user/models/User.js'
 import { Media } from '#modules/media/models/Media.js'
@@ -26,6 +27,43 @@ const playback = {
 const work = { id: 'jiuzhai', title: '九寨沟', imageMediaId: '', enabled: true, reflection: true, desktop: crop, mobile: crop, dialog: crop, notes: '仅后台' }
 const groups = Object.fromEntries(WEATHER_GROUPS.map(key => [key, ['jiuzhai']]))
 const config = { playback, works: [work], groups }
+
+it('旧天气图库只在分组保持默认时追加，保留原照片设置，不复活停用、替换或移除的内容', () => {
+  const works = WEATHER_BUILTINS.map(id => ({ ...work, id }))
+  const defaults = { ...config, works, groups: { ...groups, sun: ['jiuzhai', 'yalong'] } }
+  const old = { ...config, works: works.slice(0, 23), playback: { ...playback, stay: 42 } }
+  const original = structuredClone(old)
+  const delta = weatherAdditions(old, defaults)
+  expect(delta.works.map(row => row.id)).toEqual(WEATHER_BUILTINS.slice(23))
+  expect(delta.groups.sun).toEqual(['yalong'])
+  expect(old).toEqual(original)
+  expect(weatherAdditions(defaults, defaults)).toBeNull()
+  expect(weatherAdditions({ ...old, groups: { ...groups, rain: [] } }, defaults)).toBeNull()
+  expect(weatherAdditions({ ...old, works: old.works.slice(1) }, defaults)).toBeNull()
+  for (const change of [{ enabled: false }, { imageMediaId: 'a'.repeat(24) }]) {
+    const edited = old.works.map((row, index) => index ? row : { ...row, ...change })
+    expect(weatherAdditions({ ...old, works: edited }, defaults)).toBeNull()
+  }
+})
+
+it('天气图库扩容后可再收录 100 张自定义风景，分组、选播和个人偏好均支持全选', () => {
+  expect(WEATHER_BUILTINS.length).toBeGreaterThanOrEqual(53)
+  const custom = Array.from({ length: 100 }, (_, i) => ({
+    ...work, id: 'photo-' + i, imageMediaId: 'a'.repeat(24)
+  }))
+  const works = [...WEATHER_BUILTINS.map(id => ({ ...work, id })), ...custom]
+  const ids = works.map(row => row.id)
+  const gallery = {
+    works, groups: { ...groups, sun: ids },
+    playback: { ...playback, mode: 'selected', selectedIds: ids }
+  }
+  expect(weatherGallerySchema.safeParse(gallery).success).toBe(true)
+  const extra = { ...custom[0], id: 'photo-extra' }
+  expect(weatherGallerySchema.safeParse({ ...gallery, works: [...works, extra] }).success).toBe(false)
+  const personal = { custom: true, playback: gallery.playback, liked: ids, hidden: [] }
+  expect(personalScenerySchema.safeParse(personal).success).toBe(true)
+  expect(personalScenerySchema.safeParse({ ...personal, liked: [...ids, extra.id] }).success).toBe(false)
+})
 
 describe('天气风景库与个人偏好', () => {
   const app = createApp()

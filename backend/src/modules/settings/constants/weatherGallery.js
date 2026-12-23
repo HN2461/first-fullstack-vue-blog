@@ -5,7 +5,13 @@ export const WEATHER_GALLERY_BINDING = { targetType: 'weather-gallery', targetId
 export const WEATHER_BUILTINS = [
   'west-lake', 'hangzhou', 'leifeng', 'cloud-sea', 'mist', 'jiuzhai', 'gongga', 'fairy-lake',
   'canal', 'kunming-lake', 'summer-palace', 'longevity-hill', 'palace', 'east-lake', 'bridge',
-  'ice', 'rime', 'pujiang', 'oriental-pearl', 'bund', 'tea-house', 'valley', 'tiger-hill'
+  'ice', 'rime', 'pujiang', 'oriental-pearl', 'bund', 'tea-house', 'valley', 'tiger-hill',
+  'wanfields', 'wanmist', 'marbleboat', 'lakeglow', 'rivercity', 'qutang', 'cable',
+  'shenzhentwilight', 'hazycity', 'baybridge', 'shenzhenlights', 'xichong', 'seabridge', 'greenfield',
+  'wuzhi', 'yalong', 'rosebay', 'icecastle', 'lighttrails', 'saikung', 'central',
+  'foggycape', 'rainbay', 'quietsea', 'willow', 'autumnridge', 'abavalley', 'cangxi',
+  'turquoise', 'highvalley', 'pearlshoal', 'huanglong', 'emeipavilion', 'haihe', 'tianjineye',
+  'frozenlake', 'shroudedpeak', 'rockies', 'denaliclouds', 'moonpeak'
 ]
 export const WEATHER_GROUPS = [
   'sun', 'partly', 'cloud', 'fog', 'rain', 'storm', 'snow', 'dusk', 'night', 'night-cloud', 'night-rain', 'night-snow'

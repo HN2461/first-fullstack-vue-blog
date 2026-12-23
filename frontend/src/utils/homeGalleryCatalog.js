@@ -14,6 +14,22 @@ function landscape(sceneKey, title, category, layout = sceneKey) {
   }
 }
 
+// 夜空和远景沿用全屏版式。主体靠近边缘的摄影和馆藏保留完整画幅，不加载动画模块。
+function photograph(name, title, category, source, layout = 'orbit') {
+  return {
+    id: 'builtin-' + name, title, category, layout, kind: 'image', imageUrl: '/home-gallery/' + name + '.webp',
+    credit: 'Good Free Photos · CC0', sourceUrl: 'https://www.goodfreephotos.com/' + source
+  }
+}
+
+function painting(name, title, artist, accession) {
+  return {
+    id: 'builtin-' + name, title, category: '名画', layout: 'museum', kind: 'image',
+    imageUrl: '/home-gallery/' + name + '.webp', credit: artist + ' · 克利夫兰艺术博物馆 ' + accession + ' · CC0',
+    sourceUrl: 'https://www.clevelandart.org/art/' + accession
+  }
+}
+
 export const BUILTIN_HOME_WORKS = [
   {
     id: 'builtin-wave', title: '议会大厦大火', category: '名画', layout: 'museum',
@@ -59,7 +75,33 @@ export const BUILTIN_HOME_WORKS = [
     imageUrl: '/home-gallery/meadow.webp', videoUrl: '/home-gallery/meadow.webm?v=2',
     credit: '《Big Buck Bunny》无声节选 · © 2008, Blender Foundation / www.bigbuckbunny.org',
     sourceUrl: 'https://peach.blender.org/about/', licenseUrl: 'https://creativecommons.org/licenses/by/3.0/'
-  }
+  },
+  photograph('milkyway', '群山之上是银河', '星空',
+    'astrophotography/bright-stars-in-the-sky-over-the-hills.jpg.php'),
+  photograph('aurora', '松林极光', '极地',
+    'united-states/alaska/denali-national-park/aurora-borealis-denali-national-park-alaska.jpg.php'),
+  photograph('starlane', '星河公路', '旅行',
+    'astrophotography/milky-way-stars-over-the-lighted-highway.jpg.php'),
+  photograph('stonearch', '岩拱下的星夜', '地质',
+    'astrophotography/milky-way-galaxy-in-astrophotography-across-the-sky.jpg.php'),
+  photograph('squall', '暴雨将至', '气象',
+    'weather/landscape-with-storm-clouds-in-the-sky.jpg.php', 'folio'),
+  photograph('ferry', '暮色里的渡轮', '城市',
+    'china/hong-kong/sun-setting-behind-skyscrapers-in-hong-kong.jpg.php', 'folio'),
+  photograph('canoes', '冰湖岸边的独木舟', '湖泊',
+    'canada/alberta/banff-national-park/canoes-on-lake-with-mountains-in-the-scenic-background-in-banff-national-park-alberta-canada.jpg.php', 'folio'),
+  photograph('mirrorpeak', '秋水映雪峰', '山川',
+    'united-states/alaska/denali-national-park/landscape-and-reflection-of-denali-denali-national-park-alaska.jpg.php', 'folio'),
+  photograph('sundown', '落日在帆间', '海岸',
+    'china/hainan/sanya/sunset-on-the-beach-with-boat.jpg.php'),
+  photograph('alpine', '穿过落基山', '森林',
+    'canada/alberta/banff-national-park/beautiful-scenic-roadway-through-the-mountains-in-banff-national-park-alberta-canada.jpg.php', 'folio'),
+  painting('waterlilies', '睡莲（百子莲）', '克洛德·莫奈', '1960.81'),
+  painting('redfuji', '富岳三十六景·凯风快晴', '葛饰北斋', '1930.189'),
+  painting('victoire', '圣维克多山', '保罗·塞尚', '1958.21'),
+  painting('vases', '瓶中玫瑰', '皮埃尔-奥古斯特·雷诺阿', '1941.14'),
+  painting('pourville', '普维尔的退潮', '克洛德·莫奈', '1947.196'),
+  painting('antibes', '昂蒂布的园丁小屋', '克洛德·莫奈', '1916.1044')
 ]
 
 // 灵感网站由管理员主动打开，收录链接不会自动下载或转载站内作品。

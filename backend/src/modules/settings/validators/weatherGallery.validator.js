@@ -1,8 +1,10 @@
 import { z } from 'zod'
 import { WEATHER_BUILTINS, WEATHER_GROUPS } from '../constants/weatherGallery.js'
 
+// 扩充内置图库时保留原有的 100 张自定义空间，分组和个人偏好也能选中整个图库。
+const galleryLimit = WEATHER_BUILTINS.length + 100
 const id = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/, '风景编号无效')
-const ids = z.array(id).max(123).refine(rows => new Set(rows).size === rows.length, '风景列表不能重复')
+const ids = z.array(id).max(galleryLimit).refine(rows => new Set(rows).size === rows.length, '风景列表不能重复')
 const text = (length = 80) => z.string().trim().max(length).default('')
 const crop = z.object({
   x: z.number().min(0).max(100),
@@ -76,7 +78,7 @@ const photo = z.object({
 
 export const weatherGallerySchema = z.object({
   playback,
-  works: z.array(photo).max(123),
+  works: z.array(photo).max(galleryLimit),
   groups: z.object(Object.fromEntries(WEATHER_GROUPS.map(key => [key, ids]))).strict()
 }).strict().superRefine(({ works, groups, playback: rules }, ctx) => {
   const known = new Set(works.map(row => row.id))

@@ -31,7 +31,7 @@
             <a :href="site.url + encodeURIComponent(keyword.trim() || '中国风景')" target="_blank" rel="noopener noreferrer">搜索照片 ↗</a>
           </div>
           <p>选择有使用权的图片，下载后通过「收录图片」上传或从媒体资产选择，并填写原始链接、作者和许可。请逐张核实授权。</p>
-          <a href="https://www.goodfreephotos.com/china/" target="_blank" rel="noopener noreferrer">内置照片来源 · Good Free Photos ↗</a>
+          <a href="https://www.goodfreephotos.com/" target="_blank" rel="noopener noreferrer">内置照片来源 · Good Free Photos ↗</a>
         </a-tab-pane>
       </a-tabs>
       <a-alert v-if="saveError" type="error" :message="saveError" show-icon />
@@ -50,13 +50,15 @@ import { Modal, message } from 'ant-design-vue'
 import http from '@/services/http'
 import SceneryPlayback from '@/components/weather/SceneryPlayback.vue'
 import SceneryPreview from '@/components/weather/SceneryPreview.vue'
-import { galleryFrom, galleryPayload, emptyPhoto } from '@/components/weather/weatherGallery'
+import { builtinPhotos, galleryFrom, galleryPayload, emptyPhoto } from '@/components/weather/weatherGallery'
 import { galleryChanged } from '@/components/weather/useWeatherScenery'
 import WeatherLibrary from './WeatherLibrary.vue'
 import WeatherMatching from './WeatherMatching.vue'
 import WeatherPhotoEditor from './WeatherPhotoEditor.vue'
 
 const endpoint = '/api/admin/settings/weather-gallery'
+// 内置照片随版本增加，始终为自定义风景预留 100 张容量。
+const galleryLimit = builtinPhotos.size + 100
 const bodyStyle = { maxHeight: '70dvh', overflow: 'hidden', display: 'flex', flexDirection: 'column' }
 const route = useRoute()
 const router = useRouter()
@@ -126,7 +128,7 @@ function discard() {
   editing.value = null
 }
 function edit(row) {
-  if (!row && config.value.works.length >= 123) return message.warning('图库已满，请先移除不再使用的风景')
+  if (!row && config.value.works.length >= galleryLimit) return message.warning('图库已满，请先移除不再使用的风景')
   editing.value = row || emptyPhoto('photo-' + Array.from(crypto.getRandomValues(new Uint32Array(3)), n => n.toString(36)).join('-'))
 }
 function accept(row, keys) {

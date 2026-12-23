@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { loadGalleryFrames } from '../views/public/HomePage/galleryMotionFrames.js'
@@ -13,7 +14,8 @@ describe('首页作品目录与时段', () => {
     expect(films).toHaveLength(1)
     const video = new URL(films[0].videoUrl, 'https://gallery.test')
     expect(existsSync(resolve('public', video.pathname.slice(1)))).toBe(true)
-    expect(BUILTIN_HOME_WORKS).toHaveLength(36)
+    expect(BUILTIN_HOME_WORKS).toHaveLength(52)
+    expect(new Set(BUILTIN_HOME_WORKS.map(work => work.id)).size).toBe(BUILTIN_HOME_WORKS.length)
     expect(BUILTIN_HOME_WORKS.find(work => work.id === 'builtin-wave').sceneKey).toBeUndefined()
     for (const work of BUILTIN_HOME_WORKS) {
       const cover = new URL(work.imageUrl, 'https://gallery.test')
@@ -22,6 +24,21 @@ describe('首页作品目录与时段', () => {
       expect(existsSync(resolve('public', cover.pathname.slice(1)))).toBe(true)
       if (work.portraitImageUrl) expect(existsSync(resolve('public', work.portraitImageUrl.slice(1)))).toBe(true)
     }
+  })
+
+  it('新增摄影与馆藏均使用独立的本地原件，并能追溯到 CC0 来源', () => {
+    const works = BUILTIN_HOME_WORKS.filter(work => !work.sceneKey && !work.videoUrl && work.id !== 'builtin-wave')
+    expect(works.filter(work => work.category === '名画')).toHaveLength(6)
+    expect(works.filter(work => work.category !== '名画')).toHaveLength(10)
+    const hashes = new Set()
+    for (const work of works) {
+      expect(work.credit).toContain('CC0')
+      expect(new URL(work.sourceUrl).hostname).toBe(work.layout === 'museum' ? 'www.clevelandart.org' : 'www.goodfreephotos.com')
+      const file = readFileSync(resolve('public', work.imageUrl.slice(1)))
+      expect(file.toString('ascii', 8, 12)).toBe('WEBP')
+      hashes.add(createHash('sha256').update(file).digest('hex'))
+    }
+    expect(hashes.size).toBe(works.length)
   })
 
   const pool = {

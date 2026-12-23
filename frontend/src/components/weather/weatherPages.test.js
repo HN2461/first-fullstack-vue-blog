@@ -95,6 +95,8 @@ describe('天气与地图、用量管理', () => {
     const pending = []
     vi.stubGlobal('Image', class { constructor() { pending.push(this) } })
     const gallery = ref(galleryFrom())
+    // 固定为三张，第三张失效时才能验证回到第一张的行为。
+    gallery.value.groups.rain = ['canal', 'west-lake', 'valley']
     Object.assign(gallery.value.playback, { stay: 7, transition: 2, direction: 'left' })
     let view
     app = createApp({
