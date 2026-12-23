@@ -32,7 +32,6 @@ function describeUsage(row, home, weather) {
     if (mode === 'selected' && weather.playback.selectedIds.includes(id)) return '已加入轮播'
     return '条件使用'
   }
-  if (row.section === 'legacy') return '仅保留旧地址'
   return ['festival', 'user', 'weather'].includes(row.section) ? '条件使用' : '默认使用'
 }
 
@@ -72,9 +71,7 @@ async function filterBuiltins(options) {
   return entries.filter(row => (!folder || row.categoryId === folder || row.categoryId.startsWith(folder + ':')) &&
     (!options.kind || row.kind === options.kind)).map(row => descriptor(row, home, weather?.value))
     .filter(row => !query || [row.title, row.filename, row.categoryPath, row.id, row.credit, row.license, row.status,
-      row.usageText, ...row.groups, ...(row.keywords || []),
-      // 旧目录名仅用于搜索，方便按原名称查找已归档的节日图标。
-      row.section === 'legacy' ? '历史兼容资源 / 历史节日图标' : ''].join(' ').toLowerCase().includes(query))
+      row.usageText, ...row.groups, ...(row.keywords || [])].join(' ').toLowerCase().includes(query))
 }
 
 /**

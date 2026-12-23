@@ -87,25 +87,26 @@ for (const [name, title] of Object.entries({ glimmer: '波光', rain: '细雨', 
 }
 
 const iconNames = { lantern: '灯笼', tangyuan: '汤圆', zongzi: '粽子', '2744': '雪花', '1f4c5': '日历' }
-for (const legacy of [false, true]) {
-  const dir = (legacy ? 'public' : 'src') + '/assets/festival-icons/'
-  const names = (await fs.readdir(path.join(root, dir))).filter(name => name.endsWith('.svg')).sort()
-  if (!legacy && [...Object.values(FESTIVAL_SUBJECT_ICONS), '1f4c5'].some(id => !names.includes(id + '.svg'))) {
-    throw new Error('节日映射存在缺失的图标')
-  }
-  for (const name of names) {
-    const code = path.basename(name, '.svg')
-    const subjects = Object.keys(FESTIVAL_SUBJECT_ICONS).filter(key => FESTIVAL_SUBJECT_ICONS[key] === code)
-    const glyph = /^[\da-f]+(-[\da-f]+)*$/.test(code) ? String.fromCodePoint(...code.split('-').map(v => parseInt(v, 16))) : ''
-    const title = [glyph, iconNames[code], subjects[0]].filter(Boolean).join(' · ') || code
-    await add(dir + name, (legacy ? 'legacy:' : 'festival:') + code, legacy ? 'legacy:festival' : 'festival:theme', title, {
-      keywords: subjects, credit: legacy ? 'Twemoji' : ['lantern', 'tangyuan', 'zongzi'].includes(code) ? '本站绘制' : 'OpenMoji contributors · 本站适配',
-      license: legacy ? 'CC BY 4.0' : 'CC BY-SA 4.0',
-      licenseUrl: 'https://creativecommons.org/licenses/' + (legacy ? 'by' : 'by-sa') + '/4.0/',
-      sourceUrl: legacy ? 'https://github.com/jdecked/twemoji' : 'https://openmoji.org/'
-    })
-  }
+const iconDir = 'src/assets/festival-icons/'
+const iconFiles = (await fs.readdir(path.join(root, iconDir))).filter(name => name.endsWith('.svg')).sort()
+if ([...Object.values(FESTIVAL_SUBJECT_ICONS), '1f4c5'].some(id => !iconFiles.includes(id + '.svg'))) {
+  throw new Error('节日映射存在缺失的图标')
 }
+for (const name of iconFiles) {
+  const code = path.basename(name, '.svg')
+  const subjects = Object.keys(FESTIVAL_SUBJECT_ICONS).filter(key => FESTIVAL_SUBJECT_ICONS[key] === code)
+  const glyph = /^[\da-f]+(-[\da-f]+)*$/.test(code) ? String.fromCodePoint(...code.split('-').map(v => parseInt(v, 16))) : ''
+  const title = [glyph, iconNames[code], subjects[0]].filter(Boolean).join(' · ') || code
+  await add(iconDir + name, 'festival:' + code, 'festival:theme', title, {
+    keywords: subjects, credit: ['lantern', 'tangyuan', 'zongzi'].includes(code) ? '本站绘制' : 'OpenMoji contributors · 本站适配',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+    sourceUrl: 'https://openmoji.org/'
+  })
+}
+// 内联图标没有单独的公开文件，发布时将同一份署名和修改说明随站点提供。
+if (!dev) await fs.copyFile(path.join(root, iconDir, 'ATTRIBUTION.md'), path.join(target, 'festival-icons-credits.txt'))
+
 for (const [name, title] of Object.entries({ male: '男性默认头像', female: '女性默认头像', unknown: '通用默认头像' })) {
   await add('public/default-avatars/' + name + '.svg', 'avatar:' + name, 'user:avatar', title)
 }

@@ -19,8 +19,7 @@ const sections = {
   festival: ['节日与节气', '节日列表、倒计时与庆祝弹窗', { theme: '节日主题图标' }],
   user: ['用户认证', '未设置自定义头像时使用', { avatar: '默认头像' }],
   site: ['网站基础', '网站标签页与首页标识', { logo: '网站图标', beian: '备案图标' }],
-  font: ['字体资源', '网站文字排版', { web: '网站字体', pdf: '简历导出字体' }],
-  legacy: ['旧版节日图标', '保留旧版节日图标地址，当前节日页面和弹窗已使用新版图标。', { festival: 'Twemoji 图标' }]
+  font: ['字体资源', '网站文字排版', { web: '网站字体', pdf: '简历导出字体' }]
 }
 let cached
 
@@ -39,7 +38,7 @@ function validateEntry(item, dev, server) {
   } else {
     // 只允许已审查的静态资源目录和扩展名。前端清单永远无法选择后端文件。
     const file = dev ? item.file?.replace(/^public\//, '').replace(/^src\/assets\/weather\//, 'assets/') : item.file
-    if (!/^(?:(?:home-gallery|assets)\/[\w-]+\.(?:webp|webm)|(?:assets\/festival-icons|default-avatars)\/[\w-]+\.svg|fonts\/[\w-]+\.woff2|beian-police\.png|favicon\.svg)$/.test(file) ||
+    if (!/^(?:(?:home-gallery|assets)\/[\w-]+\.(?:webp|webm)|default-avatars\/[\w-]+\.svg|fonts\/[\w-]+\.woff2|beian-police\.png|favicon\.svg)$/.test(file) ||
       path.extname(file) !== path.extname(item.filename) || item.svg) throw unavailable()
   }
   for (const value of [item.sourceUrl, item.licenseUrl]) {

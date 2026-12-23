@@ -68,28 +68,14 @@ describe('内置资源只读目录', () => {
     await get(url + '/builtins/builtin:font:pdf:cjk:bold?download=1').expect(403)
     expect(await Media.countDocuments()).toBe(0)
   })
-  it('旧版节日图标注明旧地址用途，原目录、搜索和原件读取保持可用', async ({ onTestFinished }) => {
-    const legacy = {
-      key: 'legacy:2744', folder: 'legacy:festival', title: '雪花', filename: '2744.svg',
-      file: 'assets/festival-icons/2744.svg', sha256: hash(svg), size: svg.length
-    }
-    await fs.mkdir(path.join(root, 'assets/festival-icons'), { recursive: true })
-    await fs.writeFile(path.join(root, legacy.file), svg)
-    onTestFinished(() => fs.rm(path.join(root, legacy.file), { force: true }))
-    await writeManifest([...entries, legacy])
+  it('节日目录只包含内联图标，不再注册已移除的目录和文件', async () => {
     const folders = (await get(url + '/categories?includeBuiltins=true').expect(200)).body.data
-    expect(folders.find(row => row.id === 'builtin:legacy')).toMatchObject({ name: '旧版节日图标', count: 1 })
-    const list = (await get(url).query({ builtinMode: 'builtin', keyword: '历史兼容' }).expect(200)).body.data
-    expect(list.total).toBe(1)
-    const [item] = list.items
-    expect(item).toMatchObject({
-      id: 'builtin:legacy:2744', categoryId: 'builtin:legacy:festival', category: 'Twemoji 图标',
-      status: '仅保留旧地址', usageText: expect.stringContaining('已使用新版图标')
-    })
-    const folder = (await get(url).query({ categoryId: item.categoryId }).expect(200)).body.data
-    expect(folder.items).toEqual([item])
-    await get(item.url).expect('Content-Type', /svg/).expect(200)
+    expect(folders.filter(row => row.parentId === 'builtin:festival').map(row => row.id)).toEqual(['builtin:festival:theme'])
+    expect(folders.some(row => row.id === 'builtin:legacy')).toBe(false)
+    await get(url).query({ categoryId: 'builtin:legacy' }).expect(404)
+    await get(url + '/builtins/builtin:legacy:2744').expect(404)
   })
+
   it('上传与内置跨页统计一致，范围排除密码箱，业务替换不修改原件', async () => {
     const doc = { uploader: owner._id, category: '未分类', fileClass: 'document', kind: 'attachment',
       size: 10, filename: 'note.txt', originalName: 'note.txt', mimeType: 'text/plain', storagePath: '/test', url: '/example' }

@@ -19,5 +19,3 @@
 ## 补充节俗图案
 
 `zongzi`（粽子）、`tangyuan`（汤圆）、`lantern`（圆灯笼）为本项目补充的节日插图，与 OpenMoji 保持相近的色板和轮廓，按 CC BY-SA 4.0 提供。它们只用于节日展示，不替代工作台中的按钮或操作图标。
-
-历史 `public/assets/festival-icons` 中的 Twemoji 文件保留原许可和旧地址兼容；当前节日组件不再请求这些固定地址。

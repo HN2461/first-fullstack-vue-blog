@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { access } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
+import { getFestivalIconSvg } from './festivalIconAssets'
 import { normalizeCalendar, selectPrimaryFestival } from './festivalApi'
 import { getFestivalAtmosphereProfile, getFestivalVisual } from './festivalCatalog'
 import { SOLAR_TERM_META } from './solarTermCatalog'
@@ -142,26 +141,24 @@ describe('festival calendar server data', () => {
     expect(new Set(icons).size).toBe(24)
   })
 
-  it('ships local assets for every configured solar-term icon', async () => {
-    const assetDirectory = new URL('../../../public/assets/festival-icons/', import.meta.url)
+  it('节气配置的主图和辅助图都能直接解析到内联 SVG', () => {
     const icons = new Set(Object.values(SOLAR_TERM_META).flatMap((term) => term.icons))
 
     for (const icon of icons) {
-      const codepoints = [...icon].map((character) => character.codePointAt(0).toString(16)).filter((codepoint) => codepoint !== 'fe0f').join('-')
-      const assetPath = fileURLToPath(new URL(`${codepoints}.svg`, assetDirectory))
-      await expect(access(assetPath)).resolves.toBeUndefined()
+      const svg = getFestivalIconSvg(icon)
+      expect(svg, icon).toContain('<svg')
+      expect(svg, icon).not.toBe(getFestivalIconSvg())
     }
   })
 
-  it('ships a valid local SVG asset for each icon used by current lunar observances', async () => {
+  it('农历民俗日的图案不依赖外部文件或默认日历', () => {
     const names = ['接玉皇', '封井', '祭井神', '贴春联', '迎财神', '鸡日', '犬日', '猪日', '羊日', '牛日', '马日', '小满', '芒种']
-    const assetDirectory = new URL('../../../public/assets/festival-icons/', import.meta.url)
 
     for (const name of names) {
       const icon = getFestivalVisual(name, name === '小满' || name === '芒种' ? 'solar-term' : 'traditional').icons[0]
-      const codepoints = [...icon].map((character) => character.codePointAt(0).toString(16)).filter((codepoint) => codepoint !== 'fe0f').join('-')
-      const assetPath = fileURLToPath(new URL(`${codepoints}.svg`, assetDirectory))
-      await expect(access(assetPath)).resolves.toBeUndefined()
+      const svg = getFestivalIconSvg(icon)
+      expect(svg, icon).toContain('<svg')
+      expect(svg, icon).not.toBe(getFestivalIconSvg())
     }
   })
 })
