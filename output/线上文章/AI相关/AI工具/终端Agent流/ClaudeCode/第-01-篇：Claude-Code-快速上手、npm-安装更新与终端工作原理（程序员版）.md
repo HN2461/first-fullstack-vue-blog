@@ -1,7 +1,7 @@
 ---
 title: "第 01 篇：Claude Code 快速上手、npm 安装更新与终端工作原理（程序员版）"
 slug: "ai-agent-claudecode-claudecode-4c9d5bfe"
-summary: "按 2026-11-17 官方资料更新至 latest 2.1.326，区分 stable 2.1.311 与本机 2.1.319，补充安装渠道、沙箱审批默认值、定时 Skill 权限和升级后的最小核验。"
+summary: "按 Claude Code 2.1.358 讲解原生安装与 npm 更新，排查 npm 12 跳过安装脚本、PATH 多版本和模型差异，附首次运行的权限与验证步骤。"
 category: "ClaudeCode"
 categoryPath:
   - "AI相关"
@@ -27,30 +27,27 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 01 篇：Claude Code 快速上手、npm 安装更新与终端工作原理（程序员版）
 
-> 本文按 2026-11-17 官方资料复核，新增行为以 Claude Code `2.1.326` 发布记录为准。Claude Code 是会读代码、修改文件、运行命令并连接开发工具的终端代理；安装成功只是起点，真正稳定的使用依赖“版本可确认、目录正确、权限可控、结果可验证”。
-
-
-> 版本边界（2026-11-17）：npm `latest/next=2.1.326`，`stable=2.1.311`；本机只读核验为 `2.1.319`。本文以当日直接获取的官方文档、`v2.1.314` 至 `v2.1.326` 发布记录和 npm 信息更新；本机帮助只验证 2.1.319 已有入口，未执行客户端升级或界面操作。`latest` 是最新正式发布渠道，不能与 npm 的 `stable` 标签混为一谈。
+> 从安装到完成第一次修改，先确认终端调用的是哪份 Claude Code，再核对账号、工作目录、权限和验证命令。
+>
+> 核验于 2026-12-24。npm `latest` 和 `next` 均为 `2.1.358`，`stable` 为 `2.1.352`。下文按官方文档及发布记录标明版本条件。本机 `2.1.346` 仅用于核对命令行帮助。
 
 [[toc]]
 
-## 0. 2.1.312 升到 2.1.326：先检查这些变化
+## 0. 更新成功，为什么终端里仍然用不了？
 
-本轮核验日期为 **2026-11-17**。`latest` 与 `next` 均为 `2.1.326`，`stable` 为 `2.1.311`；本机 PATH 中实际运行的是 `2.1.319`。因此使用 stable 渠道的用户，不能直接按本文全部新功能判断自己的安装是否异常。
+| 现象 | 先核对 | 如何判断 |
+| --- | --- | --- |
+| npm 安装成功，执行 `claude` 却找不到原生程序 | `npm --version`、`npm config get allow-scripts` | npm 12 默认跳过安装脚本，见 2.2 节。换 PATH 无法补齐缺失的二进制 |
+| 同一台机器两个终端显示不同版本 | 分别查路径、版本和更新渠道 | Windows、WSL、IDE 面板及集成终端可能各用一份程序 |
+| 已经更新，`/model` 仍没有 Opus 5.6 | `/status`、`/model`、管理员允许的模型 | 5.6 要求 2.1.354+，本次的 stable 和本机版本均低于该门槛 |
+| 升级后规则没加载 | `/memory`、`CLAUDE_CONFIG_DIR` | 2.1.347 起指定配置目录后，默认用户目录里的规则可能不再加载 |
+| 新增工作目录的改动找不到 | `/diff` 的仓库页签、各仓库的 `git status` | 2.1.352 起 `/diff` 支持在多个仓库之间切换 |
 
-| 发布版本 | 对程序员最有影响的变化 | 升级后怎么检查 |
-|---|---|---|
-| 2.1.314 | 文件工具可阻止工作目录外写入；IDE/Desktop 增加空闲压缩；网关拒绝部分 beta/tool search 时改进降级 | 核对工具边界及实际 Provider 错误 |
-| 2.1.316–2.1.318 | 子代理 effort、认证到期提示、后台命令与组织策略改进；不再从 IDE 终端自动安装/更新扩展 | CLI 与 IDE 扩展分别检查版本 |
-| 2.1.319 | MCP tasks 可后台执行；denyInsteadOfPrompting；auto mode 在缺少服务端检查时的处理变化 | 无人值守任务检查拒绝信息、结果与退出码 |
-| 2.1.321–2.1.322 | Fable 5.2；MCP OAuth 重定向凭据修复；Vertex 指定区域 fast mode | 核对模型授权、网关映射与 MCP 登录 |
-| 2.1.323 | 实验 Code Mode；插件 engines 版本范围；移除 subagentStatusLine | Code Mode 有安装、模型、认证和运行入口限制 |
-| 2.1.325 | 沙箱命令默认走普通审批；定时任务/loop 调用声明工具或 hooks 的 Skill 需要许可 | 审查旧自动化为何开始等待，不直接扩大权限 |
-| 2.1.326 | Code Mode 支持启用 agent teams；后台网关与恢复修复；更多配置/启动诊断；/help 参数 | 先验证最小任务，再恢复长任务 |
+在 2.1.345 及以上版本输入 `/changelog` 可以按版本搜索变化，原来的 `/release-notes` 仍可用。先查运行版本，再查对应的发布记录。
 
 ### 0.1 沙箱开启后，命令仍可能询问
 
-当前官方配置页把 `sandbox.autoAllowBashIfSandboxed` 的默认值写为 **false**，并注明 2.1.324 之前为 true；2.1.325 的正式发布记录也明确说明这一变化。旧资料中“开启 sandbox 就自动放行沙箱内 Bash”的默认行为已经不适合当前版本。
+Bash 沙箱开启后，`sandbox.autoAllowBashIfSandboxed` 默认是 `false`，命令继续经过普通权限流程。需要额外隔离时，还应检查 `/status` 里的沙箱状态。
 
 保留普通权限流程的例子：
 
@@ -69,7 +66,7 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 
 升级后先在熟悉仓库做一次读取、修改和测试；检查 `/status`、`/permissions`、`/mcp`。定时任务或 `/loop` 若调用声明 `allowed-tools` 或 hooks 的 Skill，按 2.1.325 的新行为先检查 `Skill(name)` 许可。安装新版 CLI 不会替你升级 IDE 扩展：2.1.318 起，在 IDE 终端启动 Claude 不再自动安装/更新扩展，应使用编辑器扩展管理或外部终端 `/ide`。
 
-资料：[2.1.323](https://github.com/anthropics/claude-code/releases/tag/v2.1.323)、[2.1.325](https://github.com/anthropics/claude-code/releases/tag/v2.1.325)、[2.1.326](https://github.com/anthropics/claude-code/releases/tag/v2.1.326)、[官方安装与更新](https://code.claude.com/docs/en/setup)、[沙箱配置默认值](https://code.claude.com/docs/en/settings-reference#sandbox-autoallowbashifsandboxed)。
+参见 [2.1.345](https://github.com/anthropics/claude-code/releases/tag/v2.1.345)、[2.1.347](https://github.com/anthropics/claude-code/releases/tag/v2.1.347)、[2.1.352](https://github.com/anthropics/claude-code/releases/tag/v2.1.352) 和 [2.1.354](https://github.com/anthropics/claude-code/releases/tag/v2.1.354) 的正式发布记录。
 
 
 ---
@@ -93,12 +90,12 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 
 ## 1. 先确认版本和发布渠道
 
-截至 2026-11-17，npm `@anthropic-ai/claude-code` 的 `latest/next` 为 `2.1.326`，`stable` 为 `2.1.311`；本机 PATH 中的 `claude` 是 `2.1.319`。原生安装器会自动更新，npm、Homebrew 和 WinGet 的更新策略不同，文章中的版本号不能替代本机 `claude --version`。
+`claude --version` 显示当前 PATH 命中的程序。`npm view` 查询的是你配置的 registry，企业镜像可能稍晚才同步。可以再指定官方 registry 对照各渠道。
 
 ```bash
 claude --version
-claude -v
-npm view @anthropic-ai/claude-code version
+npm config get registry
+npm view @anthropic-ai/claude-code dist-tags --registry=https://registry.npmjs.org
 ```
 
 需要排查“到底运行了哪一份程序”时，按系统检查路径：
@@ -152,17 +149,25 @@ winget install Anthropic.ClaudeCode
 
 ### 2.2 npm 安装、更新与卸载
 
-npm 方式仍然有效，包名是 `@anthropic-ai/claude-code`：
+先确认 Node.js、npm 和目标包的安装要求。2.1.358 的 `engines.node` 是 `>=18.0.0`，旧版 2.1.326 曾要求 22。最低要求只说明包的兼容范围，生产开发机建议使用仍在维护、也满足当前 npm 要求的 Node.js LTS。
 
 ```bash
-npm install -g @anthropic-ai/claude-code
+node --version
+npm --version
+npm view @anthropic-ai/claude-code@2.1.358 engines
+```
+
+npm 12 用户先看下方的安装脚本说明。其余环境可直接安装最新正式版。
+
+```bash
+npm install -g @anthropic-ai/claude-code@latest
 claude --version
 ```
 
-锁定某个版本用于复现问题：
+复现问题时可指定安装版本。若长期锁定，还需按下一节管理自动更新。
 
 ```bash
-npm install -g @anthropic-ai/claude-code@2.1.326
+npm install -g @anthropic-ai/claude-code@2.1.358
 ```
 
 卸载 npm 安装：
@@ -171,13 +176,17 @@ npm install -g @anthropic-ai/claude-code@2.1.326
 npm uninstall -g @anthropic-ai/claude-code
 ```
 
-npm 安装需要 Node.js 22 或更高版本；Claude Code 本体是原生二进制，运行时不依赖 Node.js，但安装器会检查 npm 的 Node.js 引擎版本。升级 npm 安装时使用：
+npm 通过平台对应的可选依赖下载原生程序，再由 `postinstall` 将它放到可执行位置。运行已装好的二进制无需 Node.js。遇到 `claude native binary not installed` 时先检查可选依赖是否被忽略，再看 npm 是否跳过了脚本。
+
+**npm 12 的处理办法**。可以改用原生安装器。需要继续全局安装时，先把 12.0.x 升到兼容的 12.1 或更高版本，再执行 `npm config get allow-scripts`。下面第一行会替换用户级列表，只有原列表为空才可照抄。已有条目要按逗号合并保留。此设置也可能影响没有自定义 `allowScripts` 的项目，请遵循团队策略。
 
 ```bash
+npm config set "allow-scripts=@anthropic-ai/claude-code" --location=user
 npm install -g @anthropic-ai/claude-code@latest
+claude --version
 ```
 
-官方不建议用 `npm update -g`，因为它会遵循最初安装时的 semver 范围，可能不会移动到最新版本；也不要使用 `sudo npm install -g`，应按 npm 权限排障文档修复全局目录权限。更新后仍旧显示旧版本，执行 `npm prefix -g`、`Get-Command claude -All` 或 `where.exe claude` 检查实际 PATH。不要在同一个终端里混用“原生安装器更新”和“npm 全局更新”来判断是否成功。
+正常更新 npm 安装时只需重新执行 `npm install -g @anthropic-ai/claude-code@latest`。官方不建议用 `npm update -g`，因为它会遵循最初安装时的 semver 范围，可能不会移动到最新版本；也不要使用 `sudo npm install -g`，应按 npm 权限排障文档修复全局目录权限。更新后仍旧显示旧版本，执行 `npm prefix -g`、`Get-Command claude -All` 或 `where.exe claude` 检查实际 PATH。不要在同一个终端里混用“原生安装器更新”和“npm 全局更新”来判断是否成功。
 
 ### 2.3 固定发布渠道和最低版本
 
@@ -186,7 +195,7 @@ npm install -g @anthropic-ai/claude-code@latest
 ```json
 {
   "autoUpdatesChannel": "stable",
-  "minimumVersion": "2.1.280"
+  "minimumVersion": "2.1.352"
 }
 ```
 
@@ -196,7 +205,9 @@ npm install -g @anthropic-ai/claude-code@latest
 export DISABLE_AUTOUPDATER=1
 ```
 
-更新命令：
+`minimumVersion` 是自动更新的版本下限，可避免切到 stable 时降得过低。原生安装和 npm 全局安装在目录可写时支持自动更新，用 `claude doctor` 查看实际状态。Homebrew、WinGet 默认由包管理器更新，也可用 `CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE=1` 允许客户端调用它们。apt、dnf、apk 仍需手动更新。
+
+原生安装可主动执行以下命令。
 
 ```bash
 claude update
@@ -206,7 +217,7 @@ claude update
 
 ### 2.4 Windows 原生安装、Git Bash 与 WSL
 
-官方支持 Windows 10 1809+、Windows Server 2019+，也支持 WSL。原生 Windows 没有 Git for Windows 时，Bash 工具会通过 PowerShell 执行；安装 Git for Windows 后，Bash 工具优先使用 Git Bash。找不到 Git Bash 时，在设置中指定：
+官方支持 Windows 10 1809+、Windows Server 2019+，也支持 WSL。原生 Windows 没有 Git for Windows 时，Claude Code 使用 PowerShell 工具运行命令；安装 Git for Windows 后，Bash 工具优先使用 Git Bash。找不到 Git Bash 时，在设置中指定：
 
 ```json
 {
@@ -218,13 +229,13 @@ claude update
 
 WSL 中按 Linux 方式安装；Windows 原生目录和 WSL 路径、凭据、`claude` 可执行文件不是同一个环境。遇到“Windows 终端可用、WSL 不可用”或相反的情况，先在对应环境分别执行 `which/where claude` 和 `claude --version`。
 
-Alpine/musl 系统需要额外依赖：
+Alpine 3.19+ 使用原生安装脚本需要 Bash 和 curl。程序运行时需要 Bash 或 Zsh。
 
 ```bash
-apk add bash curl libgcc libstdc++ ripgrep
+apk add bash curl
 ```
 
-如果要使用系统 ripgrep，可在设置中关闭内置版本：
+通常已内置 ripgrep。只有计划改用已安装、可通过 PATH 找到的系统 `rg` 时，才调整下列设置。
 
 ```json
 {
@@ -250,7 +261,7 @@ claude --help
 
 - Claude.ai 订阅：运行 `claude`，按登录流程授权。
 - Anthropic API：使用 `ANTHROPIC_API_KEY` 或 `ANTHROPIC_AUTH_TOKEN`。
-- Amazon Bedrock、Google Cloud 的 Agent Platform、Microsoft Foundry、Claude Platform on AWS：使用对应 Provider 的环境变量和认证流程。
+- Amazon Bedrock、Google Cloud 的 Agent Platform、Claude Models on Google Cloud（Anthropic 托管）、Microsoft Foundry、Claude Platform on AWS：使用对应 Provider 的环境变量和认证流程。
 - LLM Gateway：通常设置 `ANTHROPIC_BASE_URL` 与网关凭据；如果是 Provider 专用路由，使用对应的 `ANTHROPIC_*_BASE_URL` 和认证变量。
 
 不要把真实 Key 写进 `CLAUDE.md`、仓库 `settings.json` 或文章。环境变量、`apiKeyHelper`、系统密钥管理和组织托管设置都应遵循自己的密钥生命周期。
@@ -291,7 +302,7 @@ claude
 | `Bash` | 准备运行 shell 命令 | 命令、工作目录、是否会写入/删除 |
 | `Edit`、`Write` | 准备修改或创建文件 | diff 范围、编码、是否误改旁支文件 |
 | `permission` | 当前动作需要你的授权或被权限规则拦截 | 看完整命令和规则来源 |
-| `background` | 命令、会话或 subagent 被移到后台 | 用 `/tasks`、`/agents` 或 shell 的 `claude agents` 查看 |
+| `background` | 命令、会话或 subagent 被移到后台 | 用 `/tasks` 或 shell 的 `claude agents` 查看 |
 | `connected` | MCP/远程服务连接建立 | 还要确认目标工具存在且调用成功 |
 | `deferred` | MCP 工具 schema 按需加载，减少上下文占用 | 第一次调用时可能出现加载延迟 |
 | `compact` | 对话被压缩成摘要以释放上下文 | 关键约束是否已经写入 `CLAUDE.md` 或任务清单 |
@@ -302,15 +313,15 @@ claude
 
 ## 6. 权限模式：先理解边界，再决定放权
 
-当前常见模式如下：
+`default` 是手动模式的配置名，也接受 `manual`。未显式设置时，某些交互会话会以 `auto` 启动。先看当前模式，尤其是升级后更换了模型或云提供商时。
 
 | 模式 | 适合场景 | 关键边界 |
 | --- | --- | --- |
 | `default` / Manual | 日常开发、陌生仓库 | 修改文件、执行命令时按规则询问 |
-| `acceptEdits` | 你信任改文件流程，但仍要审命令 | 自动批准文件编辑，命令仍按权限处理 |
+| `acceptEdits` | 你信任改文件流程，但仍要审命令 | 自动批准文件编辑和部分常用文件命令（如 `mkdir`、`mv`），其他命令另行检查 |
 | `plan` | 需求不清、重构、架构变更 | 先分析并给计划，批准后再执行 |
 | `auto` | 有明确范围、希望减少重复确认 | 使用分类器审查动作；组织、Provider、模型可能决定是否可用 |
-| `dontAsk` | 无人值守但只允许预批准工具 | 未匹配 allow 的动作直接拒绝 |
+| `dontAsk` | 无人值守但只允许预批准工具 | 保留工作目录内的正常读取及预批准动作，原本需询问的调用通常被拒绝 |
 | `bypassPermissions` | 受控隔离环境、明确接受风险 | 跳过大部分权限检查；需要显式启动或策略允许 |
 
 启动时指定：
@@ -333,7 +344,7 @@ claude --permission-mode auto
 }
 ```
 
-项目或本地设置不能把 `auto`、`bypassPermissions` 作为组织范围的强制默认；这类值应放在用户/托管设置或用启动参数临时指定。详见第 04 篇的配置优先级。
+项目共享及项目本地文件中的 `permissions.defaultMode` 不能启用 `auto` 或 `bypassPermissions`。需要固定启动模式时先检查用户设置和组织策略。计划期间也可能审批或执行 shell 命令，严格只读任务还要限制可用工具。
 
 ---
 
@@ -346,7 +357,7 @@ claude --permission-mode auto
 /status                       查看版本、模型、账号和连接状态
 /config                       打开设置
 /model sonnet                 切换模型；/model 无参数打开选择器
-/effort medium                设置当前会话的 effort
+/effort medium                调整当前模型的推理强度，用 /effort status 查看
 /compact                      压缩上下文，可附带关注点
 /context                      查看上下文占用
 /clear                        清空当前会话并开始新会话
@@ -361,11 +372,11 @@ claude --permission-mode auto
 ```text
 /add-dir <path>               临时增加可访问目录
 /cd <path>                    移动当前会话目录
-/plan <description>           进入计划模式并开始一项任务
+/plan [description]           先拟计划，/plan open 查看已有计划
 /background [prompt]          将当前会话放到后台
 /fork [prompt]                复制会话到新的后台会话
 /subtask <task>               创建结果回传主会话的后台 subagent
-/agents                       查看 subagent/agent team 提示
+/agents                       查看管理子代理定义的提示
 /tasks                        查看后台任务
 ```
 
@@ -374,11 +385,11 @@ claude --permission-mode auto
 - `Ctrl+C`：取消当前输入或当前动作。
 - `Ctrl+B`：把正在执行的 Bash 命令放到后台；tmux 中通常需要按两次。
 - `Ctrl+O`：切换详细转录。
-- `Ctrl+T`：显示任务清单。
+- `Ctrl+T`：切换待办清单。后台任务用 `/tasks` 查看。
 - `Ctrl+R`：反向搜索输入历史。
 - `Shift+Tab`：切换权限模式。
 - `Esc`：取消建议、关闭面板或中止当前编辑动作。
-- `/loop`：当前会话内周期执行提示；需要无人值守云任务时看 Routines/Workflows，而不是把终端永久开着。
+- `/loop`：当前会话内周期执行提示；离开本机仍要执行的云端定时任务用 `/schedule` 管理。
 
 命令是否出现取决于版本、账号、Provider、插件和组织策略；`/help` 是本机最终清单。完整斜杠命令表见第 06 篇。
 
@@ -429,22 +440,8 @@ claude --permission-mode plan
 
 ## 10. 参考资料与核验范围
 
-本文核验日期：2026-11-17；官方 latest 版本：`2.1.326`；本机只读帮助基线：`2.1.319`。
-
-- 官方 Overview：https://code.claude.com/docs/en/overview
-- 官方 Setup：https://code.claude.com/docs/en/installation
-- 官方 Quickstart：https://code.claude.com/docs/en/quickstart
-- 官方 Interactive mode：https://code.claude.com/docs/en/interactive-mode
-- 官方 Commands：https://code.claude.com/docs/en/cli-reference
-- 官方 Permission modes：https://code.claude.com/docs/en/permission-modes
-- 官方 Changelog：https://code.claude.com/docs/en/changelog
-- npm 包元数据：https://registry.npmjs.org/@anthropic-ai/claude-code/latest
-- GitHub Releases：https://github.com/anthropics/claude-code/releases
-- v2.1.312 发布记录：https://github.com/anthropics/claude-code/releases/tag/v2.1.312
-- VS Code 集成：https://code.claude.com/docs/en/vs-code
-- Desktop：https://code.claude.com/docs/en/desktop
-- Remote Control：https://code.claude.com/docs/en/remote-control
-
-如果官方文档和第三方教程冲突，优先采用当前官方文档、当前 CLI 的 `/help` 与 `claude --help`；第三方资料只用于理解真实部署、网关和团队工作流，不能替代版本核验。
-
-本轮更新依据：[v2.1.326 官方发布说明](https://github.com/anthropics/claude-code/releases/tag/v2.1.326)、[官方文档索引](https://code.claude.com/docs/llms.txt)、[npm 版本与渠道](https://registry.npmjs.org/@anthropic-ai/claude-code)。
+- [安装与更新](https://code.claude.com/docs/en/setup)、[npm12安装排错](https://code.claude.com/docs/en/troubleshoot-install#fix-an-npm-12-install)、[首次登录](https://code.claude.com/docs/en/quickstart)
+- [命令行参数](https://code.claude.com/docs/en/cli-reference)、[交互快捷键](https://code.claude.com/docs/en/interactive-mode)、[斜杠命令](https://code.claude.com/docs/en/commands)
+- [权限模式](https://code.claude.com/docs/en/permission-modes)、[沙箱设置](https://code.claude.com/docs/en/sandbox-setup)、[VS Code](https://code.claude.com/docs/en/vs-code)
+- [桌面端](https://code.claude.com/docs/en/desktop)、[远程控制](https://code.claude.com/docs/en/remote-control)
+- [官方更新日志](https://code.claude.com/docs/en/changelog)、[GitHub Releases](https://github.com/anthropics/claude-code/releases)、[npm 版本与渠道](https://registry.npmjs.org/@anthropic-ai/claude-code)

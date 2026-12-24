@@ -1,7 +1,7 @@
 ---
 title: "第 02 篇：Claude Code 功能全景、规则、记忆与扩展机制（程序员深度版）"
 slug: "ai-agent-claudecode-claudecode-083e790a"
-summary: "梳理 Claude Code 规则、记忆、Skills、Hooks、MCP 与插件，补充 2.1.326 的 Code Mode 条件、工具权限、MCP 后台任务和插件引擎版本约束。"
+summary: "梳理 Claude Code 规则、记忆和扩展的加载顺序，说明 Code Mode 的云服务支持、MCP 技能的权限，以及 Hook 如何在执行前阻断操作。"
 category: "ClaudeCode"
 categoryPath:
   - "AI相关"
@@ -27,14 +27,13 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 02 篇：Claude Code 功能全景、规则、记忆与扩展机制（程序员深度版）
 
-> Claude Code 的难点不是“功能少”，而是规则、权限、记忆、工具、工作流和界面扩展同时存在。本文按当前官方文档把它们拆开，避免把 `CLAUDE.md` 当成权限文件、把 Skill 当成 MCP、把 Plugin 当成单个命令，也避免为了一次任务把所有能力都塞进上下文。
-
-
-> 版本边界（2026-11-17）：npm `latest/next=2.1.326`，`stable=2.1.311`；本机只读核验为 `2.1.319`。本文以当日直接获取的官方文档、`v2.1.314` 至 `v2.1.326` 发布记录和 npm 信息更新；本机帮助只验证 2.1.319 已有入口，未执行客户端升级或界面操作。`latest` 是最新正式发布渠道，不能与 npm 的 `stable` 标签混为一谈。
+> 一个仓库有 CLAUDE.md、AGENTS.md 和多个插件时，先查实际加载了哪些指令，再查工具能否运行。本文从终端、IDE 与桌面端的差异讲起。
+>
+> 核验于 2026-12-24。npm `latest` 和 `next` 均为 `2.1.358`，`stable` 为 `2.1.352`。下文按官方文档及发布记录标明版本条件。本机 `2.1.346` 仅用于核对命令行帮助。
 
 [[toc]]
 
-## 0. 2026-11-17：Code Mode、Skill 权限和扩展生命周期
+## 0. Code Mode、技能授权与扩展兼容性
 
 ### 0.1 Code Mode 改变工具调用方式
 
@@ -43,11 +42,11 @@ Code Mode 在 2.1.323 加入，是默认关闭的实验能力：Claude 写 JavaS
 当前官方条件需要同时满足：
 
 - 2.1.323+ 的原生构建，在交互式终端 `claude` 中运行；Windows 还需 Git for Windows。
-- 直接使用 Anthropic 的订阅或 Console 认证，以及受支持的 Opus 5.5、Sonnet 5.5、Haiku 5.5 或 Fable 5.2。
-- 组织没有使用文档列出的 HIPAA/ZDR 等限制，相关功能配置允许启用。
-- 不通过自定义网关、Bedrock、Vertex/Google Cloud、Foundry 或 Claude Platform on AWS 使用。
+- 直连 Claude 订阅或 Console，或使用受支持的云服务。2.1.331 起，终端也支持 Amazon Bedrock、Google Cloud Agent Platform、Microsoft Foundry 和 Claude Platform on AWS 等。**通过网关连接仍不支持**。云服务商提供的模型和 Claude Code 云端会话是两件事。
+- 使用 Opus 5.5、Sonnet 5.5、Haiku 5.5、Fable 5.2 或后续受支持的型号。组织 HIPAA 配置、Claude for Government 等条件会限制使用。
+- 工具 Hook 类 Mod 需要 2.1.327+。关闭功能开关拉取或启用 OpenTelemetry 事件及指标需 2.1.329+，启用 tracing 需 2.1.333+。
 
-`-p`、Agent SDK、VS Code 面板、Desktop 和 Cloud 会话当前不支持 Code Mode。Remote Control、Chrome 和 computer use 也不可与它同时使用，Code Mode 会话不能转成独立后台会话或迁移到 Desktop。恢复时仍需开启 Code Mode。
+先用本地交互终端试验。VS Code 面板、Desktop 和云端会话不在官方启动范围内。**后台与恢复行为有文档差异**。[2.1.339 发布记录](https://github.com/anthropics/claude-code/releases/tag/v2.1.339) 加入了 Remote Control、`/background`、`/fork`，并说明未开启 Code Mode 时恢复通常会永久转回普通工具。[功能专页](https://code.claude.com/docs/en/code-mode#when-to-use-code-mode) 仍列出相反限制。重要会话请沿用原来的模式和账号恢复。需要后台执行时，先用无写入的临时会话查看入口及转录中的 **Code** 行。
 
 需要试用时，在自己的 shell 中显式启用，按首次确认提示操作：
 
@@ -56,7 +55,7 @@ $env:CLAUDE_CODE_EXPERIMENTAL_CODE_MODE = '1'
 claude
 ```
 
-本机 2.1.319 尚未达到该版本门槛，以上是官方用法，未在本轮启用或实测。项目 settings 不能替用户打开它；用户 settings 可以设置该变量，组织 managed settings 可以用 `0` 禁用。
+用户可以在 shell 或用户设置中打开它，项目不能替用户启用。组织可在托管设置中设为 `0` 禁用。试用后关闭临时终端，避免下次会话沿用该环境变量。
 
 2.1.326 开始允许同时开启 agent teams，in-process 队友可以使用 Code Mode，split panes 队友仍不使用。auto mode 分类器审查的是整段代码，运行时计算出来的路径不在静态审查中；具体工具的 deny/ask 规则和 PreToolUse hooks 仍会处理工具调用。不能因此删掉原有边界检查。
 
@@ -72,7 +71,7 @@ claude
 
 2.1.323 增加 `plugin.json` 的 `engines["claude-code"]` 版本范围，范围外插件不会安装、更新或加载；`claude plugin validate --strict` 可把校验警告变为失败。2.1.326 还会提示被忽略的无效元数据。插件安装、组件加载与工具授权应分别检查。
 
-资料：[Code Mode](https://code.claude.com/docs/en/code-mode)、[Skills](https://code.claude.com/docs/en/skills)、[2.1.319](https://github.com/anthropics/claude-code/releases/tag/v2.1.319)、[2.1.323](https://github.com/anthropics/claude-code/releases/tag/v2.1.323)、[2.1.326](https://github.com/anthropics/claude-code/releases/tag/v2.1.326)。
+参见 [Code Mode 使用条件](https://code.claude.com/docs/en/code-mode#requirements)、[2.1.331](https://github.com/anthropics/claude-code/releases/tag/v2.1.331) 和 [2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353)。
 
 
 ---
@@ -92,11 +91,11 @@ Claude Code 还会通过 language server、Artifacts、Remote Control、IDE 集�
 
 ---
 
-## 0.4 VS Code 扩展与 Desktop 的能力边界
+## VS Code 扩展与 Desktop 的能力边界
 
 ### VS Code 扩展
 
-官方 VS Code 扩展 ID 为 `anthropic.claude-code`，Marketplace 页面为 <https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code>，要求 VS Code 1.94 或更高版本，支持 VS Code、Cursor 及兼容的 VS Code forks。付费 Claude Pro、Max、Team、Enterprise 或 Claude Console 账户均可登录；通过 Bedrock、Vertex 或 Foundry 等第三方 Provider 时，账号能力和云端功能会减少。
+官方 VS Code 扩展 ID 为 `anthropic.claude-code`，Marketplace 页面为 <https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code>，要求 VS Code 1.94 或更高版本，支持 VS Code、Cursor 及兼容的 VS Code forks。付费 Claude Pro、Max、Ultra、Team、Enterprise 或 Claude Console 账户均可登录；通过 Bedrock、Vertex 或 Foundry 等第三方 Provider 时，账号能力和云端功能会减少。
 
 官方 VS Code 扩展提供原生图形面板，当前能力包括：
 
@@ -108,7 +107,7 @@ Claude Code 还会通过 language server、Artifacts、Remote Control、IDE 集�
 
 ### Desktop、Web 与 Remote Control
 
-Claude Desktop（macOS universal、Windows x64/ARM64，Linux beta）适合多个并行会话、Git isolation/worktrees、可视化 diff、Local / SSH / Cloud 环境、集成终端与文件编辑器、计划任务、Browser、Computer Use、Dispatch 和 PR 监控。Desktop Code tab 内置 CLI 与系统终端里的 `claude` 独立更新，不能用其中一个版本号推断另一个。Web/移动端适合启动 Cloud session 或 Projects，Remote Control 则让手机或浏览器控制仍在本机运行的会话。账号、组织策略、Provider 和环境凭据决定哪些入口实际出现；看到同一个 Claude Code 标志不代表它们共享同一文件系统。
+Claude Desktop 适合多个并行会话、Git isolation/worktrees、可视化 diff、Local / SSH / Cloud 环境、集成终端与文件编辑器、计划任务、Browser、Computer Use、Dispatch 和 PR 监控。Desktop Code tab 内置 CLI 与系统终端里的 `claude` 独立更新，不能用其中一个版本号推断另一个。Web/移动端适合启动 Cloud session 或 Projects，Remote Control 则让手机或浏览器控制仍在本机运行的会话。账号、组织策略、Provider 和环境凭据决定哪些入口实际出现；看到同一个 Claude Code 标志不代表它们共享同一文件系统。
 
 ## 1. `CLAUDE.md`、`AGENTS.md` 与 `.claude/rules/`
 
@@ -148,7 +147,7 @@ Claude Code 现在支持读取仓库中的 `AGENTS.md`。从 `2.1.277` 起可用
 
 - 如果工作目录或其父目录存在 `CLAUDE.md`、`.claude/CLAUDE.md` 或 `CLAUDE.local.md`，Claude 默认读取这些 `CLAUDE.md`，而不是同目录的 `AGENTS.md`。
 - `~/.claude/CLAUDE.md`、组织托管的 `CLAUDE.md` 和 `.claude/rules/` 不会触发这条替代规则。
-- 想同时加载两种文件，可在 Plugin 配置中选择 `claude-md-and-agents-md`：
+- 想同时加载两种文件，可在 `/config` 的 **Project instructions** 选择同时读取，也可在用户设置中配置内置插件。仓库依赖 `AGENTS.md` 时，新增个人的 `CLAUDE.local.md` 也可能改变默认选择。
 
 ```json
 {
@@ -195,6 +194,8 @@ paths:
 
 `CLAUDE.local.md` 适合本机、本项目的个人偏好；`~/.claude/CLAUDE.md` 与 `~/.claude/rules/` 适合跨项目偏好。个人文件不要提交到仓库。项目共享规则放 `.claude/CLAUDE.md` 或 `.claude/settings.json`，提交前要确认没有个人路径和凭据。
 
+从 2.1.347 起，如果设置了 `CLAUDE_CONFIG_DIR`，先查这个目录下的 `CLAUDE.md` 和 `rules/`。需要沿用默认目录里的个人指令，可在新目录的 `CLAUDE.md` 中加入 `@~/.claude/CLAUDE.md`。规则目录另行核对，重启后在 `/memory` 看实际路径。
+
 ---
 
 ## 2. Memory：规则是你写的，auto memory 是 Claude 记的
@@ -218,13 +219,13 @@ auto memory 通常位于：
 └── ...
 ```
 
-当前版本只会在会话启动时加载 `MEMORY.md` 索引；索引接近约 200 行或 25 KB 时应把细节移到主题文件，主题文件按需读取。这个限制只针对 `MEMORY.md`，`CLAUDE.md` 另有文件大小上限，短而具体的规则仍然更容易被遵守。
+会话启动时，自动记忆索引 `MEMORY.md` 最多读入前 **200 行或 25 KB**，先到哪条限制就在哪里截断。2.1.354 起超限会在启动时和 `/status` 中提示。把详细过程移到主题文件，索引只保留结论和指向主题文件的路径。`CLAUDE.md` 的 200 行是撰写建议，超过 4 MiB 的单个指令文件则会被跳过。
 
-可以关闭或改目录：
+如要将记忆保存在指定目录，可在用户设置中显式启用并指定路径。若要关闭，单独设 `autoMemoryEnabled` 为 `false` 即可。
 
 ```json
 {
-  "autoMemoryEnabled": false,
+  "autoMemoryEnabled": true,
   "autoMemoryDirectory": "~/my-custom-memory-dir"
 }
 ```
@@ -264,12 +265,12 @@ description: 总结当前未提交改动，并指出风险、遗漏的测试和�
 
 ```yaml
 ---
-name: deploy
-description: 按发布清单构建、验证并发布应用
-argument-hint: <environment>
+name: review-scope
+description: 只读梳理指定目录的入口、依赖与测试文件
+argument-hint: <directory>
 disable-model-invocation: true
 user-invocable: true
-allowed-tools: Read Grep Bash(npm run *)
+allowed-tools: Read Grep Glob
 context: fork
 agent: Explore
 model: sonnet
@@ -288,7 +289,7 @@ effort: high
 - `disableSkillShellExecution` 可以在需要时阻止 Skill 的 shell 注入。
 - `skillOverrides` 可以把个人/项目 Skill 设为 `on`、`name-only`、`user-invocable-only` 或 `off`；其中 `user-invocable-only` 只保留用户显式调用入口，插件 Skill 不由该键覆盖。
 
-官方 bundled skill 现在包括 `/doctor`、`/run`、`/verify`、`/simplify`、`/code-review`、`/deep-research`、`/batch`、`/workflow-authoring` 等，但是否出现取决于版本、Provider、账号和组织策略。用 `/skills` 查看本机会加载什么，用 `/skill-doctor` 观察 Skill 的上下文成本和使用情况。
+`/doctor`、`/run`、`/verify`、`/simplify`、`/code-review`、`/batch` 属于内置 Skill。`/deep-research` 属于内置 Workflow。用 `/skills` 检查技能的来源与可见性，工作流进度则用 `/workflows` 查看。
 
 ---
 
@@ -296,19 +297,19 @@ effort: high
 
 Hook 在 Claude Code 生命周期事件发生时运行命令、HTTP 请求、MCP 工具、prompt 或 subagent。常见事件包括 `SessionStart`、`UserPromptSubmit`、`PreToolUse`、`PermissionRequest`、`PostToolUse`、`SubagentStart`、`SubagentStop`、`Stop`、`PreCompact`、`PostCompact`、`Notification`、`SessionEnd` 等。
 
-示例：每次编辑后运行格式检查；核心动作失败时阻断：
+例如，团队已有一个读入工具参数并检查目标路径的 Node 脚本，希望在写入前执行。下面的配置要求先部署并审查这个脚本。脚本缺失时会阻断匹配的调用。
 
 ```json
 {
   "hooks": {
-    "PostToolUse": [
+    "PreToolUse": [
       {
-        "matcher": "Edit|Write",
+        "matcher": "^(Edit|Write)$",
         "hooks": [
           {
             "type": "command",
-            "command": "npm run lint -- --fix",
-            "timeout": 120000,
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/check-write.mjs\"",
+            "timeout": 10,
             "onFailure": "block"
           }
         ]
@@ -318,7 +319,7 @@ Hook 在 Claude Code 生命周期事件发生时运行命令、HTTP 请求、MCP
 }
 ```
 
-`onFailure: "block"` 是当前新行为之一：command/HTTP hook 启动失败、超时或返回意外退出码时可以阻止动作继续。Hook 与 Skill 的关键差异：Hook 是事件触发，匹配后保证运行；Skill 是模型选择加载，适合需要推理的流程。Hook 的输出会进入上下文，所以要控制输出长度。
+这里的 `timeout` 单位是**秒**。检查脚本从标准输入读取 JSON，对拒绝的操作可向标准错误写明原因并退出 2。`onFailure: "block"` 还覆盖启动失败、超时等异常。若需求是修改后跑格式检查，把检查放在 `PostToolUse`。此时文件已经写入，检查失败不会撤销编辑。2.1.354 的 `mcp_tool` Hook 在连接中断后可能重试，有副作用的操作要能识别重复请求。
 
 安全建议：
 
@@ -348,7 +349,7 @@ MCP 是工具/资源/提示的协议层。它让 Claude Code 访问浏览器、�
 ```json
 {
   "mcpServers": {
-    "context7": {
+    "docs": {
       "type": "http",
       "url": "https://mcp.example.com/mcp"
     },
@@ -376,7 +377,19 @@ MCP 是工具/资源/提示的协议层。它让 Claude Code 访问浏览器、�
 /mcp → claude --debug=mcp → 检查服务日志 → 单独调用一个工具 → 再检查权限/网络/认证
 ```
 
-MCP prompt 可以作为 `/server:prompt` 形式的斜杠命令出现；它是服务端提供的提示，不要把它和本地 Skill 混为一谈。
+### 5.1 同一个服务器能提供工具、提示和技能
+
+| 看到的名称 | 实际取回的内容 | 在哪里确认 |
+| --- | --- | --- |
+| `mcp__docs__search` | 一次工具调用的结果 | `/mcp` 里的工具清单及转录 |
+| `/docs:lookup`，标记为 MCP prompt | 服务端提供的提示模板 | `/` 菜单，旧式 `/mcp__docs__lookup` 也可用 |
+| `/docs:release-notes`，来源为 MCP skill | 由服务器提供的技能指令和配套文件 | `/skills` 中查看来源，检查加载授权 |
+
+名字只是示例。命令中的冒号无法单独区分后二者。2.1.353 宣布 MCP 技能正式可用，仍受以下条件限制。
+
+- 通过 `/login` 使用 Pro、Max、Ultra 时默认可用。Team、Enterprise 在本次核验日仍需组织开启。官方预告 2027-01-21 将调整符合条件的组织默认值，合规配置和明确的管理策略仍有例外。
+- 直连还要检查支持的模型与功能开关。云提供商需 2.1.347+、受支持的端点及托管策略 `disableDirectMcpSkills: false`。组织管理 claude.ai 连接器与其他 MCP 服务器的入口不同。
+- `claude -p`、GitHub Actions 和 Agent SDK 不加载这些 MCP 技能。服务器能提供工具并不保证技能也出现。MCP 技能不支持本地 Skill 的 `allowed-tools` 和内联 shell 注入。
 
 ---
 
@@ -392,7 +405,7 @@ Plugin 可以同时包含 Skills、commands、agents、hooks、MCP server、LSP�
 /plugin install name@market    安装插件
 /plugin enable name@market     启用插件
 /plugin disable name@market    禁用插件
-/plugin update name@market     更新插件
+/plugin help                   查看可用子命令
 /plugin configure name@market  配置插件用户选项
 /plugin errors                 查看加载错误
 /reload-plugins                热加载已启用插件
@@ -401,14 +414,15 @@ Plugin 可以同时包含 Skills、commands、agents、hooks、MCP server、LSP�
 CLI 方式：
 
 ```bash
-claude plugin marketplace add anthropics/claude-plugins-official
+claude plugin marketplace list
 claude plugin install skill-creator@claude-plugins-official
+claude plugin update skill-creator@claude-plugins-official
 claude plugin list --json
 claude --plugin-dir ./my-plugin
 claude --plugin-url https://example.com/plugin.zip
 ```
 
-`/reload-plugins` 如果会改变 MCP 工具并使 prompt cache 失效，当前版本会提示；必要时使用 `/reload-plugins --force`。共享插件要固定 marketplace 来源、检查权限、验证 hook 和 MCP，不要只看插件名称。
+`/plugin help` 需要 2.1.337+。更新具体插件用 shell 的 `claude plugin update`。`/reload-plugins` 如果会改变 MCP 工具并使 prompt cache 失效，当前版本会提示；必要时使用 `/reload-plugins --force`。共享插件要固定 marketplace 来源、检查权限、验证 hook 和 MCP，不要只看插件名称。
 
 ---
 
@@ -416,7 +430,7 @@ claude --plugin-url https://example.com/plugin.zip
 
 ### 7.1 Subagent
 
-Subagent 拥有独立上下文，返回摘要，适合研究、代码审查、局部实现和不希望污染主对话的任务。项目级定义位于 `.claude/agents/`，用户级定义位于 `~/.claude/agents/`，也可以通过 `--agents` 或 `/agents` 管理。
+Subagent 拥有独立上下文，适合研究、审查或局部实现。定义文件位于 `.claude/agents/` 或 `~/.claude/agents/`，也可用 `--agents` 临时指定。当前 `/agents` 只给管理提示，查看可通信对象请用 `/list-agents`。
 
 ```markdown
 ---
@@ -435,11 +449,11 @@ memory: project
 
 ### 7.2 Agent Teams
 
-Agent team 是一个 lead session 管理多个独立 teammate 的协作模式，teammate 可以互相发送消息、领取任务、共享任务清单。默认在进程内显示；`tmux` 和 iTerm2 可使用分屏，但 Windows Terminal、VS Code 集成终端不支持分屏模式。团队需要协调成本，只有任务能清晰拆成相互独立的工作单元时才值得启用。
+Agent Teams 仍属实验功能，默认关闭。需要时设置 `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` 后启动会话。主会话负责协调，队友可互发消息、领取任务。默认在进程内显示。分屏要求 tmux 或 iTerm2，Windows Terminal 和 VS Code 集成终端不支持该显示方式。
 
 ### 7.3 Dynamic Workflows
 
-Workflow 是由脚本协调多个 subagent 的可复用编排，适合 5～30 个独立单元的大型审计、迁移、批量修复或多源研究。当前 bundled workflow 包括 `/deep-research`；`/batch` 会先拆解并让你批准计划，再在隔离 worktree 中并行实施。Workflow 自身不直接读写文件，实际工作由 agent 完成。
+Dynamic Workflow 用脚本协调多个子代理，例如 `/deep-research` 的多源研究。`/batch` 则是另一个适合批量修改的内置 Skill。它先提出 5～30 个独立单元，经批准后在隔离的 worktree 中并行实施。这个数量描述的是 `/batch` 的拆分方式。
 
 判断：
 
@@ -531,26 +545,10 @@ project/
 
 ## 12. 参考资料
 
-本文核验日期：2026-11-17；官方 latest 版本：`2.1.326`；本机只读帮助基线：`2.1.319`。
-
-- 官方功能总览：https://code.claude.com/docs/en/features-overview
-- Memory 与规则：https://code.claude.com/docs/en/memory
-- Skills：https://code.claude.com/docs/en/skills
-- Hooks：https://code.claude.com/docs/en/hooks
-- MCP：https://code.claude.com/docs/en/mcp
-- Plugins：https://code.claude.com/docs/en/plugins/overview
-- Plugin CLI：https://code.claude.com/docs/en/plugins/cli-reference
-- Sub-agents：https://code.claude.com/docs/en/sub-agents
-- Agent Teams：https://code.claude.com/docs/en/agent-teams
-- Dynamic Workflows：https://code.claude.com/docs/en/workflows
-- Anthropic Claude Code 仓库：https://github.com/anthropics/claude-code
-- MCP 协议资料：https://modelcontextprotocol.io/
-- CC Switch（第三方配置管理工具）：https://github.com/farion1231/cc-switch
-
-第三方工具只能帮助切换配置或接入服务，不能替代官方权限、设置优先级和版本行为；使用前应阅读其源码、发布说明和本地写入范围。
-
-- https://code.claude.com/docs/en/vs-code
-- https://code.claude.com/docs/en/desktop
-- https://code.claude.com/docs/en/remote-control
-- https://code.claude.com/docs/en/claude-projects
-本轮更新依据：[v2.1.326 官方发布说明](https://github.com/anthropics/claude-code/releases/tag/v2.1.326)、[官方文档索引](https://code.claude.com/docs/llms.txt)、[npm 版本与渠道](https://registry.npmjs.org/@anthropic-ai/claude-code)。
+- [规则与记忆](https://code.claude.com/docs/en/memory)、[Code Mode](https://code.claude.com/docs/en/code-mode)、[Skills](https://code.claude.com/docs/en/skills)
+- [Hooks](https://code.claude.com/docs/en/hooks)、[MCP 技能](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers)、[插件命令](https://code.claude.com/docs/en/plugins/cli-reference)
+- [插件清单](https://code.claude.com/docs/en/plugins/manifest-reference)、[插件安装](https://code.claude.com/docs/en/plugins/install)、[子代理](https://code.claude.com/docs/en/sub-agents)
+- [代理团队](https://code.claude.com/docs/en/agent-teams)、[工作流](https://code.claude.com/docs/en/workflows)、[VS Code](https://code.claude.com/docs/en/vs-code)
+- [桌面端](https://code.claude.com/docs/en/desktop)、[远程控制](https://code.claude.com/docs/en/remote-control)
+- [官方更新日志](https://code.claude.com/docs/en/changelog)、[GitHub Releases](https://github.com/anthropics/claude-code/releases)、[npm 版本与渠道](https://registry.npmjs.org/@anthropic-ai/claude-code)
+- [MCP 协议](https://modelcontextprotocol.io/)、[CC Switch 第三方项目](https://github.com/farion1231/cc-switch)
