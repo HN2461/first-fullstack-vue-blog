@@ -6676,7 +6676,7 @@
       "sourcePath": "AI工具/05_辅助工具层/CCSwitch/第五篇_CCSwitch跨机同步后绝对路径污染排障手册_2026-05.md",
       "publishedAt": "2026-05-30T11:26:29.663Z",
       "updatedAt": "2026-11-14T08:00:00.000Z",
-      "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-06-篇：CC-Switch-跨机同步后绝对路径污染排障手册（2026-11复核）.md"
+      "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-06-篇：CC-Switch-跨机同步后绝对路径污染排障手册.md"
     },
     {
       "originalId": "6a2d291d8a2b1c68f2cac078",
@@ -6706,7 +6706,7 @@
       "sourcePath": "AI工具/05_辅助工具层/CCSwitch/第四篇_CCSwitch跨电脑导出导入与云同步实战_2026-05.md",
       "publishedAt": "2026-05-30T11:24:47.591Z",
       "updatedAt": "2026-11-14T08:00:00.000Z",
-      "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-05-篇：CC-Switch-跨电脑导出导入与云同步实战（2026-11复核）.md"
+      "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-05-篇：CC-Switch-跨电脑导出导入与云同步实战.md"
     },
     {
       "originalId": "6a2d291d8a2b1c68f2cac06a",
@@ -6736,7 +6736,7 @@
       "sourcePath": "AI工具/05_辅助工具层/CCSwitch/第二篇_CCSwitch接入中转站与计费排查_2026-04.md",
       "publishedAt": "2026-05-30T11:24:47.590Z",
       "updatedAt": "2026-11-14T08:00:00.000Z",
-      "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-03-篇：CC-Switch-接入中转站与计费排查实战（2026-11复核）.md"
+      "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-03-篇：CC-Switch-接入中转站与计费排查实战.md"
     },
     {
       "originalId": "6a2d291d8a2b1c68f2cac05a",
@@ -6766,7 +6766,7 @@
       "sourcePath": "AI工具/05_辅助工具层/CCSwitch/第一篇_CCSwitch快速上手与核心概念_2026-04.md",
       "publishedAt": "2026-05-30T11:24:47.588Z",
       "updatedAt": "2026-11-14T08:00:00.000Z",
-      "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-01-篇：CC-Switch-快速上手与核心概念（v4.0.31）.md"
+      "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-01-篇：CC-Switch-快速上手与核心概念.md"
     },
     {
       "originalId": "6a2d291d8a2b1c68f2cac050",
@@ -7429,7 +7429,7 @@
       "sourcePath": "AI工具/05_辅助工具层/CCSwitch/第三篇_ClaudeCode对接小米MiMoTokenPlan配置说明_2026-05.md",
       "publishedAt": "2026-05-24T14:10:38.110Z",
       "updatedAt": "2026-11-14T08:00:00.000Z",
-      "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-04-篇：Claude-Code-对接小米-MiMo-Token-Plan-配置说明（2026-05-24复核）.md"
+      "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-04-篇：Claude-Code-对接小米-MiMo-Token-Plan-配置说明.md"
     },
     {
       "originalId": "6a2d291d8a2b1c68f2cabf96",
@@ -7694,7 +7694,7 @@
       "title": "第 07 篇：Node 环境对比报告（DESKTOP-OAP8VID）",
       "summary": "公司电脑环境下采集的 Node / npm / PATH / PowerShell / 加密初始化对比报告，用于和个人电脑样本交叉比对 Codex 终端中的异常表现。",
       "cover": "",
-      "contentHash": "38bfb1820799c2b50a27a235508b505f4d39d5a8d95844d51833155e19c53435",
+      "contentHash": "4b30e95ed5a5137aa685663de42bfc7955b3feb4e4b1de6f5c886e47e686fa3c",
       "contentMode": "markdown",
       "status": "published",
       "categoryPath": [
@@ -7723,7 +7723,7 @@
       "title": "第 08 篇：Node 环境对比报告（LAPTOP-5AP3767K）",
       "summary": "个人电脑环境下采集的 Node / npm / PATH / PowerShell / 加密初始化对比报告，用于辅助定位 Codex 终端和外部终端表现不一致的问题。",
       "cover": "",
-      "contentHash": "0891d4c8e5b29db92c78e5e9bb7a840e39094ae81ac7f04b05f24516e379ceb9",
+      "contentHash": "9b3fa191fc124ca5eba1b0260fbfcfae80887cbbbc3775b6ae57cac42704f380",
       "contentMode": "markdown",
       "status": "published",
       "categoryPath": [
