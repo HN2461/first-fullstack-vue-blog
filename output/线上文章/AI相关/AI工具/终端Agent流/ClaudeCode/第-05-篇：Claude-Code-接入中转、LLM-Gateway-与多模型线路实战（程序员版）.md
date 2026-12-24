@@ -1,7 +1,7 @@
 ---
 title: "第 05 篇：Claude Code 接入中转、LLM Gateway 与多模型线路实战（程序员版）"
 slug: "ai-agent-claudecode-claudecode-llmgateway-66916234"
-summary: "按 2.1.326 更新 Claude Code 中转和 LLM Gateway 配置，说明后台凭据丢失时停止请求、自动审批服务边界、Fable 5.2 模型映射及 Code Mode 的直连限制。"
+summary: "按 Claude Code 2.1.358 排查网关 401、模型映射和上下文错误，区分 Bearer 与 x-api-key，说明 5.6 切换、云服务商凭据、GitHub Actions 和自动审批的条件。"
 category: "ClaudeCode"
 categoryPath:
   - "AI相关"
@@ -27,43 +27,40 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 05 篇：Claude Code 接入中转、LLM Gateway 与多模型线路实战（程序员版）
 
-> 本文按 2026-11-17 取得的官方 Gateway Connect、Model Config 文档及 2.1.326 发布说明更新。中转、网关、包月线路和 Claude Code 订阅是不同概念；先确认请求到底发给谁，再谈模型、计费、上下文和权限。
-
-
-> 版本边界（2026-11-17）：npm `latest/next=2.1.326`，`stable=2.1.311`；本机只读核验为 `2.1.319`。本文以当日直接获取的官方文档、`v2.1.314` 至 `v2.1.326` 发布记录和 npm 信息更新；本机帮助只验证 2.1.319 已有入口，未执行客户端升级或界面操作。`latest` 是最新正式发布渠道，不能与 npm 的 `stable` 标签混为一谈。
+> 网关接入先核对请求地址、凭据来源和上游可用模型。首次请求通过后，再逐项验证流式响应、工具调用、长上下文与后台任务。
+>
+> 核验于 2026-12-24。npm `latest` 和 `next` 均为 `2.1.358`，`stable` 为 `2.1.352`。下文按官方文档及发布记录标明版本条件。本机 `2.1.346` 仅用于核对命令行帮助。
 
 [[toc]]
 
-## 0. 2026-11-17：先确认请求身份，再恢复网关长任务
+## 0. 升级后先检查三类故障
 
-### 0.1 后台服务不能靠“前台能用”判断配置正确
+### 0.1 原来可用的网关开始返回 401
 
-2.1.326 修复后台会话在崩溃、从其他文件夹重开或后台服务没有 shell 导出的网关设置时丢失线路的问题：缺少所需状态会在模型请求发出前停止。它还修复从 agent view 恢复会话时，在后台服务缺少终端 key/token 的情况下误用服务登录态的问题。
+从 [2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353) 起，使用自定义 `ANTHROPIC_BASE_URL` 和 `ANTHROPIC_AUTH_TOKEN` 时，不能再指望同一个 token 自动兼任 `x-api-key`。先向管理员确认网关接受哪种请求头。
 
-排查顺序：启动 shell 的 `ANTHROPIC_BASE_URL` 和认证来源 → 后台进程/会话 → `/status` 的实际账号与 Provider → 新建最小请求 → 恢复旧线程。只确认变量是否设置，不在日志或文章里打印 key/token。
+- 网关要求 `Authorization: Bearer …` 时使用 `ANTHROPIC_AUTH_TOKEN`。
+- 要求 `x-api-key` 时使用 `ANTHROPIC_API_KEY`。`apiKeyHelper` 和明确配置的自定义请求头也会影响实际发出的头。
+- `/status` 检查目标和凭据来源，网关侧核对请求头名称与响应码。日志不要记录凭据值。如果首个请求连 HTTP 状态都拿不到，检查代理证书链。2.1.347 起 TLS 校验会拒绝不满足 CA 条件或用途受限的根证书和中间证书。
 
-2.1.326 的 `/login` 会在批准的 `ANTHROPIC_API_KEY` 仍优先生效时说明这一点。因此“Login successful”不保证请求已经改走刚登录的订阅；先查当前采用的认证来源与计费组织。
+### 0.2 升级后找不到模型或请求被拒绝
 
-### 0.2 auto mode 的服务端检查是另一条链路
+[2.1.354](https://github.com/anthropics/claude-code/releases/tag/v2.1.354) 开始，许多线路上的 `opus` 和 `sonnet` 会转向 5.6。先用网关明确提供的模型 ID 做最小测试，再试别名。账号保存的 5.5 选择可能迁移，设置文件里写死的具体 ID 仍需自行核对。
 
-2.1.319 改变在遥测/feature flags 关闭、包括网关场景中的 auto mode 行为：服务端无法检查的调用会询问或拒绝，不再自动退回内置分类器；Bedrock、Vertex、Foundry 的发布说明边界不同。该版本提供 `CLAUDE_CODE_AUTO_MODE_SERVER=0` 的显式本地分类器选择，但需接受对应能力与用量差异。
+| 线路或错误 | 先核对的内容 |
+| --- | --- |
+| Claude apps gateway | 5.6 需要管理员在 `models` 显式列出，仅开 `auto_include_builtin_models` 不够 |
+| Microsoft Foundry | 默认 Sonnet 5.6，需要有对应部署或指定现有 `ANTHROPIC_DEFAULT_SONNET_MODEL` |
+| Bedrock、Google Cloud | 检查地区、模型配额与实际 profile。地区受限时明确绑定允许的部署，避免误用跨区域路由 |
+| Sonnet 5.6 拒绝 thinking | 检查 `CLAUDE_CODE_EXTRA_BODY`，移除与 5.6 不兼容的 `disabled` 或 `between_tools` 设置 |
+| `max_tokens` 超过上游限制 | 2.1.329 已撤回按报错上限自动重试的行为，按上游限制设置 `CLAUDE_CODE_MAX_OUTPUT_TOKENS` |
+| Opus 4.8 开着 fast mode 时报错 | 该快速模式已于 2026-11-30 移除。保留模型时用 `/fast off`，换模型时另查供应商支持与费用 |
 
-`CLAUDE_CODE_AUTO_MODE_SERVER=1` 可在相应网关场景请求服务端检查，即使关了 experimental betas；若组织托管关闭 betas，托管层也需要允许该值。它不能替网关实现被丢弃的审核响应。排查时看 `/status` 与实际拒绝原因，不把“模型聊天成功”当成自动审批正常。
+### 0.3 普通对话正常，自动审批或后台恢复失败
 
-### 0.3 模型 ID、上下文与 fast mode
+检查网关是否按[协议指南](https://code.claude.com/docs/en/llm-gateway-protocol)保留服务端审查所需的 beta 头、`safeguards` 字段和返回结果。若检查无法完成，动作可能转为询问或被拒绝。先切回手动模式定位。官方预告 2027-02-16 起审批行为将调整，依赖 auto mode 的团队应提前核对 2.1.345+ 与服务端审查支持。
 
-- 2.1.321 新增 Fable 5.2；官方模型页说明，网关未配置 `claude-fable-5-2` 时会拒绝该模型。`ANTHROPIC_DEFAULT_FABLE_MODEL` 要填网关真实支持的 ID。
-- 2.1.325 修复多个第三方网关和 Foundry 上每轮 context length 错误而无法压缩的问题；2.1.326 继续修复第三方 Provider 的摘要和 Vertex 大图片请求恢复。先确认版本及错误响应，再考虑改压缩配置。
-- 2.1.322 为 Vertex 的 global/us/eu 区域加入 fast mode，Provider 拒绝时回退标准速度；不能推断任意地区或网关都支持。
-- Opus 4.8 fast mode 计划 2026-11-30 移除，届时不会自动回退普通速度；需要速度提升的使用者按官方指引评估 Opus 5.5。
-
-### 0.4 Code Mode 与 MCP 登录的独立边界
-
-Code Mode 当前要求直接 Anthropic 连接，不支持本篇的自定义网关和云 Provider。即使基础 Messages 协议兼容，也不意味着 Code Mode、服务端 auto review、插件和 Cloud 服务一并兼容。
-
-2.1.321 修复 MCP OAuth 重定向时向另一主机发送 refresh token 等秘密的问题。MCP OAuth、模型 key 和网关登录是独立认证，不应通过复制一份凭据文件强行共用。
-
-资料：[网关连接](https://code.claude.com/docs/en/llm-gateway-connect)、[模型配置](https://code.claude.com/docs/en/model-config)、[Code Mode](https://code.claude.com/docs/en/code-mode)、[2.1.319](https://github.com/anthropics/claude-code/releases/tag/v2.1.319)、[2.1.321](https://github.com/anthropics/claude-code/releases/tag/v2.1.321)、[2.1.326](https://github.com/anthropics/claude-code/releases/tag/v2.1.326)。
+后台服务缺少原会话的网关地址或凭据时，恢复可能在模型请求发出前停止。先恢复原启动环境，再核对 `/status` 与计费组织。Code Mode 支持部分云服务直连，仍不支持网关。MCP OAuth 和模型网关也各自认证。
 
 
 ---
@@ -102,17 +99,19 @@ Claude Code 接入中转或 LLM Gateway，最小闭环是：
 
 - `Anthropic base URL` 出现且指向你的网关，说明 Base URL 已生效。
 - `Auth token`、`API key` 或 `apiKeyHelper` 行说明凭据来源。
-- 如果显示 `Login method` 为 claude.ai 账号而不是网关凭据，说明环境变量可能被登录凭据覆盖或尚未加载。
+- 应走自有网关凭据却只看到 claude.ai 登录时，先确认令牌是否已注入启动进程，或 API key 是否已经交互确认。
 
 ---
 
 ## 2. Anthropic 兼容网关的最小配置
 
+下列示例假定组织已通过安全的凭据管理工具把短期令牌注入当前进程的 `GATEWAY_KEY`。示例域名必须替换为已核准的网关。不同线路请用独立终端验证，避免继承上一个供应商的配置。
+
 ### 2.1 Bash/Zsh
 
 ```bash
 export ANTHROPIC_BASE_URL='https://llm-gateway.example.com'
-export ANTHROPIC_AUTH_TOKEN='sk-gateway-key'
+export ANTHROPIC_AUTH_TOKEN="${GATEWAY_KEY:?请先注入网关令牌}"
 claude
 ```
 
@@ -120,7 +119,8 @@ claude
 
 ```powershell
 $env:ANTHROPIC_BASE_URL = 'https://llm-gateway.example.com'
-$env:ANTHROPIC_AUTH_TOKEN = 'sk-gateway-key'
+if (-not $env:GATEWAY_KEY) { throw '请先注入网关令牌' }
+$env:ANTHROPIC_AUTH_TOKEN = $env:GATEWAY_KEY
 claude
 ```
 
@@ -129,13 +129,12 @@ claude
 ```json
 {
   "env": {
-    "ANTHROPIC_BASE_URL": "https://llm-gateway.example.com",
-    "ANTHROPIC_AUTH_TOKEN": "sk-gateway-key"
+    "ANTHROPIC_BASE_URL": "https://llm-gateway.example.com"
   }
 }
 ```
 
-个人长期配置放 `~/.claude/settings.json`；单项目测试放 `.claude/settings.local.json`，并确认它不会进入 Git。团队共享 Base URL 可以放项目 `settings.json`，真实 token 必须由环境变量、密钥管理或 `apiKeyHelper` 注入，不要提交。
+用户设置可保存上面的地址，凭据通过启动环境或获准的 helper 提供。交互式首次启动时，项目级 `.claude/settings.json` 和 `.claude/settings.local.json` 中的 `env` 要等首次引导与信任确认后才生效。若此时提示登录，先检查启动 shell 或组织托管配置。
 
 ### 2.4 Key 和 Token 怎么选
 
@@ -143,10 +142,10 @@ claude
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | `x-api-key` | 网关模拟 Anthropic API Key |
 | `ANTHROPIC_AUTH_TOKEN` | `Authorization: Bearer` | 网关发放 Bearer token |
-| `apiKeyHelper` | 运行脚本取回凭据 | Vault、短期 token、轮换密钥 |
+| `apiKeyHelper` | 默认可同时发送 Bearer 和 `x-api-key` | 先核对网关协议，再用于轮换凭据 |
 | `ANTHROPIC_CUSTOM_HEADERS` | 额外自定义 header | 组织路由、租户、非标准认证 |
 
-如果同时存在订阅登录和 API Key，交互模式会提示是否用 Key 覆盖订阅；`-p` 非交互模式中，存在 `ANTHROPIC_API_KEY` 时会直接使用它。排查时先明确当前凭据来源。
+使用自定义网关时，`ANTHROPIC_AUTH_TOKEN` 会直接生效。交互式会话要先批准 API key 才会替代订阅登录。非交互的 `-p` 不弹出这次确认。先清理非预期的凭据来源，再测试同一身份。
 
 ---
 
@@ -154,12 +153,14 @@ claude
 
 ### 3.1 最小 Messages API 请求
 
+下面按 Bearer 网关演示，`claude-sonnet-5-6` 仅作示例，先替换为管理员确认的模型 ID。对 API key 网关，把认证头改为 `x-api-key` 并使用对应变量。测试会发出真实请求，可能计费。
+
 ```bash
 curl -sS -w '\n%{http_code}\n' -X POST "$ANTHROPIC_BASE_URL/v1/messages" \
   -H "Authorization: Bearer $ANTHROPIC_AUTH_TOKEN" \
   -H 'anthropic-version: 2023-06-01' \
   -H 'content-type: application/json' \
-  -d '{"model":"claude-sonnet-4-6","max_tokens":1,"messages":[{"role":"user","content":"."}]}'
+  -d '{"model":"claude-sonnet-5-6","max_tokens":64,"messages":[{"role":"user","content":"."}]}'
 ```
 
 PowerShell：
@@ -168,7 +169,7 @@ PowerShell：
 Invoke-RestMethod -Method Post -Uri "$env:ANTHROPIC_BASE_URL/v1/messages" `
   -Headers @{ Authorization = "Bearer $env:ANTHROPIC_AUTH_TOKEN"; 'anthropic-version' = '2023-06-01' } `
   -ContentType 'application/json' `
-  -Body '{"model":"claude-sonnet-4-6","max_tokens":1,"messages":[{"role":"user","content":"."}]}'
+  -Body '{"model":"claude-sonnet-5-6","max_tokens":64,"messages":[{"role":"user","content":"."}]}'
 ```
 
 然后在 Claude Code 中：
@@ -180,7 +181,7 @@ Invoke-RestMethod -Method Post -Uri "$env:ANTHROPIC_BASE_URL/v1/messages" `
 
 ### 3.2 网关兼容性检查清单
 
-- `/v1/messages` 路径和 Anthropic Messages schema。
+- Anthropic Messages 协议要求 `/v1/messages`。`/v1/messages/count_tokens` 可选，缺少它时 `/context` 可能显示估算值。
 - `Authorization`/`x-api-key`、`anthropic-version`、`anthropic-beta` 和 `content-type` 正确转发。
 - 流式 SSE 事件顺序、工具调用、图片/文档内容块、extended thinking、prompt caching 不被吞掉。
 - 429、529、5xx、超时和 `retry-after` 能被网关保留；不要把所有错误改成 200。
@@ -199,10 +200,10 @@ Invoke-RestMethod -Method Post -Uri "$env:ANTHROPIC_BASE_URL/v1/messages" `
 ```json
 {
   "model": "sonnet",
-  "fallbackModel": ["haiku", "sonnet"],
+  "fallbackModel": ["haiku"],
   "env": {
-    "ANTHROPIC_DEFAULT_OPUS_MODEL": "gateway/claude-opus-5-5",
-    "ANTHROPIC_DEFAULT_SONNET_MODEL": "gateway/claude-sonnet-5-5",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "gateway/claude-opus-5-6",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "gateway/claude-sonnet-5-6",
     "ANTHROPIC_DEFAULT_HAIKU_MODEL": "gateway/claude-haiku-5-5",
     "ANTHROPIC_DEFAULT_FABLE_MODEL": "gateway/claude-fable-5-2"
   }
@@ -213,13 +214,16 @@ Invoke-RestMethod -Method Post -Uri "$env:ANTHROPIC_BASE_URL/v1/messages" `
 
 ### 4.2 Provider 专用映射
 
-Amazon Bedrock：
+仅在网关要求客户端使用对应供应商协议并由网关接管上游认证时才使用以下片段。`SKIP_*_AUTH` 只改变云端认证流程，网关自身仍需要凭据。下面分别演示独立配置。
+
+Amazon Bedrock 的网关自发 Bearer 凭据场景中，还需确认启动环境没有设置 `AWS_BEARER_TOKEN_BEDROCK`，否则该值会优先进入认证头。
 
 ```bash
 export CLAUDE_CODE_USE_BEDROCK=1
 export ANTHROPIC_BEDROCK_BASE_URL='https://llm-gateway.example.com/bedrock'
 export CLAUDE_CODE_SKIP_BEDROCK_AUTH=1
-export ANTHROPIC_DEFAULT_OPUS_MODEL='us.anthropic.claude-opus-5-5'
+export ANTHROPIC_AUTH_TOKEN="${GATEWAY_KEY:?请先注入网关令牌}"
+export ANTHROPIC_DEFAULT_OPUS_MODEL='your-approved-inference-profile'
 ```
 
 Google Cloud 的 Agent Platform：
@@ -230,6 +234,7 @@ export ANTHROPIC_VERTEX_BASE_URL='https://llm-gateway.example.com/vertex'
 export ANTHROPIC_VERTEX_PROJECT_ID='your-gcp-project-id'
 export CLOUD_ML_REGION='us-east5'
 export CLAUDE_CODE_SKIP_VERTEX_AUTH=1
+export ANTHROPIC_AUTH_TOKEN="${GATEWAY_KEY:?请先注入网关令牌}"
 ```
 
 Vertex 各模型可以使用对应 `VERTEX_REGION_CLAUDE_*` 变量；无法被当前 Claude Code 识别的模型 ID，需要用 `ANTHROPIC_DEFAULT_*_MODEL_SUPPORTED_CAPABILITIES` 声明 `effort`、`xhigh_effort`、`thinking`、`adaptive_thinking` 等能力。
@@ -239,7 +244,7 @@ Microsoft Foundry：
 ```bash
 export CLAUDE_CODE_USE_FOUNDRY=1
 export ANTHROPIC_FOUNDRY_BASE_URL='https://llm-gateway.example.com/foundry'
-export ANTHROPIC_FOUNDRY_API_KEY='sk-gateway-key'
+export ANTHROPIC_FOUNDRY_API_KEY="${GATEWAY_KEY:?请先注入网关密钥}"
 ```
 
 Claude Platform on AWS：
@@ -249,13 +254,14 @@ export CLAUDE_CODE_USE_ANTHROPIC_AWS=1
 export ANTHROPIC_AWS_BASE_URL='https://llm-gateway.example.com/anthropic-aws'
 export ANTHROPIC_AWS_WORKSPACE_ID='wrkspc_01ABCDEFGHIJKLMN'
 export CLAUDE_CODE_SKIP_ANTHROPIC_AWS_AUTH=1
+export ANTHROPIC_AUTH_TOKEN="${GATEWAY_KEY:?请先注入网关令牌}"
 ```
 
 每种 Provider 的环境变量、region、认证和模型 ID 要以当前官方 Provider 页面为准；不要把 Bedrock inference profile ARN 当成 Anthropic API 的 model ID。
 
 ### 4.3 1M context 和自定义模型
 
-只有底层模型确实支持 1M context 时才使用：
+Opus 5.6 与 Sonnet 5.6 原生支持 1M。旧版 4.6 只有在上游仍提供扩展窗口时才适合显式加后缀，例如以下命令。
 
 ```text
 /model claude-sonnet-4-6[1m]
@@ -264,12 +270,12 @@ export CLAUDE_CODE_SKIP_ANTHROPIC_AWS_AUTH=1
 自定义模型可加入 `/model` picker：
 
 ```bash
-export ANTHROPIC_CUSTOM_MODEL_OPTION='gateway/claude-opus-5-5'
+export ANTHROPIC_CUSTOM_MODEL_OPTION='gateway/claude-opus-5-6'
 export ANTHROPIC_CUSTOM_MODEL_OPTION_NAME='Opus via Gateway'
 export ANTHROPIC_CUSTOM_MODEL_OPTION_DESCRIPTION='Internal gateway deployment'
 ```
 
-未被 Claude Code 识别的模型，effort、thinking、context 和 fallback 可能默认关闭；用 `modelOverrides` 或 `*_SUPPORTED_CAPABILITIES` 明确声明，不要只靠模型名猜。
+识别不了的模型 ID 可能缺少 effort、thinking 等能力。按真实部署用 `modelOverrides` 映射，或用 `*_SUPPORTED_CAPABILITIES` 声明已验证的能力。对于无法匹配的第三方模型 ID，2.1.323 起客户端可能按 1M 估算。上游只支持更小窗口时，请按[模型配置说明](https://code.claude.com/docs/en/model-config)核对 `CLAUDE_CODE_MAX_CONTEXT_TOKENS` 的适用条件。
 
 ---
 
@@ -280,17 +286,18 @@ export ANTHROPIC_CUSTOM_MODEL_OPTION_DESCRIPTION='Internal gateway deployment'
 | 终端 CLI | shell 环境变量或 settings | 新终端不会继承临时 `$env:`，检查 `/status` |
 | VS Code | `claudeCode.environmentVariables` | 扩展终端和系统终端环境不同 |
 | Desktop | 管理员下发；本地开发者模式配置 | SSH 会话需要 `sshHostAllowlist`，远端主机访问网关 |
-| GitHub Actions | `ANTHROPIC_BASE_URL` + Secret | 不把 token 写进 YAML；Action 的 `anthropic_api_key` 也要指向网关 secret |
+| GitHub Actions | 在步骤的 `env` 中注入网关地址和 Secret | 移除会覆盖环境变量的 `anthropic_api_key` 输入，Bearer 网关另见下文 |
 | Agent SDK | TypeScript 合并 `process.env`；Python `env` 继承 | TS 的 `options.env` 会替换整个环境，忘记展开会丢 PATH/凭据 |
-| Cloud/Slack/Remote Control | 通常不能依赖本机网关变量 | 按官方 surface 说明配置；需要远端能访问网关 |
+| Cloud / Remote Control | 云端单独配置环境，Remote Control 需要 claude.ai 身份 | 用网关密钥替代账号登录时不可用 Remote Control |
 
-VS Code 示例：
+官方 GitHub Action 的启动检查需要 `ANTHROPIC_API_KEY`。若使用 Bearer 网关，按[官方说明](https://code.claude.com/docs/en/llm-gateway-connect)在步骤环境中把 `ANTHROPIC_API_KEY` 与 `ANTHROPIC_AUTH_TOKEN` 指向同一份受控网关 Secret。该要求适用于这个 Action，不要直接套到普通终端。
+
+VS Code 面板示例只保存 URL。凭据由启动 VS Code 的环境或用户级受控配置提供。
 
 ```json
 {
   "claudeCode.environmentVariables": [
-    { "name": "ANTHROPIC_BASE_URL", "value": "https://llm-gateway.example.com" },
-    { "name": "ANTHROPIC_AUTH_TOKEN", "value": "${env:GATEWAY_KEY}" }
+    { "name": "ANTHROPIC_BASE_URL", "value": "https://llm-gateway.example.com" }
   ]
 }
 ```
@@ -329,7 +336,7 @@ X-Tenant: example'
 }
 ```
 
-脚本只输出凭据，不要输出日志；设置合理权限和超时，轮换失败要让 Claude Code 明确报错。
+`apiKeyHelper` 只输出凭据，不要输出日志。需要轮换自定义请求头时，2.1.341+ 可用 `customHeadersHelper`，其标准输出须为请求头名称到字符串值的 JSON 对象。两种脚本都应放在可信目录，失败时明确报错。
 
 ### 关闭网关以外的非必要流量
 
@@ -379,9 +386,9 @@ LiteLLM、One API 等兼容层适合统一多 Provider，但其模型名、Respo
 | 改了 Base URL 仍走旧线路 | 终端未重开、设置层级被覆盖、切换器回写 | `Get-Command/which`、`/status`、检查 User/Project/Managed |
 | 模型不支持 | 网关只接受自定义 ID、alias 未映射、Provider 需要 ARN/部署名 | 直接用真实 ID → `ANTHROPIC_DEFAULT_*_MODEL` → `modelOverrides` |
 | 工具调用失败 | 网关丢 tool schema、流式事件或 beta header | Gateway Protocol 检查，先用最小 tool-use 请求 |
-| 1M/effort 不可用 | 上游不支持、网关丢 beta、能力未声明 | 去掉 `[1m]` 对比，声明 `SUPPORTED_CAPABILITIES` |
+| 1M 或 effort 不可用 | 上游限额、ID 识别错误、能力未声明 | 分别检查模型窗口与能力映射，用 `/context` 和 `/effort status` 验证 |
 | 频繁 529/429 | 上游过载或网关限流 | 保留 429/529 和 retry-after，配置 fallback/重试预算 |
-| Remote Control/Cloud 不能走本机网关 | 远端环境看不到本机 `localhost` 和 shell 变量 | 给远端配置可达 URL，或明确使用官方登录线路 |
+| Remote Control 不可用 | 网关凭据替代了 claude.ai 登录 | 先确认当前认证方式是否支持该功能，云端任务另查运行环境 |
 | 费用和订阅显示不一致 | 网关按自己的计费；API Key 覆盖订阅 | `/usage` 与网关账单分开核对 |
 | 切换后设置又被改回 | CC Switch/MDM/登录同步回写 | 关闭自动回写，确认最终生效文件和优先级 |
 
@@ -403,27 +410,9 @@ LiteLLM、One API 等兼容层适合统一多 Provider，但其模型名、Respo
 
 ## 10. 参考资料
 
-本文核验日期：2026-11-17；官方 latest 版本：`2.1.326`；本机只读帮助基线：`2.1.319`。
-
-- Connect Claude Code to an LLM gateway：https://code.claude.com/docs/en/llm-gateway-connect
-- Gateway compatibility guide：https://code.claude.com/docs/en/llm-gateway-protocol
-- LLM gateway overview：https://code.claude.com/docs/en/llm-gateway
-- Model configuration：https://code.claude.com/docs/en/model-config
-- Environment variables：https://code.claude.com/docs/en/env-vars
-- Settings reference：https://code.claude.com/docs/en/settings-reference
-- Amazon Bedrock：https://code.claude.com/docs/en/amazon-bedrock
-- Google Cloud Agent Platform：https://code.claude.com/docs/en/google-vertex-ai
-- Microsoft Foundry：https://code.claude.com/docs/en/microsoft-foundry
-- Claude Platform on AWS：https://code.claude.com/docs/en/claude-platform-on-aws
-- Enterprise deployment overview：https://code.claude.com/docs/en/third-party-integrations
-- Claude Code GitHub Releases：https://github.com/anthropics/claude-code/releases
-- CC Switch（第三方配置管理）：https://github.com/farion1231/cc-switch
-- LiteLLM：https://github.com/BerriAI/litellm
-
-Gateway 是基础设施，不是“换一个 URL 就完成的模型兼容层”。请以网关实际协议、日志和计费为准，并定期按官方 changelog 复核变量名和 Provider 行为。
-
-- https://code.claude.com/docs/en/llm-gateway
-- https://code.claude.com/docs/en/amazon-bedrock
-- https://code.claude.com/docs/en/google-vertex-ai
-- https://code.claude.com/docs/en/microsoft-foundry
-本轮更新依据：[v2.1.326 官方发布说明](https://github.com/anthropics/claude-code/releases/tag/v2.1.326)、[官方文档索引](https://code.claude.com/docs/llms.txt)、[npm 版本与渠道](https://registry.npmjs.org/@anthropic-ai/claude-code)。
+- [选择网关](https://code.claude.com/docs/en/gateways)、[连接已有网关](https://code.claude.com/docs/en/llm-gateway-connect)、[协议兼容性](https://code.claude.com/docs/en/llm-gateway-protocol)
+- [组织部署](https://code.claude.com/docs/en/llm-gateway-rollout)、[模型映射](https://code.claude.com/docs/en/model-config)、[快速模式](https://code.claude.com/docs/en/fast-mode)
+- [权限模式](https://code.claude.com/docs/en/permission-modes)、[环境变量](https://code.claude.com/docs/en/env-vars)、[设置参考](https://code.claude.com/docs/en/settings-reference)
+- [Amazon Bedrock](https://code.claude.com/docs/en/amazon-bedrock)、[Google Cloud](https://code.claude.com/docs/en/google-vertex-ai)、[Microsoft Foundry](https://code.claude.com/docs/en/microsoft-foundry)
+- [Claude Platform on AWS](https://code.claude.com/docs/en/claude-platform-on-aws)
+- [官方更新日志](https://code.claude.com/docs/en/changelog)、[GitHub Releases](https://github.com/anthropics/claude-code/releases)、[npm 版本与渠道](https://registry.npmjs.org/@anthropic-ai/claude-code)

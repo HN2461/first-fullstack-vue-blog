@@ -1,7 +1,7 @@
 ---
 title: "第 04 篇：Claude Code 设置、CLAUDE.md 与个性化配置（程序员深度版）"
 slug: "ai-agent-claudecode-claudecode-76aa3c89"
-summary: "按 2026-11-17 官方设置页重建 249 项配置索引，补充目录外写入限制、无人值守拒绝、沙箱审批默认值、Code Mode、Fable 5.2，并移除已废弃状态栏配置的推荐。"
+summary: "按 2026-12-24 官方参考更新 265 项设置索引，讲解 Opus 与 Sonnet 5.6 的默认值、沙箱路径审批、配置优先级和自动压缩，修正权限与界面配置示例。"
 category: "ClaudeCode"
 categoryPath:
   - "AI相关"
@@ -27,20 +27,24 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 04 篇：Claude Code 设置、CLAUDE.md 与个性化配置（程序员深度版）
 
-> 本文按 2026-11-17 官方 Settings Reference 与 2.1.326 发布说明复核，重点说明设置作用域、有效默认值和迁移影响。第 12 节的 249 项索引来自本次实际获取的官方页面，版本门槛与例外见各键原文。
-
-
-> 版本边界（2026-11-17）：npm `latest/next=2.1.326`，`stable=2.1.311`；本机只读核验为 `2.1.319`。本文以当日直接获取的官方文档、`v2.1.314` 至 `v2.1.326` 发布记录和 npm 信息更新；本机帮助只验证 2.1.319 已有入口，未执行客户端升级或界面操作。`latest` 是最新正式发布渠道，不能与 npm 的 `stable` 标签混为一谈。
+> 排查配置时先看作用域和数据类型，再看谁覆盖了它。第 12 节按主题列出 265 项设置，每个键都可跳到官方的默认值、版本要求与例外。
+>
+> 核验于 2026-12-24。npm `latest` 和 `next` 均为 `2.1.358`，`stable` 为 `2.1.352`。下文按官方文档及发布记录标明版本条件。本机 `2.1.346` 仅用于核对命令行帮助。
 
 [[toc]]
 
 ## 0. 当前配置迁移：先修正默认值，再查完整索引
 
-本轮从官方 Settings Reference 重新提取 **249 个索引项**，下文已替换旧 244 项表格。索引包含普通 settings、managed 和 `~/.claude.json` 字段，不能整表复制到一个文件；新增进索引不代表本次 CLI 才首次支持。
+从上次索引到本次，官方配置表增加了 16 项。以下是升级时值得先检查的设置。
 
-| 配置 / 旧用法 | 2026-11-17 核对结果 | 使用边界 |
+| 配置 | 生效条件 | 使用边界 |
 |---|---|---|
-| `sandbox.autoAllowBashIfSandboxed` | 当前默认 false；官方条目注明 2.1.324 之前为 true，2.1.325 正式发布说明也确认变化 | false 使用普通权限流程；true 是显式选择 auto-allow |
+| `sandbox.autoAllowBashIfSandboxed` | 默认 false | 沙箱内 Bash 仍走普通权限流程 |
+| `sandbox.credentials.preset` | 2.1.341+ 默认 `standard`，用户或托管设置 | 隐藏常见凭据路径，部分 Desktop 会话有例外，不能据此假定环境变量也已隐藏 |
+| `sandbox.filesystem.ask` | 2.1.354+，路径字符串或对象数组 | 指定访问前需批准的路径，见第 4 节 |
+| `disableDirectMcpSkills` | 托管策略 | 控制连接器以外的 MCP 技能。云服务商和组织登录条件见第 2 篇 |
+| `customHeadersHelper` | 2.1.341+ | 输出请求头的 JSON 对象，不能和只返回凭据的 `apiKeyHelper` 混用输出格式 |
+| `showNotificationPreviews` | 全局配置 | 共享屏幕前可在 `/config` 关闭通知中的会话预览 |
 | `permissions.blockWritesOutsideWorkingDirectories` | 2.1.314+，限制 Write/Edit/NotebookEdit 写入工作目录外 | 不限制 shell、MCP、hook 程序；存在 Claude 自身文件例外；可能影响 EnterWorktree/ExitWorktree |
 | `permissions.denyInsteadOfPrompting` | 2.1.319+，本来要询问的动作直接拒绝 | 用户/managed/--settings 生效；不是批准开关，也不跳过项目信任 |
 | `idleCompaction` | 满足条件时默认开启的空闲压缩 | 默认 200K 门槛、一小时 TTL、空闲约一小时；不是每个会话都触发 |
@@ -55,17 +59,15 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 
 ### 0.2 Code Mode、模型与渠道
 
-Code Mode 用 `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` 在 shell/用户 env 中显式试用，项目不能启用，managed 可用 0 禁止。它需要 2.1.323+、支持的原生构建和直接 Anthropic 连接；默认关闭。详细限制见第二篇，不能在网关模板中默认塞入这个变量。
+Code Mode 默认关闭。可在受支持的交互终端用 `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` 试用。2.1.331 起可直连部分云提供商，仍不支持通过网关使用。另见 [Code Mode 的启动要求](https://code.claude.com/docs/en/code-mode#requirements)。
 
-2.1.321 加入 Fable 5.2，`fable` 当前通常解析到该模型；网关是否提供 `claude-fable-5-2` 必须单独确认。Opus 4.8 的 fast mode 在 2026-10-30 已弃用，官方计划 2026-11-30 移除，届时请求将报错而非回退标准速度；该说明只针对 fast mode，不等于 Opus 4.8 普通模型同时退役。
+2.1.354 引入 Opus 5.6 与 Sonnet 5.6。升级后先看 `/model` 和 `/effort status`。旧模型上的独立推理强度和压缩窗口不会自动迁到 5.6。命令行、账号偏好与配置文件中固定的 ID 也可能产生不同结果。
 
 ### 0.3 升级后如何验证配置确实保存
 
-2.1.326 会提示无法写入的权限规则/目录设置文件、会话中损坏的 settings，以及被忽略的插件元数据。检查 `/status`、`/config`、`/permissions` 的有效状态；出现保存警告时先修复配置文件，不能以菜单里曾经选中过为依据。
+2.1.347 起显式设置 `CLAUDE_CONFIG_DIR` 后，`~/.claude` 中的用户指令可能不再加载。用 `/memory` 核对指令文件，用 `/config` 查覆盖提示，用 `/status` 查损坏的文件和无效规则。若设置无法保存，先修复报错文件，再重启确认。
 
-本轮直接获取的官方配置条目比文档检索缓存更新；`autoAllowBashIfSandboxed` 以当前页面的 false 和正式发布说明为准，不采用缓存中的旧 true 默认值。
-
-资料：[配置参考](https://code.claude.com/docs/en/settings-reference)、[2.1.314](https://github.com/anthropics/claude-code/releases/tag/v2.1.314)、[2.1.323](https://github.com/anthropics/claude-code/releases/tag/v2.1.323)、[2.1.325](https://github.com/anthropics/claude-code/releases/tag/v2.1.325)、[2.1.326](https://github.com/anthropics/claude-code/releases/tag/v2.1.326)。
+2.1.353 起，用户层禁用 Hook、禁用技能 shell 执行或设置 `skipWebFetchPreflight: false` 时，这些限制优先于共享项目设置，项目本地设置仍可覆盖用户层。组织策略优先。参见 [2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353) 与 [2.1.354](https://github.com/anthropics/claude-code/releases/tag/v2.1.354)。
 
 
 ---
@@ -172,7 +174,7 @@ Claude Code 的配置有三类容易混淆的东西：
 }
 ```
 
-规则语法支持工具名、路径和命令模式，例如 `Bash(npm run *)`。`deny` 会阻止调用，`ask` 强制显示确认，`allow` 减少重复确认；组织托管规则可能仍然叠加或锁定。规则中的相对路径以会话主工作目录为基准，不一定是仓库根目录。
+同一动作按 `deny` → `ask` → `allow` 判断。文件工具的 `./path` 相对当前目录，`/path` 相对设置来源，例如项目设置中的 `/src` 指向项目下的 src，而用户设置里的 `/src` 指向用户配置目录下的 src。`Read` 规则不能代替对 shell 或外部工具的限制。
 
 ### 3.2 当前模式和关键锁
 
@@ -182,16 +184,18 @@ Claude Code 的配置有三类容易混淆的东西：
     "defaultMode": "acceptEdits",
     "disableBypassPermissionsMode": "disable"
   },
-  "disableAutoMode": false,
-  "useAutoModeDuringPlan": true
+  "disableAutoMode": "disable",
+  "useAutoModeDuringPlan": false
 }
 ```
 
-- `default` / Manual：按规则逐次询问。
-- `acceptEdits`：自动批准文件编辑，命令仍受规则和安全检查。
+上例适合用户设置。`disableAutoMode` 只接受字符串 `"disable"`，恢复默认时删除该键。`useAutoModeDuringPlan` 是布尔值，可放用户、项目本地或托管设置。
+
+- `default` / `manual`：按规则逐次询问。
+- `acceptEdits`：可自动批准编辑及部分常用文件命令，其他动作仍受规则和安全检查。
 - `plan`：先分析和计划，适合重构和陌生仓库。
 - `auto`：使用自动模式分类器；生产部署、外传敏感数据、破坏性操作等仍可能阻止。
-- `dontAsk`：不弹询问，未匹配 allow 的动作直接拒绝。
+- `dontAsk`：允许正常的工作目录内读取及预批准动作，原本需询问的调用通常直接拒绝。
 - `bypassPermissions`：跳过大部分检查，需显式启动或组织允许。
 
 项目和 local 设置中的 `auto`/`bypassPermissions` 不能绕过官方限制；组织可通过托管设置中的 `disableAutoMode`、`permissions.disableBypassPermissionsMode` 和 `allowManagedPermissionRulesOnly` 强制边界。
@@ -204,7 +208,7 @@ Claude Code 的配置有三类容易混淆的东西：
 
 ## 4. Sandbox：命令执行的第二道边界
 
-Sandbox 主要隔离 Bash/命令的文件系统和网络访问，和 Claude Code 的工具权限是两层控制：
+以下为**用户设置**示例。`sandbox.network.strictAllowlist` 只接受用户、托管设置或 `--settings`。使用严格名单时，仓库提供的域名不会扩充名单。`allowWrite` 在已有可写范围上增加目录，无法把工作目录限制到只剩这两项。
 
 ```json
 {
@@ -219,15 +223,18 @@ Sandbox 主要隔离 Bash/命令的文件系统和网络访问，和 Claude Code
     "filesystem": {
       "allowWrite": ["./dist", "./coverage"],
       "denyWrite": ["./.env", "./production"],
-      "denyRead": ["./secrets"]
+      "denyRead": ["./secrets"],
+      "ask": [
+        { "path": "~/Reports", "access": "write", "yesLasts": "session" }
+      ]
     }
   }
 }
 ```
 
-当前示例显式使用 false，保留普通权限审批；需要 auto-allow 才改为 true。托管启用 sandbox 时，true 必须放在最高优先级的 managed 来源，不能只在低优先级用户配置覆盖。
+在 2.1.354+，示例中的 `ask` 会先拦截对 `~/Reports` 的写入。若命令的报错包含被拦截路径，Claude 回复结束后才可能出现审批提示。`yesLasts` 限制本次批准的保存期限。排障时先看命令报错和 `/status`，不要为了消除提示就放开全部命令。
 
-常用键包括：`sandbox.enabled`、`failIfUnavailable`、`autoAllowBashIfSandboxed`、`excludedCommands`、`allowUnsandboxedCommands`、`filesystem.*`、`network.*`、`credentials.*`。macOS、Linux 和 WSL 支持 Bash sandbox 的平台能力不同；**Claude Code sandbox 不在原生 Windows 上运行**，如果设置 `failIfUnavailable`，原生 Windows 会在启动时退出。需要隔离时应使用 WSL2 或容器，并且不要把某个平台能拦截的路径当成所有平台都能拦截。组织托管的 `allowManagedReadPathsOnly`、`allowManagedDomainsOnly`、`strictAllowlist` 和凭据注入策略可能覆盖个人配置。
+常用键包括：`sandbox.enabled`、`failIfUnavailable`、`autoAllowBashIfSandboxed`、`excludedCommands`、`allowUnsandboxedCommands`、`filesystem.*`、`network.*`、`credentials.*`。macOS、Linux 和 WSL2 支持 Bash sandbox 的平台能力不同；**Claude Code sandbox 不在原生 Windows 上运行**，如果同时开启 `sandbox.enabled` 和 `sandbox.failIfUnavailable`，原生 Windows 会在启动时退出。需要隔离时应使用 WSL2 或容器，并且不要把某个平台能拦截的路径当成所有平台都能拦截。组织托管的 `allowManagedReadPathsOnly`、`allowManagedDomainsOnly`、`strictAllowlist` 和凭据注入策略可能覆盖个人配置。
 
 凭据注入 (`sandbox.credentials.files/envVars/awsPairs/sigv4`) 要求明确掩码字段和失败行为；默认不要开启明文注入，也不要把读取出的秘密打印到 transcript。
 
@@ -237,7 +244,11 @@ Sandbox 主要隔离 Bash/命令的文件系统和网络访问，和 Claude Code
 
 ### 5.1 当前模型和 alias
 
-官方当前模型页列出 Anthropic API 上的 Opus 5.5、Sonnet 5.5、Haiku 5.5，以及 Fable 5.2（旧 Fable ID 的支持与迁移以实际账号为准）；第三方 Provider 的实际 ID 可能不同。常用入口：
+从 2.1.354 起，Anthropic API 上 `opus` 和 `sonnet` 通常分别指向 `claude-opus-5-6`、`claude-sonnet-5-6`，`haiku` 对应 Haiku 5.5，`fable` 通常对应 Fable 5.2。Enterprise 默认仍为 Opus 5.5，管理员允许后才可选 5.6。Microsoft Foundry 默认 Sonnet 5.6，需提前部署或指定已有模型。不同地区、数据保留策略和额度也会影响结果。
+
+**快速模式单独检查**。Opus 4.8 的 fast mode 已于 2026-11-30 移除。沿用该模型时执行 `/fast off`，否则请求会失败。Anthropic API 的 Opus 5.6 尚未普遍支持快速模式。已有快速偏好的新会话可能继续使用 Opus 5.5，手动选择 5.6 后即使 `/fast` 显示 ON，也可能按标准速度运行。
+
+以下命令逐条选用。
 
 ```text
 /model opus
@@ -250,6 +261,9 @@ Sandbox 主要隔离 Bash/命令的文件系统和网络访问，和 Claude Code
 
 ```bash
 claude --model sonnet
+```
+
+```powershell
 $env:ANTHROPIC_MODEL = 'sonnet'
 ```
 
@@ -257,7 +271,7 @@ $env:ANTHROPIC_MODEL = 'sonnet'
 
 ### 5.2 effort 和 ultracode
 
-当前 effort 档位是 `low`、`medium`、`high`、`xhigh`、`max`；`ultracode` 是在支持的模型上打开更高代码工作模式的独立开关。使用：
+按模型支持情况选择 `low`、`medium`、`high`、`xhigh`、`max`。Opus 5.6 和 Sonnet 5.6 初始为 `medium`。`ultracode` 控制是否为较大任务编排动态工作流，通过 `/effort ultracode` 切换时不会改变当前推理强度。
 
 ```text
 /effort low
@@ -277,7 +291,7 @@ claude --effort high
   "maxEffortLevel": "high",
   "ultracode": false,
   "modelSettings": {
-    "claude-sonnet-5-5": { "effortLevel": "high" }
+    "claude-sonnet-5-6": { "effortLevel": "high" }
   }
 }
 ```
@@ -286,14 +300,14 @@ claude --effort high
 
 ### 5.3 1M context 与 auto-compact
 
-支持的模型可以在完整模型 ID 或 alias 后加 `[1m]`：
+Opus 4.7 及以后、Sonnet 5 及以后、Haiku 5.5 与 Fable 原生支持 1M，无需追加 `[1m]`。较早的 Opus 4.6、Sonnet 4.6 在账号仍可用且支持扩展窗口时才需要该后缀。下方第一行检查当前窗口，第二行演示旧模型的显式选择。
 
 ```text
-/model opus[1m]
+/context
 /model claude-sonnet-4-6[1m]
 ```
 
-网关或自定义模型 ID 不一定会被识别；这时用 `CLAUDE_CODE_MAX_CONTEXT_TOKENS`、`CLAUDE_CODE_DISABLE_1M_CONTEXT` 和 `CLAUDE_CODE_AUTO_COMPACT_WINDOW` 按官方规则校正，不要只把模型名字改成 `1m`。
+对自定义 ID 要核对网关真实容量及 `CLAUDE_CODE_MAX_CONTEXT_TOKENS` 的适用条件。`CLAUDE_CODE_DISABLE_1M_CONTEXT=1` 可限制窗口。`CLAUDE_CODE_AUTO_COMPACT_WINDOW` 只设压缩门槛，不能扩容。
 
 当前自动压缩配置：
 
@@ -309,7 +323,7 @@ claude --effort high
 }
 ```
 
-从新版本开始，`/autocompact` 保存的是当前模型对应的窗口，subagent 还可在 front matter 里单独设置 `autoCompactWindow`。网关返回的上下文能力、模型原生窗口和 Claude Code 识别结果不一致时，`/context` 是最终诊断入口。
+`/autocompact` 保存当前模型的窗口，`autoCompactWindow` 最低 100000，实际不超过模型窗口。`idleCompaction` 用于长会话空闲时压缩。`precomputeCompactionEnabled` 控制在上下文将满前预先生成摘要的行为，需符合计划、会话类型与功能开关条件。用 `/context` 核对实际占用。
 
 ---
 
@@ -325,7 +339,7 @@ claude --effort high
 }
 ```
 
-官方 `env-vars` 页面当前列出 390 余个变量，覆盖 Provider、代理、网关、上下文、调试、Hook、MCP、终端和隐私。高频项包括：
+官方 `env-vars` 页面覆盖 Provider、代理、网关、上下文、调试、Hook、MCP、终端和隐私。高频项包括：
 
 | 变量 | 用途 |
 | --- | --- |
@@ -355,7 +369,7 @@ claude --effort high
   "theme": "dark",
   "tui": "fullscreen",
   "editorMode": "vim",
-  "viewMode": "compact",
+  "viewMode": "focus",
   "statusLine": {
     "type": "command",
     "command": "node ./scripts/statusline.mjs"
@@ -366,7 +380,7 @@ claude --effort high
 }
 ```
 
-`statusLine` 可接收模型、上下文和成本等状态；`subagentStatusLine` 已在 2.1.323 移除，不再使用旧子代理状态行脚本；不要在状态栏打印 Key 或完整路径。`/statusline` 可以让 Claude 根据当前 shell 自动生成建议。`keybindings.json` 用于快捷键，`/keybindings` 打开编辑；Vim 输入模式通过 `editorMode` 和 `vimInsertModeRemaps` 配置。
+`viewMode` 只接受 `default`、`verbose` 或 `focus`。`/tui classic` 对应配置值 `"default"`。保留 `statusLine` 前先确认脚本存在，避免输出凭据。`subagentStatusLine` 已在 2.1.323 移除。`/keybindings` 打开快捷键配置，Vim 输入模式用 `editorMode` 设置。
 
 常见键：`theme`、`tui`、`viewMode`、`maxProseWidth`、`timeFormat`、`timeZone`、`defaultShell`、`fileSuggestion`、`spellcheck`、`voice`、`voiceEnabled`、`promptSuggestionEnabled`、`diffTool`、`externalEditorContext`。`~/.claude.json` 中的 Global config 键不要误放到项目 `settings.json`。
 
@@ -423,7 +437,7 @@ claude --effort high
 | 项目 env 没生效 | 变量被 shell/Managed 覆盖，或该变量只允许 user/managed scope |
 | MCP connected 但无工具 | 工具延迟加载、`enabled/disabledMcpjsonServers`、Provider 不支持 tool search |
 | Plugin 安装后无命令 | marketplace policy、Plugin 未启用、命名空间、需 `/reload-plugins` |
-| 1M context 不工作 | 模型不支持、网关丢 beta、未使用 `[1m]`、`CLAUDE_CODE_DISABLE_1M_CONTEXT` 覆盖 |
+| 1M context 不工作 | 核对原生窗口、旧型号的 `[1m]` 权限、自定义 ID 的识别结果及 `CLAUDE_CODE_DISABLE_1M_CONTEXT` |
 | 自动模式不可选 | 组织禁用、Provider/模型不支持、feature flags 未获取、HIPAA/Managed 策略 |
 
 不要一遇到问题就删除整个 `~/.claude`；先备份设置，运行 `/doctor`，并逐项验证优先级。
@@ -432,22 +446,22 @@ claude --effort high
 
 ## 12. 全量配置索引说明
 
-下表由 2026-11-17 直接获取的官方 Settings Reference 生成，包含 **249 个索引项**。键名链接到原文，可查默认值、类型、版本和例外。Any file 表示普通配置层都可使用，Managed 只允许组织管理，Global config 属于 `~/.claude.json`。已移除字段从当前表撤下；保留的历史兼容字段仍按对应说明处理。
+下表按 [Settings Reference](https://code.claude.com/docs/en/settings-reference#settings-index) 的 265 个索引项分组，保留官方用途和作用域。Any file 仍可能有取值限制，Managed 仅限组织策略，Global config 指 `~/.claude.json`。点击键名查看完整条件。
 
 ### Model and responses（23 项）
 
 | 配置键 | 作用域 | 官方用途（原文摘要） |
 | --- | --- | --- |
-| [`advisorModel`](https://code.claude.com/docs/en/settings-reference#advisormodel) | Any file | Pick which model answers when Claude asks the [advisor tool](https://code.claude.com/docs/en/advisor.md) |
+| [`advisorModel`](https://code.claude.com/docs/en/settings-reference#advisormodel) | Any file | The advisor is deprecated and turns off starting in January 2027. Pick which model answers when Claude asks the [advisor tool](https://code.claude.com/docs/en/advisor.md) |
 | [`alwaysThinkingEnabled`](https://code.claude.com/docs/en/settings-reference#alwaysthinkingenabled) | Any file | Turn [extended thinking](https://code.claude.com/docs/en/model-config.md#extended-thinking) off for every session |
-| [`availableModels`](https://code.claude.com/docs/en/settings-reference#availablemodels) | Any file | [Restrict which models](https://code.claude.com/docs/en/model-config.md#restrict-model-selection) people can pick |
+| [`availableModels`](https://code.claude.com/docs/en/settings-reference#availablemodels) | Any file | [Restrict which models](https://code.claude.com/docs/en/model-config.md#restrict-model-selection) users can pick |
 | [`availableModelsMatch`](https://code.claude.com/docs/en/settings-reference#availablemodelsmatch) | Managed | Make each `availableModels` model ID entry [permit only the version it names](https://code.claude.com/docs/en/model-config.md#block-specific-models-or-versions) |
 | [`deniedModels`](https://code.claude.com/docs/en/settings-reference#deniedmodels) | Managed | [Block specific models](https://code.claude.com/docs/en/model-config.md#block-specific-models-or-versions), even ones `availableModels` permits |
 | [`effortLevel`](https://code.claude.com/docs/en/settings-reference#effortlevel) | Any file | Set a default [effort level](https://code.claude.com/docs/en/model-config.md#adjust-effort-level) for models without a saved level of their own |
 | [`enforceAvailableModels`](https://code.claude.com/docs/en/settings-reference#enforceavailablemodels) | Any file | Keep the [`/model` Default choice](https://code.claude.com/docs/en/model-config#enforce-the-allowlist-for-the-default-model) inside your `availableModels` allowlist |
 | [`fallbackModel`](https://code.claude.com/docs/en/settings-reference#fallbackmodel) | Any file | Name [backup models](https://code.claude.com/docs/en/model-config.md#fallback-model-chains) for when the primary is overloaded |
 | [`fastMode`](https://code.claude.com/docs/en/settings-reference#fastmode) | Any file | Turn [fast mode](https://code.claude.com/docs/en/fast-mode.md) on for sessions where it's available |
-| [`fastModePerSessionOptIn`](https://code.claude.com/docs/en/settings-reference#fastmodepersessionoptin) | Any file | Require people to turn [fast mode](https://code.claude.com/docs/en/fast-mode.md) on each session |
+| [`fastModePerSessionOptIn`](https://code.claude.com/docs/en/settings-reference#fastmodepersessionoptin) | Any file | Require developers to turn [fast mode](https://code.claude.com/docs/en/fast-mode.md) on each session |
 | [`language`](https://code.claude.com/docs/en/settings-reference#language) | Any file | Have Claude respond in a language other than English |
 | [`maxEffortLevel`](https://code.claude.com/docs/en/settings-reference#maxeffortlevel) | Any file | Cap the [effort level](https://code.claude.com/docs/en/model-config.md#adjust-effort-level) for every model or per model, on every provider |
 | [`model`](https://code.claude.com/docs/en/settings-reference#model) | Any file | Change the [model](https://code.claude.com/docs/en/model-config.md#set-a-default-model-for-new-sessions) Claude Code starts with |
@@ -466,7 +480,7 @@ claude --effort high
 
 | 配置键 | 作用域 | 官方用途（原文摘要） |
 | --- | --- | --- |
-| [`agent`](https://code.claude.com/docs/en/settings-reference#agent) | Any file | Start every session as a named [subagent](https://code.claude.com/docs/en/sub-agents.md) with its prompt, tools, and model |
+| [`agent`](https://code.claude.com/docs/en/settings-reference#agent) | Any file | Start sessions as a named [subagent](https://code.claude.com/docs/en/sub-agents.md) with its prompt, tools, and model |
 | [`crossSessionInbound`](https://code.claude.com/docs/en/settings-reference#crosssessioninbound) | Any file | Choose whether Claude Code delivers [messages from your other sessions](https://code.claude.com/docs/en/cross-session-messaging.md#control-inbound-messages), shows a notice without delivering them, or refuses them |
 | [`disableAgentView`](https://code.claude.com/docs/en/settings-reference#disableagentview) | Any file | Turn off background agents and [agent view](https://code.claude.com/docs/en/agent-view.md) |
 | [`isolatePeerMachines`](https://code.claude.com/docs/en/settings-reference#isolatepeermachines) | Any file | Ask you before Claude [messages one of your sessions on another machine](https://code.claude.com/docs/en/cross-session-messaging.md#require-approval-for-cross-machine-messages) |
@@ -475,7 +489,7 @@ claude --effort high
 | [`worktree`](https://code.claude.com/docs/en/settings-reference#worktree) | Any file | Configure how Claude Code creates git [worktrees](https://code.claude.com/docs/en/worktrees.md) |
 | [`worktree.baseRef`](https://code.claude.com/docs/en/settings-reference#worktree-baseref) | Any file | Branch new [worktrees](https://code.claude.com/docs/en/worktrees.md) from the remote default branch or your local HEAD |
 | [`worktree.bgIsolation`](https://code.claude.com/docs/en/settings-reference#worktree-bgisolation) | Any file | Let background sessions edit the working copy without a [worktree](https://code.claude.com/docs/en/worktrees.md) |
-| [`worktree.location`](https://code.claude.com/docs/en/settings-reference#worktree-location) | User | Choose where [Desktop SSH sessions](https://code.claude.com/docs/en/desktop.md#ssh-sessions) create their worktrees on a remote machine |
+| [`worktree.location`](https://code.claude.com/docs/en/settings-reference#worktree-location) | User | Choose where [Desktop SSH sessions](https://code.claude.com/docs/en/desktop-ssh.md) create their worktrees on a remote machine |
 | [`worktree.sparsePaths`](https://code.claude.com/docs/en/settings-reference#worktree-sparsepaths) | Any file | Check out only the directories you need in each [worktree](https://code.claude.com/docs/en/worktrees.md) |
 | [`worktree.symlinkDirectories`](https://code.claude.com/docs/en/settings-reference#worktree-symlinkdirectories) | Any file | Symlink large directories into each [worktree](https://code.claude.com/docs/en/worktrees.md) instead of duplicating them |
 
@@ -488,18 +502,18 @@ claude --effort high
 | [`disableArtifact`](https://code.claude.com/docs/en/settings-reference#disableartifact) | Any file | Deprecated; use `enableArtifact` to turn the [Artifact tool](https://code.claude.com/docs/en/artifacts.md) off |
 | [`disableDeepLinkRegistration`](https://code.claude.com/docs/en/settings-reference#disabledeeplinkregistration) | Any file | Stop Claude Code from registering the [`claude-cli://` handler](https://code.claude.com/docs/en/deep-links) |
 | [`disableDesktopLocalSessions`](https://code.claude.com/docs/en/settings-reference#disabledesktoplocalsessions) | Managed | Turn off [Desktop Code sessions](https://code.claude.com/docs/en/desktop.md#local-sessions-on-managed-devices) that run on the device, leaving SSH to other hosts and cloud |
-| [`disableRemoteControl`](https://code.claude.com/docs/en/settings-reference#disableremotecontrol) | Any file | Turn off [Remote Control](https://code.claude.com/docs/en/remote-control.md) everywhere it can start |
-| [`disableRemotePreviewScripts`](https://code.claude.com/docs/en/settings-reference#disableremotepreviewscripts) | Managed | Turn off scripts in the [desktop](https://code.claude.com/docs/en/desktop.md#preview-html-files-in-ssh-and-wsl-sessions) app's HTML previews in SSH and WSL sessions |
+| [`disableRemoteControl`](https://code.claude.com/docs/en/settings-reference#disableremotecontrol) | Any file | Turn off [Remote Control](https://code.claude.com/docs/en/remote-control.md) |
+| [`disableRemotePreviewScripts`](https://code.claude.com/docs/en/settings-reference#disableremotepreviewscripts) | Managed | Turn off scripts in HTML files that developers open in the [desktop](https://code.claude.com/docs/en/desktop.md#preview-html-files-in-ssh-and-wsl-sessions) app's SSH and WSL sessions |
 | [`enableArtifact`](https://code.claude.com/docs/en/settings-reference#enableartifact) | Any file | Turn the [Artifact tool](https://code.claude.com/docs/en/artifacts.md) off with a `false` in any file; no file can turn it back on |
 | [`inputNeededNotifEnabled`](https://code.claude.com/docs/en/settings-reference#inputneedednotifenabled) | Any file | Get a [push notification](https://code.claude.com/docs/en/remote-control.md#mobile-push-notifications) when Claude is waiting on you |
 | [`preferredNotifChannel`](https://code.claude.com/docs/en/settings-reference#preferrednotifchannel) | Any file | Choose a [terminal bell or desktop notification](https://code.claude.com/docs/en/terminal-config.md#get-a-terminal-bell-or-notification) for task completion |
 | [`remote.defaultEnvironmentId`](https://code.claude.com/docs/en/settings-reference#remote-defaultenvironmentid) | Any file | Pick the default [cloud environment](https://code.claude.com/docs/en/cloud-environments.md) for `claude --cloud`; a self-hosted `ccpool_` ID is read only from user and managed settings and `--settings` |
 | [`remoteControlAtStartup`](https://code.claude.com/docs/en/settings-reference#remotecontrolatstartup) | Any file | Connect [Remote Control](https://code.claude.com/docs/en/remote-control.md#enable-remote-control-for-all-sessions) automatically when a session starts |
-| [`sshConfigs`](https://code.claude.com/docs/en/settings-reference#sshconfigs) | User or managed | Add [SSH connections](https://code.claude.com/docs/en/desktop.md#pre-configure-ssh-connections-for-your-team) to the Desktop environment selector |
-| [`sshHostAllowlist`](https://code.claude.com/docs/en/settings-reference#sshhostallowlist) | Managed | Limit which hosts [Desktop SSH sessions](https://code.claude.com/docs/en/desktop.md#restrict-which-ssh-hosts-users-can-connect-to) can reach |
-| [`sshHostCommands`](https://code.claude.com/docs/en/settings-reference#sshhostcommands) | User or managed | Add [SSH connections whose host comes from a command](https://code.claude.com/docs/en/desktop.md#create-an-ssh-connection-from-a-command) to the Desktop environment selector |
+| [`sshConfigs`](https://code.claude.com/docs/en/settings-reference#sshconfigs) | User or managed | Add [SSH connections](https://code.claude.com/docs/en/desktop-ssh-admin.md#pre-configure-ssh-connections-for-your-team) to the Desktop environment selector |
+| [`sshHostAllowlist`](https://code.claude.com/docs/en/settings-reference#sshhostallowlist) | Managed | Limit which hosts [Desktop SSH sessions](https://code.claude.com/docs/en/desktop-ssh-admin.md#restrict-which-ssh-hosts-users-can-connect-to) can reach |
+| [`sshHostCommands`](https://code.claude.com/docs/en/settings-reference#sshhostcommands) | User or managed | Add [SSH connections whose host comes from a command](https://code.claude.com/docs/en/desktop-ssh-admin.md#create-an-ssh-connection-from-a-command) to the Desktop environment selector |
 
-### MCP（10 项）
+### MCP（12 项）
 
 | 配置键 | 作用域 | 官方用途（原文摘要） |
 | --- | --- | --- |
@@ -508,11 +522,33 @@ claude --effort high
 | [`allowedMcpServers`](https://code.claude.com/docs/en/settings-reference#allowedmcpservers) | Any file | Allowlist which [MCP servers](https://code.claude.com/docs/en/mcp.md) users can add |
 | [`allowManagedMcpServersOnly`](https://code.claude.com/docs/en/settings-reference#allowmanagedmcpserversonly) | Managed | Make the managed [MCP](https://code.claude.com/docs/en/mcp.md) allowlist the only one that applies |
 | [`deniedMcpServers`](https://code.claude.com/docs/en/settings-reference#deniedmcpservers) | Any file | Block specific [MCP servers](https://code.claude.com/docs/en/mcp.md) by URL, command, or name |
+| [`desktopMcpServersListScope`](https://code.claude.com/docs/en/settings-reference#desktopmcpserverslistscope) | Managed | Choose where the managed [MCP](https://code.claude.com/docs/en/mcp.md) lists apply to servers added in the [desktop app](https://code.claude.com/docs/en/desktop.md) |
 | [`disableClaudeAiConnectors`](https://code.claude.com/docs/en/settings-reference#disableclaudeaiconnectors) | Any file | Turn off [claude.ai connectors](https://code.claude.com/docs/en/mcp.md#disable-claude-ai-connectors) so Claude Code doesn't fetch them |
+| [`disableDirectMcpSkills`](https://code.claude.com/docs/en/settings-reference#disabledirectmcpskills) | Managed | Turn [skills from MCP servers](https://code.claude.com/docs/en/mcp.md#turn-on-skills-for-an-organization) other than connectors on or off for your organization |
 | [`disabledMcpjsonServers`](https://code.claude.com/docs/en/settings-reference#disabledmcpjsonservers) | Any file | Reject specific servers from a project's [`.mcp.json`](https://code.claude.com/docs/en/mcp#project-scope) |
 | [`enableAllProjectMcpServers`](https://code.claude.com/docs/en/settings-reference#enableallprojectmcpservers) | Any file | Approve every server in project [`.mcp.json`](https://code.claude.com/docs/en/mcp#project-server-approvals-and-workspace-trust) files without a prompt |
 | [`enabledMcpjsonServers`](https://code.claude.com/docs/en/settings-reference#enabledmcpjsonservers) | Any file | Approve specific servers from a project's [`.mcp.json`](https://code.claude.com/docs/en/mcp#project-server-approvals-and-workspace-trust) |
 | [`managedMcpServers`](https://code.claude.com/docs/en/settings-reference#managedmcpservers) | Managed | Provide remote [MCP servers](https://code.claude.com/docs/en/managed-mcp.md#provide-servers-through-managed-settings) to every user alongside the ones they add |
+
+### Authentication and providers（15 项）
+
+| 配置键 | 作用域 | 官方用途（原文摘要） |
+| --- | --- | --- |
+| [`allowedAdminConsoleOrgUUIDs`](https://code.claude.com/docs/en/settings-reference#allowedadminconsoleorguuids) | Managed | List the Enterprise Admin Console organizations whose settings a machine accepts |
+| [`allowedProviders`](https://code.claude.com/docs/en/settings-reference#allowedproviders) | Managed | Limit which [API providers](https://code.claude.com/docs/en/third-party-integrations.md) a machine may use |
+| [`allowNestedModelAccessUnderForceLogin`](https://code.claude.com/docs/en/settings-reference#allownestedmodelaccessunderforcelogin) | Managed | Allow [`--nested-model-access`](https://code.claude.com/docs/en/self-hosted-environments-reference#runner-cli-flags) on a self-hosted runner host that restricts login |
+| [`apiKeyHelper`](https://code.claude.com/docs/en/settings-reference#apikeyhelper) | Any file | Generate the [API credential](https://code.claude.com/docs/en/authentication.md#credential-management) with your own command |
+| [`awsAuthRefresh`](https://code.claude.com/docs/en/settings-reference#awsauthrefresh) | Any file | Refresh expired [Bedrock credentials](https://code.claude.com/docs/en/amazon-bedrock.md#advanced-credential-configuration) in `.aws` with your own command |
+| [`awsCredentialExport`](https://code.claude.com/docs/en/settings-reference#awscredentialexport) | Any file | Supply [Bedrock credentials](https://code.claude.com/docs/en/amazon-bedrock.md#advanced-credential-configuration) as JSON from your own command |
+| [`customHeadersHelper`](https://code.claude.com/docs/en/settings-reference#customheadershelper) | User or managed | Generate rotating HTTP headers for a [gateway](https://code.claude.com/docs/en/llm-gateway) with your own command |
+| [`enforceAnthropicSignIn`](https://code.claude.com/docs/en/settings-reference#enforceanthropicsignin) | Managed | Require a claude.ai login on Anthropic's API, or an Enterprise Admin Console sign-in |
+| [`forceLoginGatewayUrl`](https://code.claude.com/docs/en/settings-reference#forcelogingatewayurl) | User or managed | Set the [gateway URL](https://code.claude.com/docs/en/claude-apps-gateway#set-the-gateway-url) the login screen connects to |
+| [`forceLoginMethod`](https://code.claude.com/docs/en/settings-reference#forceloginmethod) | Any file | [Restrict login](https://code.claude.com/docs/en/authentication.md#restrict-login-to-your-organization) to claude.ai, Claude Console, or a [cloud gateway](https://code.claude.com/docs/en/claude-apps-gateway) |
+| [`forceLoginOrgUUID`](https://code.claude.com/docs/en/settings-reference#forceloginorguuid) | Any file | [Pin claude.ai logins to your organization](https://code.claude.com/docs/en/authentication.md#restrict-login-to-your-organization); only managed settings enforce it |
+| [`gatewayInternalNetworks`](https://code.claude.com/docs/en/settings-reference#gatewayinternalnetworks) | Managed | Let `/login` reach a [cloud gateway](https://code.claude.com/docs/en/claude-apps-gateway#allow-a-gateway-on-public-address-space-you-own) on public IPv4 space your organization uses internally |
+| [`gcpAuthRefresh`](https://code.claude.com/docs/en/settings-reference#gcpauthrefresh) | Any file | Refresh [Google Cloud credentials](https://code.claude.com/docs/en/google-vertex-ai.md#advanced-credential-configuration) with your own command |
+| [`inferenceIdpOidc`](https://code.claude.com/docs/en/settings-reference#inferenceidpoidc) | Managed | Have developers sign in to your [LLM gateway](https://code.claude.com/docs/en/llm-gateway) with their company accounts |
+| [`otelHeadersHelper`](https://code.claude.com/docs/en/settings-reference#otelheadershelper) | Any file | Generate rotating [OpenTelemetry](https://code.claude.com/docs/en/monitoring-usage.md#dynamic-headers) headers with your own command |
 
 ### Plugins and skills（22 项）
 
@@ -538,8 +574,8 @@ claude --effort high
 | [`strictPluginOnlyCustomization.hooks`](https://code.claude.com/docs/en/settings-reference#strictpluginonlycustomization-hooks) | Managed | Block [hooks](https://code.claude.com/docs/en/hooks.md) from user and project sources |
 | [`strictPluginOnlyCustomization.mcp`](https://code.claude.com/docs/en/settings-reference#strictpluginonlycustomization-mcp) | Managed | Block [MCP servers](https://code.claude.com/docs/en/mcp.md) from user and project sources |
 | [`strictPluginOnlyCustomization.skills`](https://code.claude.com/docs/en/settings-reference#strictpluginonlycustomization-skills) | Managed | Block [skills](https://code.claude.com/docs/en/skills.md) from user and project sources |
-| [`syncClaudeAiPlugins`](https://code.claude.com/docs/en/settings-reference#syncclaudeaiplugins) | User, local, or managed | Stop loading the [plugins enabled on your claude.ai account](https://code.claude.com/docs/en/plugins/loading.md#synced-plugins) and stop downloading new ones |
-| [`syncClaudeAiSkills`](https://code.claude.com/docs/en/settings-reference#syncclaudeaiskills) | User, local, or managed | Stop loading the [skills enabled on your claude.ai account](https://code.claude.com/docs/en/skills.md#how-synced-skills-behave) and stop downloading new ones |
+| [`syncClaudeAiPlugins`](https://code.claude.com/docs/en/settings-reference#syncclaudeaiplugins) | User, local, or managed | In terminal sessions, stop loading the [plugins enabled on your claude.ai account](https://code.claude.com/docs/en/plugins/loading.md#synced-plugins) and stop downloading new ones |
+| [`syncClaudeAiSkills`](https://code.claude.com/docs/en/settings-reference#syncclaudeaiskills) | User, local, or managed | In terminal sessions, stop downloading the [skills enabled on your claude.ai account](https://code.claude.com/docs/en/skills.md#how-synced-skills-behave) |
 
 ### Hooks and automation（9 项）
 
@@ -555,42 +591,36 @@ claude --effort high
 | [`workflowKeywordTriggerEnabled`](https://code.claude.com/docs/en/settings-reference#workflowkeywordtriggerenabled) | Any file | Let the word `ultracode` in a prompt start a [workflow](https://code.claude.com/docs/en/workflows.md); set `false` to type it without starting one |
 | [`workflowSizeGuideline`](https://code.claude.com/docs/en/settings-reference#workflowsizeguideline) | Any file | Set the agent count Claude aims for in [dynamic workflows](https://code.claude.com/docs/en/workflows.md) |
 
-### Authentication and providers（10 项）
-
-| 配置键 | 作用域 | 官方用途（原文摘要） |
-| --- | --- | --- |
-| [`allowedProviders`](https://code.claude.com/docs/en/settings-reference#allowedproviders) | Managed | Limit which [API providers](https://code.claude.com/docs/en/third-party-integrations.md) a machine may use |
-| [`apiKeyHelper`](https://code.claude.com/docs/en/settings-reference#apikeyhelper) | Any file | Generate the [API credential](https://code.claude.com/docs/en/authentication.md#credential-management) with your own command |
-| [`awsAuthRefresh`](https://code.claude.com/docs/en/settings-reference#awsauthrefresh) | Any file | Refresh expired [Bedrock credentials](https://code.claude.com/docs/en/amazon-bedrock.md#advanced-credential-configuration) in `.aws` with your own command |
-| [`awsCredentialExport`](https://code.claude.com/docs/en/settings-reference#awscredentialexport) | Any file | Supply [Bedrock credentials](https://code.claude.com/docs/en/amazon-bedrock.md#advanced-credential-configuration) as JSON from your own command |
-| [`forceLoginGatewayUrl`](https://code.claude.com/docs/en/settings-reference#forcelogingatewayurl) | User or managed | Set the [gateway URL](https://code.claude.com/docs/en/claude-apps-gateway#set-the-gateway-url) the login screen connects to |
-| [`forceLoginMethod`](https://code.claude.com/docs/en/settings-reference#forceloginmethod) | Any file | [Restrict login](https://code.claude.com/docs/en/authentication.md#restrict-login-to-your-organization) to claude.ai, Claude Console, or a [cloud gateway](https://code.claude.com/docs/en/claude-apps-gateway) |
-| [`forceLoginOrgUUID`](https://code.claude.com/docs/en/settings-reference#forceloginorguuid) | Any file | [Pin claude.ai logins to your organization](https://code.claude.com/docs/en/authentication.md#restrict-login-to-your-organization); only managed settings enforce it |
-| [`gatewayInternalNetworks`](https://code.claude.com/docs/en/settings-reference#gatewayinternalnetworks) | Managed | Let `/login` reach a [cloud gateway](https://code.claude.com/docs/en/claude-apps-gateway#allow-a-gateway-on-public-address-space-you-own) on public IPv4 space your organization uses internally |
-| [`gcpAuthRefresh`](https://code.claude.com/docs/en/settings-reference#gcpauthrefresh) | Any file | Refresh [Google Cloud credentials](https://code.claude.com/docs/en/google-vertex-ai.md#advanced-credential-configuration) with your own command |
-| [`otelHeadersHelper`](https://code.claude.com/docs/en/settings-reference#otelheadershelper) | Any file | Generate rotating [OpenTelemetry](https://code.claude.com/docs/en/monitoring-usage.md#dynamic-headers) headers with your own command |
-
 ### Permission settings（17 项）
 
 | 配置键 | 作用域 | 官方用途（原文摘要） |
 | --- | --- | --- |
-| [`allowManagedPermissionRulesOnly`](https://code.claude.com/docs/en/settings-reference#allowmanagedpermissionrulesonly) | Managed | Make [managed settings](https://code.claude.com/docs/en/managed-settings.md) the only settings source of [permission rules](https://code.claude.com/docs/en/permissions.md#managed-settings) |
+| [`allowManagedPermissionRulesOnly`](https://code.claude.com/docs/en/settings-reference#allowmanagedpermissionrulesonly) | Managed | Limit which [permission rules](https://code.claude.com/docs/en/permissions.md#managed-settings) from developers' settings apply |
 | [`autoMode`](https://code.claude.com/docs/en/settings-reference#automode) | User or managed | Add your own allow and deny rules to the [auto mode](https://code.claude.com/docs/en/permission-modes.md#eliminate-prompts-with-auto-mode) classifier |
 | [`autoMode.classifyAllShell`](https://code.claude.com/docs/en/settings-reference#automode-classifyallshell) | User or managed | Send every shell command through the [auto mode classifier](https://code.claude.com/docs/en/permission-modes.md#what-the-classifier-blocks-by-default), even ones a narrow allow rule matches |
 | [`disableAutoMode`](https://code.claude.com/docs/en/settings-reference#disableautomode) | Any file | Remove [auto mode](https://code.claude.com/docs/en/permission-modes.md#eliminate-prompts-with-auto-mode) from the permission mode cycle |
 | [`permissions`](https://code.claude.com/docs/en/settings-reference#permissions) | Any file | Set allow, ask, and deny rules and the default [permission mode](https://code.claude.com/docs/en/permission-modes.md) |
 | [`permissions.additionalDirectories`](https://code.claude.com/docs/en/settings-reference#permissions-additionaldirectories) | Any file | Give Claude file access to [directories outside the current one](https://code.claude.com/docs/en/permissions.md#working-directories) |
 | [`permissions.allow`](https://code.claude.com/docs/en/settings-reference#permissions-allow) | Any file | Approve listed [tool uses](https://code.claude.com/docs/en/permissions.md#permission-rule-syntax) without a prompt |
-| [`permissions.ask`](https://code.claude.com/docs/en/settings-reference#permissions-ask) | Any file | Always prompt before listed [tool uses](https://code.claude.com/docs/en/permissions.md#permission-rule-syntax) |
+| [`permissions.ask`](https://code.claude.com/docs/en/settings-reference#permissions-ask) | Any file | Prompt before listed [tool uses](https://code.claude.com/docs/en/permissions.md#permission-rule-syntax) |
 | [`permissions.blockReadsOutsideWorkingDirectories`](https://code.claude.com/docs/en/settings-reference#permissions-blockreadsoutsideworkingdirectories) | Any file | Make the file tools refuse reads outside the [working directories](https://code.claude.com/docs/en/permissions.md#working-directories) in every permission mode |
-| [`permissions.blockWritesOutsideWorkingDirectories`](https://code.claude.com/docs/en/settings-reference#permissions-blockwritesoutsideworkingdirectories) | Any file | Make the `Write`, `Edit`, and `NotebookEdit` tools refuse paths outside the [working directories](https://code.claude.com/docs/en/permissions.md#working-directories) in every permission mode, apart from [some of Claude Code's own files](#what-the-write-block-refuses-and-what-stays-writable) |
+| [`permissions.blockWritesOutsideWorkingDirectories`](https://code.claude.com/docs/en/settings-reference#permissions-blockwritesoutsideworkingdirectories) | Any file | Make the `Write`, `Edit`, and `NotebookEdit` tools refuse paths outside the [working directories](https://code.claude.com/docs/en/permissions.md#working-directories) in every permission mode, apart from [some of Claude Code's own files](https://code.claude.com/docs/en/settings-reference#what-the-write-block-refuses-and-what-stays-writable) |
 | [`permissions.defaultMode`](https://code.claude.com/docs/en/settings-reference#permissions-defaultmode) | Any file | Set the default [permission mode](https://code.claude.com/docs/en/permission-modes.md#which-mode-a-session-starts-in) for new sessions |
 | [`permissions.deny`](https://code.claude.com/docs/en/settings-reference#permissions-deny) | Any file | Block listed [tool uses](https://code.claude.com/docs/en/permissions.md#permission-rule-syntax), including reads of files that hold secrets |
 | [`permissions.denyInsteadOfPrompting`](https://code.claude.com/docs/en/settings-reference#permissions-denyinsteadofprompting) | User or managed | Deny tool calls that would wait on a [permission prompt](https://code.claude.com/docs/en/permissions.md#permission-system), so a session nobody is watching keeps working |
 | [`permissions.disableBypassPermissionsMode`](https://code.claude.com/docs/en/settings-reference#permissions-disablebypasspermissionsmode) | Any file | Prevent anyone from entering [bypassPermissions mode](https://code.claude.com/docs/en/permission-modes.md#skip-all-checks-with-bypasspermissions-mode) |
-| [`skipAutoPermissionPrompt`](https://code.claude.com/docs/en/settings-reference#skipautopermissionprompt) | User or managed | Skip the one-time notice Claude Code shows when you first enter [auto mode](https://code.claude.com/docs/en/permission-modes.md#eliminate-prompts-with-auto-mode) yourself rather than through the built-in default |
+| [`skipAutoPermissionPrompt`](https://code.claude.com/docs/en/settings-reference#skipautopermissionprompt) | User or managed | Does nothing in v2.1.353 and later |
 | [`skipDangerousModePermissionPrompt`](https://code.claude.com/docs/en/settings-reference#skipdangerousmodepermissionprompt) | User, local, or managed | Skip the confirmation dialog before [bypassPermissions mode](https://code.claude.com/docs/en/permission-modes.md#skip-all-checks-with-bypasspermissions-mode) |
 | [`useAutoModeDuringPlan`](https://code.claude.com/docs/en/settings-reference#useautomodeduringplan) | User, local, or managed | Let the [auto mode](https://code.claude.com/docs/en/permission-modes.md#eliminate-prompts-with-auto-mode) classifier review shell commands in [plan mode](https://code.claude.com/docs/en/permission-modes.md#analyze-before-you-edit-with-plan-mode); set `false` to get prompts instead |
+
+### Tools（4 项）
+
+| 配置键 | 作用域 | 官方用途（原文摘要） |
+| --- | --- | --- |
+| [`allowMobileSimulatorToolsOutsideSandbox`](https://code.claude.com/docs/en/settings-reference#allowmobilesimulatortoolsoutsidesandbox) | Managed | Let Claude use the [desktop](https://code.claude.com/docs/en/desktop.md) iOS Simulator pane where managed settings require the sandbox |
+| [`browserExternalPageTools`](https://code.claude.com/docs/en/settings-reference#browserexternalpagetools) | Managed | Keep Claude's tools off external pages in the [desktop](https://code.claude.com/docs/en/desktop.md) Browser pane |
+| [`disableBrowserExternalNavigation`](https://code.claude.com/docs/en/settings-reference#disablebrowserexternalnavigation) | Managed | Limit the [desktop](https://code.claude.com/docs/en/desktop.md) Browser pane to localhost for people and Claude |
+| [`disableMobileSimulatorTools`](https://code.claude.com/docs/en/settings-reference#disablemobilesimulatortools) | Managed | Block Claude's tools in the [desktop](https://code.claude.com/docs/en/desktop.md) iOS Simulator pane |
 
 ### Interface and terminal（38 项）
 
@@ -647,7 +677,19 @@ claude --effort high
 | [`includeGitInstructions`](https://code.claude.com/docs/en/settings-reference#includegitinstructions) | Any file | Remove the built-in commit and PR instructions from Claude's context |
 | [`prUrlTemplate`](https://code.claude.com/docs/en/settings-reference#prurltemplate) | Any file | Point PR links at an internal code-review tool instead of github.com |
 
-### Memory and context（14 项）
+### Privacy and telemetry（7 项）
+
+| 配置键 | 作用域 | 官方用途（原文摘要） |
+| --- | --- | --- |
+| [`attributionProject`](https://code.claude.com/docs/en/settings-reference#attributionproject) | Any file | Name the claude.ai Project your usage is reported under |
+| [`attributionProjectPolicy`](https://code.claude.com/docs/en/settings-reference#attributionprojectpolicy) | Managed | Set your organization's default Project for usage reports |
+| [`cleanupPeriodDays`](https://code.claude.com/docs/en/settings-reference#cleanupperioddays) | Any file | Choose how many days Claude Code keeps [transcripts](https://code.claude.com/docs/en/data-usage.md#data-retention) before deleting them |
+| [`desktopSessionCleanupPeriodDays`](https://code.claude.com/docs/en/settings-reference#desktopsessioncleanupperioddays) | User or managed | Set an age limit in days for [Claude Desktop and Cowork transcripts](https://code.claude.com/docs/en/claude-directory.md#cleaned-up-automatically) |
+| [`feedbackDrafts`](https://code.claude.com/docs/en/settings-reference#feedbackdrafts) | User or managed | Removed on December 7, 2026, together with [Claude-drafted feedback](https://code.claude.com/docs/en/tools-reference.md#sendfeedback-tool-behavior) |
+| [`feedbackSurveyRate`](https://code.claude.com/docs/en/settings-reference#feedbacksurveyrate) | Any file | Change how often the [session quality survey](https://code.claude.com/docs/en/data-usage.md#session-quality-surveys) appears |
+| [`skipWebFetchPreflight`](https://code.claude.com/docs/en/settings-reference#skipwebfetchpreflight) | Any file | Skip the [WebFetch hostname check](https://code.claude.com/docs/en/tools-reference.md#webfetch-tool-behavior) when Anthropic is unreachable |
+
+### Memory and context（15 项）
 
 | 配置键 | 作用域 | 官方用途（原文摘要） |
 | --- | --- | --- |
@@ -662,11 +704,12 @@ claude --effort high
 | [`fileCheckpointingEnabled`](https://code.claude.com/docs/en/settings-reference#filecheckpointingenabled) | Any file | Turn off or on the file snapshots that [`/rewind`](https://code.claude.com/docs/en/checkpointing) restores |
 | [`idleCompaction`](https://code.claude.com/docs/en/settings-reference#idlecompaction) | Any file | Stop Claude Code from compacting a long conversation that you've stepped away from |
 | [`plansDirectory`](https://code.claude.com/docs/en/settings-reference#plansdirectory) | Any file | Choose where [plan mode](https://code.claude.com/docs/en/permission-modes.md#analyze-before-you-edit-with-plan-mode) writes plan files |
+| [`precomputeCompactionEnabled`](https://code.claude.com/docs/en/settings-reference#precomputecompactionenabled) | Any file | Stop Claude Code from writing the [compaction](https://code.claude.com/docs/en/context-window.md) summary in the background before your context fills up |
 | [`skillListingBudgetFraction`](https://code.claude.com/docs/en/settings-reference#skilllistingbudgetfraction) | Any file | Reserve more or less context for the [skill listing](https://code.claude.com/docs/en/skills.md#skill-descriptions-are-cut-short) |
 | [`skillListingMaxDescChars`](https://code.claude.com/docs/en/settings-reference#skilllistingmaxdescchars) | Any file | Cap each skill's description length in the [skill listing](https://code.claude.com/docs/en/skills.md#skill-descriptions-are-cut-short) |
 | [`taskOutputMaxChars`](https://code.claude.com/docs/en/settings-reference#taskoutputmaxchars) | Any file | Removed in v2.1.277, together with the `TaskOutput` tool it sized |
 
-### Global config settings（12 项）
+### Global config settings（13 项）
 
 | 配置键 | 作用域 | 官方用途（原文摘要） |
 | --- | --- | --- |
@@ -681,6 +724,7 @@ claude --effort high
 | [`leftArrowOpensAgents`](https://code.claude.com/docs/en/settings-reference#leftarrowopensagents) | Global config | Turn off the `←` shortcut that [backgrounds the session and opens agent view](https://code.claude.com/docs/en/agent-view.md#switch-sessions-without-leaving-the-terminal) |
 | [`permissionExplainerEnabled`](https://code.claude.com/docs/en/settings-reference#permissionexplainerenabled) | Global config | Removed in v2.1.257, together with the `Ctrl+E` command explanation on shell permission prompts |
 | [`prStatusFooterEnabled`](https://code.claude.com/docs/en/settings-reference#prstatusfooterenabled) | Global config | Turn off the prompt footer's [PR review status](https://code.claude.com/docs/en/interactive-mode.md#pr-review-status) badge and the pull request check behind it |
+| [`showNotificationPreviews`](https://code.claude.com/docs/en/settings-reference#shownotificationpreviews) | Global config | Choose whether [desktop notifications](https://code.claude.com/docs/en/terminal-config.md#get-a-terminal-bell-or-notification) preview the conversation |
 | [`teammateDefaultModel`](https://code.claude.com/docs/en/settings-reference#teammatedefaultmodel) | Global config | Removed in v2.1.234; see [Specify teammates and models](https://code.claude.com/docs/en/agent-teams.md#specify-teammates-and-models) for how Claude Code picks a teammate's model |
 
 ### Updates and versioning（4 项）
@@ -692,29 +736,12 @@ claude --effort high
 | [`requiredMaximumVersion`](https://code.claude.com/docs/en/settings-reference#requiredmaximumversion) | Managed | [Refuse to start](https://code.claude.com/docs/en/setup.md#pin-a-minimum-version) on a version newer than your organization allows |
 | [`requiredMinimumVersion`](https://code.claude.com/docs/en/settings-reference#requiredminimumversion) | Managed | [Refuse to start](https://code.claude.com/docs/en/setup.md#pin-a-minimum-version) on a version older than your organization requires |
 
-### Tools（3 项）
-
-| 配置键 | 作用域 | 官方用途（原文摘要） |
-| --- | --- | --- |
-| [`browserExternalPageTools`](https://code.claude.com/docs/en/settings-reference#browserexternalpagetools) | Managed | Keep Claude's tools off external pages in the [desktop](https://code.claude.com/docs/en/desktop.md) Browser pane |
-| [`disableBrowserExternalNavigation`](https://code.claude.com/docs/en/settings-reference#disablebrowserexternalnavigation) | Managed | Limit the [desktop](https://code.claude.com/docs/en/desktop.md) Browser pane to localhost for people and Claude |
-| [`disableMobileSimulatorTools`](https://code.claude.com/docs/en/settings-reference#disablemobilesimulatortools) | Managed | Block Claude's tools in the [desktop](https://code.claude.com/docs/en/desktop.md) iOS Simulator pane |
-
-### Privacy and telemetry（5 项）
-
-| 配置键 | 作用域 | 官方用途（原文摘要） |
-| --- | --- | --- |
-| [`cleanupPeriodDays`](https://code.claude.com/docs/en/settings-reference#cleanupperioddays) | Any file | Choose how many days Claude Code keeps [transcripts](https://code.claude.com/docs/en/data-usage.md#data-retention) before deleting them |
-| [`desktopSessionCleanupPeriodDays`](https://code.claude.com/docs/en/settings-reference#desktopsessioncleanupperioddays) | User or managed | Set an age limit in days for [Claude Desktop and Cowork transcripts](https://code.claude.com/docs/en/claude-directory.md#cleaned-up-automatically) |
-| [`feedbackDrafts`](https://code.claude.com/docs/en/settings-reference#feedbackdrafts) | User or managed | Control whether Claude queues [feedback drafts](https://code.claude.com/docs/en/tools-reference.md#sendfeedback-tool-behavior) for you to review |
-| [`feedbackSurveyRate`](https://code.claude.com/docs/en/settings-reference#feedbacksurveyrate) | Any file | Change how often the [session quality survey](https://code.claude.com/docs/en/data-usage.md#session-quality-surveys) appears |
-| [`skipWebFetchPreflight`](https://code.claude.com/docs/en/settings-reference#skipwebfetchpreflight) | Any file | Skip the [WebFetch hostname check](https://code.claude.com/docs/en/tools-reference.md#webfetch-tool-behavior) when Anthropic is unreachable |
-
-### Enterprise and managed settings（9 项）
+### Enterprise and managed settings（10 项）
 
 | 配置键 | 作用域 | 官方用途（原文摘要） |
 | --- | --- | --- |
 | [`disableSideloadFlags`](https://code.claude.com/docs/en/settings-reference#disablesideloadflags) | Managed | Reject the CLI flags that sideload [plugins](https://code.claude.com/docs/en/plugins/overview.md), [subagents](https://code.claude.com/docs/en/sub-agents.md), and [MCP servers](https://code.claude.com/docs/en/mcp.md) |
+| [`disableWindowsBashCommandSplit`](https://code.claude.com/docs/en/settings-reference#disablewindowsbashcommandsplit) | Managed | On Windows, stop Claude Code from splitting a long [Bash command](https://code.claude.com/docs/en/tools-reference.md#bash-tool-behavior) into multiple arguments |
 | [`forceRemoteSettingsRefresh`](https://code.claude.com/docs/en/settings-reference#forceremotesettingsrefresh) | Managed | Block startup until [server-managed settings](https://code.claude.com/docs/en/server-managed-settings.md) are freshly fetched |
 | [`managedSourcesBehavior`](https://code.claude.com/docs/en/settings-reference#managedsourcesbehavior) | Managed | Compose every [managed source](https://code.claude.com/docs/en/managed-settings.md#how-claude-code-combines-managed-sources) you deploy instead of using the highest-priority one alone |
 | [`parentSettingsBehavior`](https://code.claude.com/docs/en/settings-reference#parentsettingsbehavior) | Managed | Apply or drop restrictions an [SDK or IDE host](https://code.claude.com/docs/en/managed-settings.md#let-an-embedding-host-add-policy) passes when you deploy [managed settings](https://code.claude.com/docs/en/managed-settings.md) |
@@ -724,47 +751,50 @@ claude --effort high
 | [`policyHelper.timeoutMs`](https://code.claude.com/docs/en/settings-reference#policyhelper-timeoutms) | Managed | Set how long Claude Code waits for the [helper](https://code.claude.com/docs/en/managed-settings.md#compute-the-policy-with-a-helper-program) |
 | [`wslInheritsWindowsSettings`](https://code.claude.com/docs/en/settings-reference#wslinheritswindowssettings) | Managed | Have WSL read [managed settings](https://code.claude.com/docs/en/managed-settings.md) from the Windows policy chain |
 
-### Sandbox settings（39 项）
+### Sandbox settings（42 项）
 
 | 配置键 | 作用域 | 官方用途（原文摘要） |
 | --- | --- | --- |
 | [`sandbox`](https://code.claude.com/docs/en/settings-reference#sandbox) | Any file | [Isolate Bash commands](https://code.claude.com/docs/en/sandboxing.md) from your filesystem and network on macOS, Linux, and WSL2 |
 | [`sandbox.allowAppleEvents`](https://code.claude.com/docs/en/settings-reference#sandbox-allowappleevents) | User or managed | Let [sandboxed](https://code.claude.com/docs/en/sandboxing.md) commands send Apple Events on macOS |
-| [`sandbox.allowNestedUserNamespaces`](https://code.claude.com/docs/en/settings-reference#sandbox-allownestedusernamespaces) | User or managed | Let [sandboxed](https://code.claude.com/docs/en/sandboxing.md#chromium-or-rootless-podman-fails-inside-the-sandbox-on-linux) commands create user namespaces on Linux and WSL2 |
-| [`sandbox.allowUnsandboxedCommands`](https://code.claude.com/docs/en/settings-reference#sandbox-allowunsandboxedcommands) | Any file | Let Claude retry a blocked command outside the [sandbox](https://code.claude.com/docs/en/sandboxing.md#the-unsandboxed-retry-escape-hatch), or forbid it |
-| [`sandbox.autoAllowBashIfSandboxed`](https://code.claude.com/docs/en/settings-reference#sandbox-autoallowbashifsandboxed) | Any file | Run [sandboxed](https://code.claude.com/docs/en/sandboxing.md#auto-allow-mode) commands without a permission prompt |
+| [`sandbox.allowNestedUserNamespaces`](https://code.claude.com/docs/en/settings-reference#sandbox-allownestedusernamespaces) | User or managed | Let [sandboxed](https://code.claude.com/docs/en/sandbox-troubleshooting.md#chromium-or-rootless-podman-fails-inside-the-sandbox-on-linux) commands create user namespaces on Linux and WSL2 |
+| [`sandbox.allowNewRepositories`](https://code.claude.com/docs/en/settings-reference#sandbox-allownewrepositories) | User or managed | Let [sandboxed](https://code.claude.com/docs/en/sandboxing.md) commands clone or create Git repositories in your working directory on macOS |
+| [`sandbox.allowUnsandboxedCommands`](https://code.claude.com/docs/en/settings-reference#sandbox-allowunsandboxedcommands) | Any file | Let Claude retry a blocked command outside the [sandbox](https://code.claude.com/docs/en/sandbox-setup.md#the-unsandboxed-retry-escape-hatch), or forbid it |
+| [`sandbox.autoAllowBashIfSandboxed`](https://code.claude.com/docs/en/settings-reference#sandbox-autoallowbashifsandboxed) | Any file | Run [sandboxed](https://code.claude.com/docs/en/sandbox-setup.md#auto-allow-mode) commands without a permission prompt |
 | [`sandbox.bwrapPath`](https://code.claude.com/docs/en/settings-reference#sandbox-bwrappath) | Managed | Point the [sandbox](https://code.claude.com/docs/en/sandboxing.md) at a bubblewrap binary outside `PATH` |
-| [`sandbox.credentials`](https://code.claude.com/docs/en/settings-reference#sandbox-credentials) | Any file | Hide or mask credential files and variables inside the [sandbox](https://code.claude.com/docs/en/sandboxing.md#protect-credentials) |
-| [`sandbox.credentials.allowPlaintextInject`](https://code.claude.com/docs/en/settings-reference#sandbox-credentials-allowplaintextinject) | User or managed | Let [masked credentials](https://code.claude.com/docs/en/sandboxing.md#mask-credentials) reach plain HTTP services on trusted test networks |
-| [`sandbox.credentials.awsPairs`](https://code.claude.com/docs/en/settings-reference#sandbox-credentials-awspairs) | User or managed | Link custom-named AWS key variables into one credential for [re-signing](https://code.claude.com/docs/en/sandboxing.md#re-sign-aws-requests) |
-| [`sandbox.credentials.envVars`](https://code.claude.com/docs/en/settings-reference#sandbox-credentials-envvars) | Any file | Unset or mask an environment variable inside the [sandbox](https://code.claude.com/docs/en/sandboxing.md#mask-environment-variables) |
-| [`sandbox.credentials.files`](https://code.claude.com/docs/en/settings-reference#sandbox-credentials-files) | Any file | Block or mask reads of a credential file inside the [sandbox](https://code.claude.com/docs/en/sandboxing.md#mask-credential-files) |
-| [`sandbox.credentials.sigv4`](https://code.claude.com/docs/en/settings-reference#sandbox-credentials-sigv4) | User or managed | Choose whether streaming, presigned, or [SigV4A AWS requests](https://code.claude.com/docs/en/sandboxing.md#re-sign-aws-requests) fail or pass through |
-| [`sandbox.enabled`](https://code.claude.com/docs/en/settings-reference#sandbox-enabled) | Any file | Turn on [Bash sandboxing](https://code.claude.com/docs/en/sandboxing.md#get-started) on macOS, Linux, and WSL2 |
+| [`sandbox.credentials`](https://code.claude.com/docs/en/settings-reference#sandbox-credentials) | Any file | Deny or mask credential files and variables for [sandboxed](https://code.claude.com/docs/en/sandbox-setup.md#protect-credentials) commands |
+| [`sandbox.credentials.allowPlaintextInject`](https://code.claude.com/docs/en/settings-reference#sandbox-credentials-allowplaintextinject) | User or managed | Let [masked credentials](https://code.claude.com/docs/en/settings-reference#sandbox-credentials) reach plain HTTP services on trusted test networks |
+| [`sandbox.credentials.awsPairs`](https://code.claude.com/docs/en/settings-reference#sandbox-credentials-awspairs) | User or managed | Link custom-named AWS key variables into one credential for re-signing |
+| [`sandbox.credentials.envVars`](https://code.claude.com/docs/en/settings-reference#sandbox-credentials-envvars) | Any file | Deny or mask an environment variable for [sandboxed](https://code.claude.com/docs/en/sandboxing.md) commands |
+| [`sandbox.credentials.files`](https://code.claude.com/docs/en/settings-reference#sandbox-credentials-files) | Any file | Block or mask reads of a credential file inside the [sandbox](https://code.claude.com/docs/en/sandboxing.md) |
+| [`sandbox.credentials.preset`](https://code.claude.com/docs/en/settings-reference#sandbox-credentials-preset) | User or managed | Choose whether the [sandbox](https://code.claude.com/docs/en/sandbox-reference.md#credentials-hidden-by-default) hides common credential locations such as `~/.ssh` and `~/.aws` |
+| [`sandbox.credentials.sigv4`](https://code.claude.com/docs/en/settings-reference#sandbox-credentials-sigv4) | User or managed | Choose whether streaming, presigned, or SigV4A AWS requests fail or pass through |
+| [`sandbox.enabled`](https://code.claude.com/docs/en/settings-reference#sandbox-enabled) | Any file | Turn on [Bash sandboxing](https://code.claude.com/docs/en/sandbox-setup.md#get-started) on macOS, Linux, and WSL2 |
 | [`sandbox.enableWeakerNestedSandbox`](https://code.claude.com/docs/en/settings-reference#sandbox-enableweakernestedsandbox) | Any file | Run the Linux [sandbox](https://code.claude.com/docs/en/sandboxing.md) inside an unprivileged container |
-| [`sandbox.enableWeakerNetworkIsolation`](https://code.claude.com/docs/en/settings-reference#sandbox-enableweakernetworkisolation) | Any file | Let `gh`, `gcloud`, and `terraform` verify TLS behind a MITM proxy inside the [sandbox](https://code.claude.com/docs/en/sandboxing.md#go-based-clis-fail-tls-verification-on-macos) on macOS |
+| [`sandbox.enableWeakerNetworkIsolation`](https://code.claude.com/docs/en/settings-reference#sandbox-enableweakernetworkisolation) | Any file | Let `gh`, `gcloud`, and `terraform` verify TLS behind a MITM proxy inside the [sandbox](https://code.claude.com/docs/en/sandbox-troubleshooting.md#go-based-clis-fail-tls-verification-on-macos) on macOS |
 | [`sandbox.excludedCommands`](https://code.claude.com/docs/en/settings-reference#sandbox-excludedcommands) | Any file | Name commands Claude Code can run outside the [sandbox](https://code.claude.com/docs/en/sandboxing.md) |
 | [`sandbox.failIfUnavailable`](https://code.claude.com/docs/en/settings-reference#sandbox-failifunavailable) | Any file | Refuse to start when the [sandbox](https://code.claude.com/docs/en/sandboxing.md) can't, instead of running unsandboxed, except in an Anthropic-hosted environment |
-| [`sandbox.filesystem`](https://code.claude.com/docs/en/settings-reference#sandbox-filesystem) | Any file | Control which paths [sandboxed](https://code.claude.com/docs/en/sandboxing.md#filesystem-isolation) commands can read and write |
-| [`sandbox.filesystem.allowManagedReadPathsOnly`](https://code.claude.com/docs/en/settings-reference#sandbox-filesystem-allowmanagedreadpathsonly) | Managed | Stop developers from re-opening [read paths your organization blocked](https://code.claude.com/docs/en/sandboxing.md#keep-developers-from-widening-the-policy) |
-| [`sandbox.filesystem.allowRead`](https://code.claude.com/docs/en/settings-reference#sandbox-filesystem-allowread) | Any file | Re-open reading inside a region [`denyRead`](#sandbox-filesystem-denyread) blocks |
+| [`sandbox.filesystem`](https://code.claude.com/docs/en/settings-reference#sandbox-filesystem) | Any file | Control which paths [sandboxed](https://code.claude.com/docs/en/sandbox-reference.md#filesystem-isolation) commands can read and write |
+| [`sandbox.filesystem.allowManagedReadPathsOnly`](https://code.claude.com/docs/en/settings-reference#sandbox-filesystem-allowmanagedreadpathsonly) | Managed | Honor `allowRead` entries only from [managed settings](https://code.claude.com/docs/en/sandbox-admin-config.md#keep-developers-from-widening-the-policy) |
+| [`sandbox.filesystem.allowRead`](https://code.claude.com/docs/en/settings-reference#sandbox-filesystem-allowread) | Any file | Re-open reading inside a region that [`denyRead`](https://code.claude.com/docs/en/settings-reference#sandbox-filesystem-denyread) blocks or that's hidden by default |
 | [`sandbox.filesystem.allowWrite`](https://code.claude.com/docs/en/settings-reference#sandbox-filesystem-allowwrite) | Any file | Add paths [sandboxed](https://code.claude.com/docs/en/sandboxing.md) commands can write to |
+| [`sandbox.filesystem.ask`](https://code.claude.com/docs/en/settings-reference#sandbox-filesystem-ask) | Any file | List paths to approve before [sandboxed](https://code.claude.com/docs/en/sandboxing.md) commands use them |
 | [`sandbox.filesystem.denyRead`](https://code.claude.com/docs/en/settings-reference#sandbox-filesystem-denyread) | Any file | Block [sandboxed](https://code.claude.com/docs/en/sandboxing.md) commands from reading specific paths |
 | [`sandbox.filesystem.denyWrite`](https://code.claude.com/docs/en/settings-reference#sandbox-filesystem-denywrite) | Any file | Block [sandboxed](https://code.claude.com/docs/en/sandboxing.md) commands from writing to specific paths |
-| [`sandbox.filesystem.disabled`](https://code.claude.com/docs/en/settings-reference#sandbox-filesystem-disabled) | User or managed | [Turn off filesystem isolation](https://code.claude.com/docs/en/sandboxing.md#disable-filesystem-isolation) while keeping network isolation |
+| [`sandbox.filesystem.disabled`](https://code.claude.com/docs/en/settings-reference#sandbox-filesystem-disabled) | User or managed | Turn off filesystem isolation while keeping network isolation |
 | [`sandbox.ignoreViolations`](https://code.claude.com/docs/en/settings-reference#sandbox-ignoreviolations) | Any file | Silence violation reports for paths a command is expected to probe |
-| [`sandbox.network`](https://code.claude.com/docs/en/settings-reference#sandbox-network) | Any file | Control which hosts, ports, and sockets [sandboxed](https://code.claude.com/docs/en/sandboxing.md#network-isolation) commands reach |
+| [`sandbox.network`](https://code.claude.com/docs/en/settings-reference#sandbox-network) | Any file | Control which hosts, ports, and sockets [sandboxed](https://code.claude.com/docs/en/sandbox-setup.md#network-isolation) commands reach |
 | [`sandbox.network.allowAllUnixSockets`](https://code.claude.com/docs/en/settings-reference#sandbox-network-allowallunixsockets) | Any file | Let [sandboxed](https://code.claude.com/docs/en/sandboxing.md) commands connect to every Unix socket |
 | [`sandbox.network.allowedDomains`](https://code.claude.com/docs/en/settings-reference#sandbox-network-alloweddomains) | Any file | Pre-allow domains so [sandboxed](https://code.claude.com/docs/en/sandboxing.md) commands don't prompt for them |
 | [`sandbox.network.allowLocalBinding`](https://code.claude.com/docs/en/settings-reference#sandbox-network-allowlocalbinding) | Any file | Let [sandboxed](https://code.claude.com/docs/en/sandboxing.md) commands listen on network ports and connect to localhost on macOS |
 | [`sandbox.network.allowMachLookup`](https://code.claude.com/docs/en/settings-reference#sandbox-network-allowmachlookup) | Any file | Let macOS [sandboxed](https://code.claude.com/docs/en/sandboxing.md) tools like the iOS Simulator or Playwright reach their XPC services |
-| [`sandbox.network.allowManagedDomainsOnly`](https://code.claude.com/docs/en/settings-reference#sandbox-network-allowmanageddomainsonly) | Managed | Lock the network allowlist to [managed settings](https://code.claude.com/docs/en/sandboxing.md#keep-developers-from-widening-the-policy) |
+| [`sandbox.network.allowManagedDomainsOnly`](https://code.claude.com/docs/en/settings-reference#sandbox-network-allowmanageddomainsonly) | Managed | Lock the network allowlist to [managed settings](https://code.claude.com/docs/en/sandbox-admin-config.md#keep-developers-from-widening-the-policy) |
 | [`sandbox.network.allowUnixSockets`](https://code.claude.com/docs/en/settings-reference#sandbox-network-allowunixsockets) | Any file | List Unix socket paths [sandboxed](https://code.claude.com/docs/en/sandboxing.md) commands can use on macOS |
 | [`sandbox.network.deniedDomains`](https://code.claude.com/docs/en/settings-reference#sandbox-network-denieddomains) | Any file | Block domains for [sandboxed](https://code.claude.com/docs/en/sandboxing.md) commands, even inside an allowed wildcard |
-| [`sandbox.network.httpProxyPort`](https://code.claude.com/docs/en/settings-reference#sandbox-network-httpproxyport) | Any file | Route [sandbox](https://code.claude.com/docs/en/sandboxing.md#custom-proxy-configuration) HTTP traffic through your own proxy |
-| [`sandbox.network.socksProxyPort`](https://code.claude.com/docs/en/settings-reference#sandbox-network-socksproxyport) | Any file | Route [sandbox](https://code.claude.com/docs/en/sandboxing.md#custom-proxy-configuration) SOCKS traffic through your own proxy |
-| [`sandbox.network.strictAllowlist`](https://code.claude.com/docs/en/settings-reference#sandbox-network-strictallowlist) | User or managed | Deny hosts outside the [allowlist](https://code.claude.com/docs/en/sandboxing.md#network-isolation) instead of prompting |
-| [`sandbox.network.tlsTerminate`](https://code.claude.com/docs/en/settings-reference#sandbox-network-tlsterminate) | User or managed | Have the [sandbox](https://code.claude.com/docs/en/sandboxing.md#network-isolation) proxy terminate TLS so it can read HTTPS requests |
+| [`sandbox.network.httpProxyPort`](https://code.claude.com/docs/en/settings-reference#sandbox-network-httpproxyport) | Any file | Route [sandbox](https://code.claude.com/docs/en/sandboxing.md) HTTP traffic through your own proxy |
+| [`sandbox.network.socksProxyPort`](https://code.claude.com/docs/en/settings-reference#sandbox-network-socksproxyport) | Any file | Route [sandbox](https://code.claude.com/docs/en/sandboxing.md) SOCKS traffic through your own proxy |
+| [`sandbox.network.strictAllowlist`](https://code.claude.com/docs/en/settings-reference#sandbox-network-strictallowlist) | User or managed | Deny hosts outside the [allowlist](https://code.claude.com/docs/en/sandbox-setup.md#network-isolation) instead of prompting |
+| [`sandbox.network.tlsTerminate`](https://code.claude.com/docs/en/settings-reference#sandbox-network-tlsterminate) | User or managed | Have the [sandbox](https://code.claude.com/docs/en/sandbox-setup.md#network-isolation) proxy terminate TLS so it can read HTTPS requests |
 | [`sandbox.ripgrep`](https://code.claude.com/docs/en/settings-reference#sandbox-ripgrep) | User or managed | Use your own ripgrep binary inside the [sandbox](https://code.claude.com/docs/en/sandboxing.md) |
 | [`sandbox.socatPath`](https://code.claude.com/docs/en/settings-reference#sandbox-socatpath) | Managed | Point the [sandbox](https://code.claude.com/docs/en/sandboxing.md) proxy at a `socat` binary outside `PATH` |
 
@@ -772,23 +802,8 @@ claude --effort high
 
 ## 13. 参考资料
 
-本文核验日期：2026-11-17；官方 latest 版本：`2.1.326`；本机只读帮助基线：`2.1.319`。
-
-- Settings files and precedence：https://code.claude.com/docs/en/settings
-- 全量 Settings Reference：https://code.claude.com/docs/en/settings-reference
-- Environment variables：https://code.claude.com/docs/en/env-vars
-- Model configuration：https://code.claude.com/docs/en/model-config
-- Permission modes：https://code.claude.com/docs/en/permission-modes
-- Sandboxing：https://code.claude.com/docs/en/sandboxing
-- Status line：https://code.claude.com/docs/en/statusline
-- Keybindings：https://code.claude.com/docs/en/keybindings
-- Memory / CLAUDE.md / AGENTS.md：https://code.claude.com/docs/en/memory
-- SchemaStore 配置 schema（第三方维护，以官方字段页为准）：https://json.schemastore.org/claude-code-settings.json
-- 官方 Changelog：https://code.claude.com/docs/en/changelog
-
-Settings Reference 会随着 Claude Code 发布持续增加配置键；更新本文时应重新抓取官方索引，而不是沿用旧文章中的“完整配置表”。
-
-- https://code.claude.com/docs/en/settings
-- https://code.claude.com/docs/en/settings-reference
-- https://code.claude.com/docs/en/remote-control
-本轮更新依据：[v2.1.326 官方发布说明](https://github.com/anthropics/claude-code/releases/tag/v2.1.326)、[官方文档索引](https://code.claude.com/docs/llms.txt)、[npm 版本与渠道](https://registry.npmjs.org/@anthropic-ai/claude-code)。
+- [设置文件](https://code.claude.com/docs/en/settings)、[配置索引](https://code.claude.com/docs/en/settings-reference)、[环境变量](https://code.claude.com/docs/en/env-vars)
+- [模型与推理强度](https://code.claude.com/docs/en/model-config)、[快速模式](https://code.claude.com/docs/en/fast-mode)、[权限模式](https://code.claude.com/docs/en/permission-modes)
+- [权限规则](https://code.claude.com/docs/en/permissions)、[沙箱参考](https://code.claude.com/docs/en/sandbox-reference)、[规则和记忆](https://code.claude.com/docs/en/memory)
+- [状态栏](https://code.claude.com/docs/en/statusline)、[快捷键](https://code.claude.com/docs/en/keybindings)、[远程控制](https://code.claude.com/docs/en/remote-control)
+- [官方更新日志](https://code.claude.com/docs/en/changelog)、[GitHub Releases](https://github.com/anthropics/claude-code/releases)、[npm 版本与渠道](https://registry.npmjs.org/@anthropic-ai/claude-code)

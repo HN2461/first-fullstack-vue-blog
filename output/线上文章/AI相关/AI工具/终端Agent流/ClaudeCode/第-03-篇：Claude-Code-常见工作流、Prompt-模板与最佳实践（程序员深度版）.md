@@ -1,7 +1,7 @@
 ---
 title: "第 03 篇：Claude Code 常见工作流、Prompt 模板与最佳实践（程序员深度版）"
 slug: "ai-agent-claudecode-claudecode-8b6661f9"
-summary: "按 2.1.326 更新读仓库、修复、验证、并行和无人值守工作流，补充定时 Skill 审批、拒绝代替等待、后台网关凭据、空闲压缩与恢复验收。"
+summary: "用可复现的 Prompt 组织开发、审查和交付，更新 /loop 的 30 天期限、会话恢复、/ship 与 /steward 的写入范围，以及非交互 JSON 多轮结果的验收。"
 category: "ClaudeCode"
 categoryPath:
   - "AI相关"
@@ -27,14 +27,13 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 03 篇：Claude Code 常见工作流、Prompt 模板与最佳实践（程序员深度版）
 
-> 好的 Claude Code 工作流不是“让模型一次写完”，而是把目标、范围、证据和批准点设计清楚。本文以 `2.1.326` 发布说明及当前官方 CLI、交互模式、Workflows 文档为基线，给出能直接复制的程序员工作流。
-
-
-> 版本边界（2026-11-17）：npm `latest/next=2.1.326`，`stable=2.1.311`；本机只读核验为 `2.1.319`。本文以当日直接获取的官方文档、`v2.1.314` 至 `v2.1.326` 发布记录和 npm 信息更新；本机帮助只验证 2.1.319 已有入口，未执行客户端升级或界面操作。`latest` 是最新正式发布渠道，不能与 npm 的 `stable` 标签混为一谈。
+> 把目标、文件范围、验证命令和需要人工确认的动作写进任务说明。下面从读仓库开始，一直讲到如何判断后台工作和 CI 是否真正完成。
+>
+> 核验于 2026-12-24。npm `latest` 和 `next` 均为 `2.1.358`，`stable` 为 `2.1.352`。下文按官方文档及发布记录标明版本条件。本机 `2.1.346` 仅用于核对命令行帮助。
 
 [[toc]]
 
-## 0. 2026-11-17：升级后重新验收自动化和长任务
+## 0. 升级后，先复查自动化任务
 
 ### 0.1 无人值守：拒绝需要批准的动作，仍要验收任务结果
 
@@ -50,7 +49,7 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 
 单次 `-p` 运行也可使用 `--permission-prompts none`。但这不会替你回答初始项目信任或项目 MCP 审批；开启后 AskUserQuestion 和部分计划工具也不可用。必须在任务说明中写清遇到拒绝时如何汇报。
 
-2.1.319 修复了 auto mode 因无法执行安全检查而拒绝动作时，`-p` 的 text/JSON 输出仍退出 0 的问题。自动化应同时检查退出码、结构化错误和实际产物，不能只寻找最后一条“完成”文本。
+2.1.353 起，后台工作引发额外回合时，`--output-format json` 的 `result` 只包含最后一轮文字。较早的回答在 `earlier_results` 数组中，旧版可能没有这个字段。先检查进程退出码和 `is_error`，再查拒绝记录、测试报告与实际产物。第 10 节给出读取示例。
 
 ### 0.2 定时任务的 Skill 调用应显式收敛范围
 
@@ -64,12 +63,20 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 }
 ```
 
-先手动运行同一个 Skill，确认实际访问目录、工具和输出，再检查定时运行。`/loop` 仍依赖会话/容器生命周期；需要持续运行的任务按 Cloud scheduled tasks 的文档配置环境，不把本地循环当成常驻服务。
+先在前台手动运行一次。再用下面的提示验证调度和停止条件。
+
+```text
+/loop 5m 只读检查当前分支的 CI 状态。通过或失败后报告链接并停止，不推送、不重试失败的工作流。
+```
+
+- **有效期**。2.1.330 起新建的周期任务最长 30 天。旧版创建的固定周期任务保留原来的 7 天上限，升级不会延长它们。
+- **停止**。固定间隔任务要明确请 Claude 取消，或在 `/tasks` 里选中对应任务再确认停止。仅按 Esc 或 Ctrl+C 不会取消固定周期。自定间隔的循环可在等待时于空输入框按 Esc 停下。
+- **离线运行**。本地循环只在会话运行且空闲时触发。`/schedule` 管理云端定时任务，旧别名 `/routines` 仍有效。云端需单独准备仓库权限、依赖和运行环境。
 
 ### 0.3 长任务、后台执行和恢复
 
 - 2.1.317 起，不同模型的子代理/队友使用各自保存的 effort 或模型默认值；2.1.316 的 `CLAUDE_CODE_SUBAGENT_EFFORT` 可为未显式指定的情况设默认值。
-- 2.1.318 起，后台子代理的长 shell 命令在 3 分钟后转入后台；2.1.319 的 `/tasks` 可查看已完成的早期子代理。后台状态不等于测试成功，需看完成结果。
+- 用 `/tasks` 区分正在执行、等待权限和已结束的工作。2.1.354 起，如果同一会话仍在别处打开，终端恢复时会提醒。两个窗口无法同步彼此的新操作，继续改文件前先确认哪边在写。
 - 2.1.326 修复后台服务缺少启动 shell 的网关/认证配置时误用其他登录态的问题：缺少关键网关状态会在发模型请求前停止。恢复失败时先恢复预期启动环境。
 - `/rewind` 不保证恢复 shell/MCP 造成的所有改动；新版本会把无法跟踪的变更显示为 `Code changes unknown`。发布回滚仍依赖 Git、数据库及文件备份。
 
@@ -84,7 +91,7 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 最终给出实际变更、执行过的检查、失败项与可复现证据。
 ```
 
-资料：[权限设置](https://code.claude.com/docs/en/settings-reference#permissions-denyinsteadofprompting)、[定时任务](https://code.claude.com/docs/en/scheduled-tasks)、[2.1.319](https://github.com/anthropics/claude-code/releases/tag/v2.1.319)、[2.1.325](https://github.com/anthropics/claude-code/releases/tag/v2.1.325)、[2.1.326](https://github.com/anthropics/claude-code/releases/tag/v2.1.326)。
+参见 [非交互输出](https://code.claude.com/docs/en/headless)、[会话定时任务](https://code.claude.com/docs/en/scheduled-tasks)、[2.1.330](https://github.com/anthropics/claude-code/releases/tag/v2.1.330)、[2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353)。
 
 
 ---
@@ -279,7 +286,17 @@ Prompt：
 /security-review
 ```
 
-`/code-review` 当前支持 `low|medium|high|xhigh|max|ultra`，可加 `--fix`、`--comment` 和目标 PR/分支/路径。`ultra` 是云端深度审查，需对应账号能力。`/simplify` 主要找重复、复杂度和抽象层级问题，不代替正确性审查。
+`/code-review` 默认侧重正确性。需要看细节意见或旧问题可加 `--include-nits`、`--include-pre-existing`，也能用 `--max-findings n` 限制条数。`--fix` 会应用修复，`--comment` 会向 PR 或 MR 发表评论。`ultra` 会发起深度云审查。只想在本地读意见时，先用上面的 `medium`，重用与简化问题另用 `/simplify`。
+
+### 交付时分清审查、推送和持续跟进
+
+| 任务 | 入口 | 会发生什么 |
+| --- | --- | --- |
+| 看当前改动 | `/diff`、`/code-review medium` | 先自行筛选发现，保留提交决定权 |
+| 准备 PR 并跟进 | `/ship` | 满足条件时会提交、推送、开 PR，随后审查并持续推送修复 |
+| 已有 PR，跳过首轮审查 | `/steward 123` | 直接跟进反馈和失败检查，也可能推送修复 |
+
+[官方使用条件](https://code.claude.com/docs/en/ship-command)要求 Git 2.38+。GitHub 需要 Claude Code 2.1.333+，GitLab、Bitbucket、Azure DevOps 需要 2.1.348+。原生 Windows 持续跟进另需 Git for Windows 及 2.1.339+。公开仓库等场景有额外限制，例如 `/ship` 不会替你提交公开仓库的未提交改动。运行前先审查 `git status` 和已暂存差异，确认拥有推送授权。结束跟进用 `/ship stop` 或 `/steward stop`，已推送的提交仍在远端。
 
 Prompt 例子：
 
@@ -301,14 +318,14 @@ Prompt 例子：
 | 小型研究或单文件定位 | 主会话 | 上下文简单，沟通成本最低 |
 | 研究会产生大量日志 | `/subtask` 或 Explore subagent | 只把摘要回传主会话 |
 | 需要保留当前方向、尝试另一条方案 | `/branch` | 分支会话可随时 `/resume` |
-| 同一个仓库的独立改动 | `/fork` + worktree | 避免并行写同一工作树 |
+| 同一个仓库的独立改动 | 分别用 `claude --worktree <name>` 启动 | 用 Git 工作树隔离写入，单独 `/fork` 仍可能操作同一批文件 |
 | 多个角色互相沟通 | Agent Team | lead 与 teammate 可消息协作 |
 | 大量重复单元、可暂停/恢复 | Workflow 或 `/batch` | 脚本协调并行、结果汇总 |
-| 单个长命令 | `Ctrl+B` 或 `/background` | 让终端继续接受提示 |
+| 单个长命令 | `Ctrl+B` | 后台运行该命令。`/background` 移走的是整个会话 |
 
 `/fork` 是复制会话到后台；`/subtask` 是结果回传主会话的 forked subagent。二者都不是 Git 分支本身。`claude --worktree feature-name` 才是创建隔离 Git worktree 的 CLI 入口。
 
-Agent Team 的默认显示为 in-process；tmux/iTerm2 分屏不支持 Windows Terminal、VS Code 集成终端。不要因为终端上出现多个窗口就以为它们已经共享任务状态，先检查 `/list-agents`、任务清单和消息。
+Agent Team 默认关闭。启用后的默认显示为 in-process；tmux/iTerm2 分屏不支持 Windows Terminal、VS Code 集成终端。不要因为终端上出现多个窗口就以为它们已经共享任务状态，先检查 `/list-agents`、任务清单和消息。
 
 ---
 
@@ -354,15 +371,26 @@ Agent Team 的默认显示为 in-process；tmux/iTerm2 分屏不支持 Windows T
 | 跨模块重构 | `plan` → 手动批准 | 分步测试 + 构建 |
 | 批量迁移 | `/batch` | 每个 worktree 测试 + 汇总审查 |
 | 线上修复 | `plan` + 人工执行部署 | 回归、监控、回滚方案 |
-| 无人值守 CI | `-p` + `--permission-prompt-tool` 或 `--permission-prompts none` | 结构化输出、退出码、预算 |
+| 无人值守 CI | `-p` 配合 `--permission-prompts none`，有审批服务时才接入 `--permission-prompt-tool` | 结构化输出、退出码、预算 |
 
-Headless 示例：
+下面的 Bash 示例需要 `jq` 和已更新的 `origin/main`。它把当前分支已提交的差异传入，适合小型变更。先确认 diff 可以发给所选模型。`--tools ""` 关闭内置工具，MCP、插件和已配置的 Hook 仍需单独管理。
 
 ```bash
-git diff --name-only origin/main...HEAD \
-  | claude -p --output-format json \
-  "只审查这些文件的安全风险，返回 findings 数组和 summary。"
+set -euo pipefail
+diff_text=$(git diff --no-ext-diff origin/main...HEAD)
+if [[ -z "$diff_text" ]]; then
+  echo '当前分支没有待审查的已提交差异'
+  exit 0
+fi
+
+report=$(printf '%s\n' "$diff_text" | claude -p \
+  --tools "" --permission-prompts none --output-format json \
+  "只审查输入的 diff。逐条指出行为变化、证据和遗漏的测试。")
+jq -e '.is_error == false and (.result | type == "string")' <<<"$report" >/dev/null
+jq -r '.earlier_results[]?, .result' <<<"$report"
 ```
+
+这里的 JSON 是 CLI 外层结果。最后一条命令按顺序读出早期和末轮文字，不能根据最后一段文字直接判定 CI 成功。
 
 需要严格 JSON 时使用 `--json-schema`；需要跟踪 subagent 和 hook 事件时使用 `--output-format stream-json --verbose` 与对应的 `--include-hook-events`、`--forward-subagent-text`。
 
@@ -437,26 +465,9 @@ git diff --name-only origin/main...HEAD \
 
 ## 13. 参考资料
 
-本文核验日期：2026-11-17；官方 latest 版本：`2.1.326`；本机只读帮助基线：`2.1.319`。
-
-- Common workflows：https://code.claude.com/docs/en/common-workflows
-- Best practices：https://code.claude.com/docs/en/best-practices
-- Interactive mode：https://code.claude.com/docs/en/interactive-mode
-- Agent View：https://code.claude.com/docs/en/agent-view
-- Sub-agents：https://code.claude.com/docs/en/sub-agents
-- Agent Teams：https://code.claude.com/docs/en/agent-teams
-- Workflows：https://code.claude.com/docs/en/workflows
-- Headless：https://code.claude.com/docs/en/headless
-- Code review：https://code.claude.com/docs/en/code-review
-- Changelog：https://code.claude.com/docs/en/changelog
-- 官方 GitHub Actions：https://github.com/anthropics/claude-code-action
-
-Prompt 模板是工程约定，不是 Claude Code API；真正可用的命令和参数请以本机 `claude --help`、`/help` 和官方页面为准。
-
-- https://code.claude.com/docs/en/claude-code-on-the-web
-- https://code.claude.com/docs/en/remote-control
-- https://code.claude.com/docs/en/routines
-- https://code.claude.com/docs/en/desktop-scheduled-tasks
-- VS Code 集成：https://code.claude.com/docs/en/vs-code
-- Desktop：https://code.claude.com/docs/en/desktop
-本轮更新依据：[v2.1.326 官方发布说明](https://github.com/anthropics/claude-code/releases/tag/v2.1.326)、[官方文档索引](https://code.claude.com/docs/llms.txt)、[npm 版本与渠道](https://registry.npmjs.org/@anthropic-ai/claude-code)。
+- [常用工作流](https://code.claude.com/docs/en/common-workflows)、[最佳实践](https://code.claude.com/docs/en/best-practices)、[非交互模式](https://code.claude.com/docs/en/headless)
+- [命令行参数](https://code.claude.com/docs/en/cli-reference)、[交互快捷键](https://code.claude.com/docs/en/interactive-mode)、[会话定时任务](https://code.claude.com/docs/en/scheduled-tasks)
+- [云端定时任务](https://code.claude.com/docs/en/routines)、[后台会话](https://code.claude.com/docs/en/agent-view)、[检查点](https://code.claude.com/docs/en/checkpointing)
+- [本地审查](https://code.claude.com/docs/en/code-review-local)、[PR 跟进](https://code.claude.com/docs/en/ship-command)、[并行工作流](https://code.claude.com/docs/en/workflows)
+- [子代理](https://code.claude.com/docs/en/sub-agents)、[代理团队](https://code.claude.com/docs/en/agent-teams)
+- [官方更新日志](https://code.claude.com/docs/en/changelog)、[GitHub Releases](https://github.com/anthropics/claude-code/releases)、[npm 版本与渠道](https://registry.npmjs.org/@anthropic-ai/claude-code)
