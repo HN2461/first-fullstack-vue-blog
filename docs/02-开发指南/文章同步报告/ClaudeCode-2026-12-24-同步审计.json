@@ -1,0 +1,219 @@
+{
+  "date": "2026-12-24",
+  "scope": "Claude Code 6 篇。仅更新摘要与正文，保留仅登录可读范围，历史记录不补写 audience。",
+  "sourceCommit": "0f0925ce00b5c57773900a8e9103bc6f417a9ae0",
+  "research": {
+    "npm": {
+      "stable": "2.1.352",
+      "latest": "2.1.358",
+      "next": "2.1.358"
+    },
+    "githubReleases": [
+      "v2.1.358",
+      "v2.1.357",
+      "v2.1.356",
+      "v2.1.355",
+      "v2.1.354",
+      "v2.1.353",
+      "v2.1.352",
+      "v2.1.351",
+      "v2.1.350",
+      "v2.1.349",
+      "v2.1.348",
+      "v2.1.347",
+      "v2.1.346",
+      "v2.1.345",
+      "v2.1.341",
+      "v2.1.340",
+      "v2.1.339",
+      "v2.1.337",
+      "v2.1.336",
+      "v2.1.335",
+      "v2.1.334",
+      "v2.1.333",
+      "v2.1.332",
+      "v2.1.331",
+      "v2.1.330",
+      "v2.1.329",
+      "v2.1.328",
+      "v2.1.327"
+    ],
+    "localCli": "2.1.346",
+    "settingsEntries": 265,
+    "commandRows": 133,
+    "note": "Code Mode 专页与 v2.1.339 关于后台、恢复的说明不一致，正文已列双方来源及核对办法。未升级本机客户端。",
+    "sources": [
+      {
+        "url": "https://registry.npmjs.org/@anthropic-ai/claude-code",
+        "sha256": "53299d48fa6a5aa2c2388db1f0366aa00c202fb92fa721e5524d30e7787aa91f"
+      },
+      {
+        "url": "https://api.github.com/repos/anthropics/claude-code/releases?per_page=45",
+        "sha256": "d206f260ce90aaf78b630829edd647b9696d8f1971e6f09fbab9b2919c511baa"
+      },
+      {
+        "url": "https://code.claude.com/docs/en/commands.md",
+        "sha256": "6faede42dba22ea15e92641195f193e04591bbea08931893f86dc9afe5f7dfd6"
+      },
+      {
+        "url": "https://code.claude.com/docs/en/settings-reference.md",
+        "sha256": "d514f0e6c59acbd585257dea7c2b809d0426f0922948b0db282b0356137bd0dd"
+      },
+      {
+        "url": "https://code.claude.com/docs/en/setup.md",
+        "sha256": "27912328f396f40670d0c76b7f5a618986fd7777a4adef797c40c2166282e5c4"
+      },
+      {
+        "url": "https://code.claude.com/docs/en/troubleshoot-install.md",
+        "sha256": "4d5eab70637d7cf7a58815c4ef0ef812d4b7399909b6b405f1346b1da84fee0f"
+      },
+      {
+        "url": "https://code.claude.com/docs/en/model-config.md",
+        "sha256": "98edd75bbee36199df565ef3368bd9ff7a6fff6c1e658252e2d61026a74ee6c3"
+      },
+      {
+        "url": "https://code.claude.com/docs/en/fast-mode.md",
+        "sha256": "81c8d3e694142b4663c21b05e6aefc2060551b10c2cdaf5a7bf992e0e4430cd9"
+      },
+      {
+        "url": "https://code.claude.com/docs/en/memory.md",
+        "sha256": "c2346ef5fafe7e7c6a7db4b319ca75dbdd0ef120f1a3e399211bd32c90a7bd1f"
+      },
+      {
+        "url": "https://code.claude.com/docs/en/skills.md",
+        "sha256": "d6488dd722900ad86c403c8e276a272e35220aab835ab2060ca97d9398c1a999"
+      },
+      {
+        "url": "https://code.claude.com/docs/en/mcp.md",
+        "sha256": "b751131fc9e1525de33a9a43650be09287921fac8bdfd8e2822cc798e30fc758"
+      },
+      {
+        "url": "https://code.claude.com/docs/en/code-mode.md",
+        "sha256": "9545a26f96a9fe1ae4e5c8342704a1838b213d26ca1d3d86041e589e4704c94c"
+      },
+      {
+        "url": "https://code.claude.com/docs/en/hooks.md",
+        "sha256": "d62d210c5d2585ec60a6c1a45f31ddf42a647f67ae46096cbcf06ec16a900a8c"
+      },
+      {
+        "url": "https://code.claude.com/docs/en/permission-modes.md",
+        "sha256": "dd6ba78066cd9bb9ca14683400f95b7a14fc1e6bab04239f946bdd8e16f18632"
+      },
+      {
+        "url": "https://code.claude.com/docs/en/headless.md",
+        "sha256": "fadf6e0572181f2c83f3c1242245b78614bf98dd1c9caefacc16a3b0e3d8a09f"
+      },
+      {
+        "url": "https://code.claude.com/docs/en/scheduled-tasks.md",
+        "sha256": "9e570e4a70b89f3810973e885498c2e5d6fd0fa52a085a2de83537a6a01b852c"
+      },
+      {
+        "url": "https://code.claude.com/docs/en/ship-command.md",
+        "sha256": "a68a7013fa3a0d6174f8dcf995f8f248ce252bf9c6af7d0287bf0ebb25b9d49e"
+      },
+      {
+        "url": "https://code.claude.com/docs/en/llm-gateway-connect.md",
+        "sha256": "04574c2ee2f1b439a28f5efd1d24711b6daf2c14c699a067e37611205af2b255"
+      },
+      {
+        "url": "https://code.claude.com/docs/en/llm-gateway-protocol.md",
+        "sha256": "239ae493ebabc4eb46c185e0e918d6c9c825df090cc62cd8aecc6f23fe0066d8"
+      },
+      {
+        "url": "https://code.claude.com/docs/en/plugins/cli-reference.md",
+        "sha256": "142eafaff8514a39c938f81b214092c089cf3a034626287ea3f5a12fccca7d5e"
+      }
+    ]
+  },
+  "articles": [
+    {
+      "slug": "ai-agent-claudecode-claudecode-4c9d5bfe",
+      "originalId": "6a2d291d8a2b1c68f2cabf18",
+      "beforeHash": "00366651063fd0a67a11346cef2ac8782b9093559ef6dd1f5150861c56a15e9b",
+      "afterHash": "e62cb3508c3855fd353df7c539999b5336f8d58203e6066c75f608a3fd1d97b3"
+    },
+    {
+      "slug": "ai-agent-claudecode-claudecode-083e790a",
+      "originalId": "6a2d291d8a2b1c68f2cabf2a",
+      "beforeHash": "4a650e3db2a7d89db9da6488b78f7fd259cfb95d54ac0d3d7d5e77ef8f3b8f9c",
+      "afterHash": "2b27d42e3b52c36dcac7182b7efbb9f58b73415863924efc8caa75fa7b94d284"
+    },
+    {
+      "slug": "ai-agent-claudecode-claudecode-8b6661f9",
+      "originalId": "6a2d291d8a2b1c68f2cabf22",
+      "beforeHash": "84e073c0a5c04e811e2d634cfa0d42ad1e7959fbb13af5056fbe01f0ba9ee91c",
+      "afterHash": "d841fe6e0ef09a994130504e2d35ef0f9f2360e8b2a6ea7ea16b445c18364fdd"
+    },
+    {
+      "slug": "ai-agent-claudecode-claudecode-76aa3c89",
+      "originalId": "6a2d291d8a2b1c68f2cabf46",
+      "beforeHash": "509813707b773732012ebc6db3948ec955abddf1901bf5f54eb13f34a432258b",
+      "afterHash": "d06517664ca9db7c2e36b7766a14128d35c763cc5f6309366fc243142c90e14f"
+    },
+    {
+      "slug": "ai-agent-claudecode-claudecode-llmgateway-66916234",
+      "originalId": "6a2d291d8a2b1c68f2cabf36",
+      "beforeHash": "e924e1443548f43a0961938e7c1f2e6205d15109d090598a8f9363b06c8b4070",
+      "afterHash": "323ff084c0a242515f9b991be84cad883875f3bd7ade80fdd969a56fd848a8da"
+    },
+    {
+      "slug": "ai-agent-claudecode-claudecode-skills-mcp-plugin-a4c669eb",
+      "originalId": "6a2d291d8a2b1c68f2cabf3e",
+      "beforeHash": "70044ad848cf181120cf38b57262d9ab50dbb659d233257710acbe63fa279e23",
+      "afterHash": "ded77ad0a8a376ba6e639c1c77b3ced3a2a1cd304ef2963663248b3fc2f4dda2"
+    }
+  ],
+  "checks": {
+    "frontMatter": "除摘要外全部原值，原始文章 ID、slug、标题、分类、排序、标签与状态保持不变。",
+    "render": "项目 Markdown 渲染器核验 6 篇目录、265 行设置及 133 行命令的列数。",
+    "syntax": {
+      "json": 23,
+      "bash": 31,
+      "powershell": 7
+    },
+    "frontendMarkdownTests": 12,
+    "backendArticleTests": 7,
+    "testNote": "临时数据库下载超时后，改用本机 mongod 8.3.2 创建隔离测试实例，发布完整性测试 2 项通过。",
+    "encoding": "UTF-8 无 BOM"
+  },
+  "local": {
+    "before": {
+      "mode": "before",
+      "target": "local",
+      "inspected": 6,
+      "contentPush": 6,
+      "metadataPull": 0,
+      "conflicts": 0,
+      "remoteOnly": 0,
+      "aligned": 0,
+      "operationFieldsPreserved": null
+    },
+    "after": {
+      "mode": "after",
+      "target": "local",
+      "inspected": 6,
+      "contentPush": 0,
+      "metadataPull": 0,
+      "conflicts": 0,
+      "remoteOnly": 0,
+      "aligned": 6,
+      "operationFieldsPreserved": true
+    },
+    "secondDryRun": {
+      "updates": 0,
+      "blocked": 0
+    },
+    "fullComparisonNote": "其余文章有 18 项阻断和 10 篇仅本地库存在，本次未处理。",
+    "backup": "tmp/claude-review-20261224/local-backup/mongodb-before",
+    "selectedBackup": "backend/backups/article-content-before-2026-12-24T14-25-04-834Z.ejson"
+  },
+  "gitPush": {
+    "attempts": 1,
+    "result": "项目推送脚本返回未知错误（Git 128）。按规则停止，未切换通道。只读核对时远端 main 仍为 33991477。"
+  },
+  "production": {
+    "status": "待同步",
+    "baseline": "33991477",
+    "note": "写入前只读查询确认六篇为 published，均未设置 audience，按现有阅读规则仅成员可读。未变更生产数据库及本地权威清单。"
+  }
+}
