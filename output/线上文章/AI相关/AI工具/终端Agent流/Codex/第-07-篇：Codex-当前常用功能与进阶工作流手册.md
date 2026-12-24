@@ -1,7 +1,7 @@
 ---
 title: "第 07 篇：Codex 当前常用功能与进阶工作流手册"
 slug: "ai-agent-codex-codex-1c9633e1"
-summary: "按 0.169.0 模型目录与发布记录整理模型、推理强度、长任务、侧聊、队列和多代理工作流，区分目录能力、账号授权与实验开关。"
+summary: "核对 0.180.0 的 15 项模型目录，解释 GPT-6.3 Astra、持续模式、侧聊、分叉、工作树与子代理。用分页故障和可验证的 PowerShell 结构化报告串起完整开发流程。"
 category: "Codex"
 categoryPath:
   - "AI相关"
@@ -27,584 +27,254 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 07 篇：Codex 当前常用功能与进阶工作流手册
 
-> 更新时间：2026-11-17。
-> 核对范围：2026-11-17 查询 npm，稳定标签为 `latest=0.169.0`，预发布标签为 `alpha=0.171.0-alpha.12`；本机只读核验为 `codex-cli 0.169.0`、Windows 包 `OpenAI.Codex 26.1111.2228.0`。本次新增结论以 OpenAI 官方 GitHub Releases、`rust-v0.169.0` 固定源码/schema 和本机 `--help` 为依据；官方文档站本轮访问受限，桌面/IDE 功能不因 CLI 更新而视为同步上线。完整配置看第三篇，命令看第六篇，版本变化看第九篇。
-> 定位：主线大总手册。专门解决“我知道 Codex 大概能做什么，但开发时到底该用哪个入口、哪些旧说法该删、哪些进阶能力该什么时候补”的问题。
-> 适合谁看：主人已经开始真正把 Codex 用进日常开发，希望文档既能查功能，也能防止自己继续按旧认知误用。
-> 本篇原则：把原本分散在“当前常用功能”“官方进阶补充”“最近更新差异”里的重复内容合成一篇，主线只保留真正值得长期查的东西。
-> 前置建议：第三篇先读配置总手册，第五篇看三端联动；官方进阶、桌面端和 IDE 新能力统一在本篇维护。
-> 小白读完目标：你应该能知道今天开发时最常用的功能分别从 CLI、IDE、App 的哪个入口进入，也能知道 `codex exec`、MCP 治理、profile、Windows / WSL、最近产品升级这些内容该怎么放进长期工作流。
-
-章节导航（点击跳转）：
+> 2026-12-23 更新。以 Codex CLI 0.180.0 和 OpenAI 产品说明为准。模型目录、账号权益、工作区要求和线程实际状态分别核对。
 
 [[toc]]
 
-## 2026-11-17：把近期功能接入真实开发流程
+日常开发最常见的失误，是在一个没有复现步骤的任务里不断提高推理强度，或者在两个会话里同时改同一份文件。先明确目标、产物、验证和停止条件，工具的选择就简单多了。
 
-### 长任务：主线程、侧聊、排队消息各有作用
+## 1. 从任务选工作方式
 
-主线程维护目标、已批准方案和验收要求；侧聊适合临时查概念或独立比较；queue 用于追加目标线程稍后要处理的事项。0.169 的可选 terminal workspace 支持多个侧聊标签，以及重启后重新打开已保存的本地侧聊。
-
-对主任务有约束力的结论要明确带回主线程，不能假设侧聊中一句话自动修改主任务。`queue --resume` 也只保证尝试恢复，是否执行成功仍需查看线程结果。
-
-### 多代理：配置迁移与任务授权分开
-
-0.168 对显式 `features.multi_agent` 发出弃用提示，常规子代理开关迁移到 `agents.enabled`。本机 0.169 的 `features list` 也显示 multi_agent 为 deprecated。multi-agent v2、宿主可用工具、并发上限及项目规则仍会影响结果；可用工具不代表本次任务一定需要委派。
-
-适合并行的工作应有清晰边界，例如分别阅读两个独立模块。涉及同一个文件的修改、数据库写入、依赖前一步输出的部署必须按依赖顺序执行。任务完成时统一检查所有改动与验证证据。
-
-### 长输出：先折叠阅读，再考虑压缩上下文
-
-0.169 新增 `tui.collapse_turn_details`，已完成活动可折叠在 prompt 下，答案继续可见、工具输出仍可搜索。它改善阅读，但不减少模型上下文；遇到真正的上下文压力，再结合 `/compact`、任务拆分与明确交接处理。
-
-0.166 修复恢复/分叉时推理 token 记账，0.167 改善失败响应和缺失 usage 的输出计入压缩；排查“恢复后过早压缩”时，应先确认版本和是否为同一模型/线程。
-
-依据：[0.166.0](https://github.com/openai/codex/releases/tag/rust-v0.166.0)、[0.167.0](https://github.com/openai/codex/releases/tag/rust-v0.167.0)、[0.168.0](https://github.com/openai/codex/releases/tag/rust-v0.168.0)、[0.169.0](https://github.com/openai/codex/releases/tag/rust-v0.169.0)。
-
-
----
-
-## 0. 先定一条文档维护原则：不是“旧的都删”，而是“看官方主线还在不在”
-
-以后主人更新 Codex 资料，建议一律按下面 3 条判断：
-
-1. 如果官方当前文档里还保留独立页面、独立导航或明确说明，这个功能就不该因为“看起来老”而直接删掉
-2. 如果官方已经把旧入口升级成新工作流，就不要继续拿旧表述当主线，例如把 App 说成“只是桌面壳”、把 IDE 说成“只是编辑器里的 CLI 壳”
-3. 如果某个说法只剩历史样例价值，没有继续作为官方推荐路径出现，就保留到“历史快照 / 排障样本”里，不再放进“新手默认配置”或“当前常用功能”里
-
-这套标准用到本篇时，最典型的几组判断是：
-
-1. `AGENTS.md`、`profiles`、`MCP`、`codex exec` 这些能力没过时，因为官方主线还在
-2. “一个仓库只对应一个工作目录”这种理解过时了，因为 App 已经明确支持 `worktrees`
-3. “Windows 主要就是凑合能跑，复杂项目只能靠 WSL”这种说法不该继续当主线，因为官方现在单独维护 Windows 页面，而且 App 已支持 Windows-native agent 和 native Windows sandbox
-4. “IDE 只能文字对话 + 代码上下文”这种说法也该删，因为官方已经补了云任务、图片拖拽、图像生成和 web search
-
----
-
-## 1. 模型：当前以 GPT-6.1 Sol 为目录默认
-
-0.161.0 发布记录明确更新了 bundled 与 Amazon Bedrock 目录默认值。下表来自 **0.169.0 随包模型目录**，列出保留的全部 ID；它是客户端能力快照，不是对订阅套餐、API 价格、地区或第三方网关可用性的保证。新线程还可能使用 server 下发默认值或显式启动覆盖。
-
-| 模型 ID | 用途 / 边界 | 随包默认 effort | 目录中的 reasoning efforts |
-|---|---|---|---|
-| `gpt-6-astra` | 最困难的复杂工作 | low | low / medium / high / xhigh / max / ultra |
-| `gpt-6.1-sol` | 当前目录默认；最新日常编码主力 | low | low / medium / high / xhigh / max / ultra |
-| `gpt-6.1-terra` | 更长上下文的平衡模型；是否可用取决于账号/provider | low | low / medium / high / xhigh / max / ultra |
-| `gpt-6-sol` | 上一代主力 | medium | low / medium / high / xhigh / max / ultra |
-| `gpt-6-luna` | 轻量快速任务 | medium | low / medium / high / xhigh / max |
-| `gpt-5.6-sol` | 旧主力，兼容配置 | low | low / medium / high / xhigh / max / ultra |
-| `gpt-5.6-terra` | 旧平衡档 | medium | low / medium / high / xhigh / max / ultra |
-| `gpt-5.6-luna` | 旧轻量档 | medium | low / medium / high / xhigh / max |
-| `gpt-daybreak-blue-latest` | 专项访问程序，需 eligible opt-in | low | low / medium / high / xhigh / max / ultra |
-| `gpt-daybreak-red-latest` | 专项访问程序，需 eligible opt-in | medium | low / medium / high / xhigh / max / ultra |
-| `gpt-5.5` | 历史兼容模型 | medium | low / medium / high / xhigh |
-| `codex-auto-review` | 审核专用，不作为普通编码模型 | medium | low / medium / high / xhigh / max |
-
-### 1.1 选择与推理强度
-
-一般编码任务先使用账号可用的 `gpt-6.1-sol`，困难研究/跨工具任务评估 Astra，轻量任务评估 Luna。先查看 `/model` 和 `/status`，不要把随包目录视为账号授权目录。`ultra` 在支持的模型目录中描述为自动任务委派；是否允许并行仍受任务指令与运行环境限制。
-
-以前建议统一写 `medium` 只是任务建议；当前 GPT-6.1 Sol 与 Astra 的随包默认为 `low`，GPT-6 Sol/Luna 为 `medium`。不设置覆盖时尊重模型/server 默认，难任务再显式提高 effort。ChatGPT 登录模型退役与 OpenAI API 生命周期是不同范围，本文不凭旧发布日期推断 API 模型已退役。
-
-### 1.2 上下文不能照抄 1M 模板
-
-随包目录中的 GPT-6.1 Sol 默认 `context_window=272000`，`max_context_window=872000`；当前 server、认证方式、模型和 provider 可以进一步影响预算。手工写 `model_context_window=1050000` 不会让服务端支持 1M。默认沿用模型元数据，显式覆盖前核实线路支持，并确保压缩阈值在可用预算内。
-
-### 1.3 2026 年 10 月的开发者更新
-
-| 更新 | 当前含义 | 建议练习 |
+| 任务 | 从哪里开始 | 用什么证明完成 |
 |---|---|---|
-| `/tui` 与默认全屏 transcript | 模式、选择、搜索、复制、原生 Mermaid/公式渲染 | 阅读长输出后练习 /copy、Ctrl+Insert 和 /raw |
-| `/daemon` 与后台自动启动 | CLI 与共享 server 版本/显式 features 要兼容 | 遇到启动异常先看 doctor、/warnings、/daemon |
-| `/usage` 与 Command Center | 账号用量、活动统计、任务状态与 pin | 用 /agents 管理任务，检查跨线程工作目录 |
-| `/mcp login <name>` | 可在当前 terminal session 中完成 MCP OAuth | 区分 ChatGPT 登录和 MCP 授权 |
-| Provider capabilities | 显式声明托管 live search 和 remote_compaction | 只按网关真实实现填写 |
-| `instant_interrupt` | 0.159 新增 opt-in；当前本机状态可能由覆盖改变 | 区分 steer 与 queue，不照抄 true 给全部项目 |
-| CRLF 保留 | 0.162 默认保留已有行尾 | 删除旧 preserve_line_endings feature override |
-| 内置 plugin-creator 移除 | 0.159 不再内置这个 skill | 先查 /skills；按插件规范维护清单 |
+| 看懂陌生项目 | CLI 只读、`/status`、`/pwd` | 指出入口、调用链、验证命令及实际文件位置 |
+| 修一个局部故障 | IDE 选区与文件上下文 | 复现输入、修复前后结果和回归测试 |
+| 比较两种实现 | 侧聊先分析，有必要再分叉或建 worktree | 两个方案有相同基线、相同验收用例和明确取舍 |
+| 多目录重构 | 规划后拆分读写范围，长任务可用目标或持续模式 | 受影响接口、兼容性、验证清单和回退方式 |
+| 等待远端任务 | 已获授权的 Cloud、远程主机或支持任务的 MCP | 有明确的任务标识、最终状态和可核实的输出 |
+| 审查待合并代码 | `codex review`、App 差异审阅、手工 Git 对照 | 每条结论有触发条件、影响和具体位置 |
+| 要给程序消费结果 | `codex exec --json` 与最终结构化输出 | 进程退出、事件终态、数据结构和业务断言分别通过 |
 
-### 1.4 工具动态的固定核对入口
+如果要查每一个参数的位置，直接去 [第 06 篇：Codex 命令与配置文件速查](/console/articles/ai-agent-codex-codex-9cf3fc01)。下面重点讲同一条任务中怎样衔接这些能力。
 
-第三篇维护全部配置与 feature 生命周期，第六篇维护全部内置 slash、aliases、CLI 命令和参数，第九篇维护版本差异。第三方 provider 模型名、桌面按钮和 IDE rollout 应单独标注版本，避免与 CLI 定义混写。
+## 2. 先核对当前线程，再决定是否切模型
 
----
+### 2.1 为什么别人的默认模型和我的不同
 
-## 2. App：这里只保留能力地图，细节统一放到第八篇
+- 0.171.0 把 GPT-6.2 Sol 和 Astra 放进目录，当时选择 Sol 作为目录默认。
+- 0.177.3 将随包目录默认更新为 GPT-6.3 Astra。0.178.0 又明确了符合条件的消费和商业账号在没有配置模型时的新会话行为。`Try in this thread` 可以在本线程试用，不改变保存的默认选择。
+- OpenAI 在 [GPT-6.3 Astra 发布说明](https://openai.com/index/introducing-gpt-6-3-astra/)中介绍了编程、视觉任务、音视频理解及持续模式。功能会按入口与账号开放，工作区管理员还可管理起始模型、强度、速度和 Fast Mode。
+- 遇到组织设置时，先看强制要求，再看工作区起始默认，最后查个人起始选择。起始默认值本身不会授予模型权限。恢复已有线程时还可能继续沿用原来的模型或 Provider。
 
-从桌面版 `26.707` 起，Codex 已并入 macOS 和 Windows 的 ChatGPT desktop app。App 的更新频率明显高于普通教程的维护频率，因此本篇只回答“该去哪里做”，不再重复具体按钮和平台边界。
+在 CLI 里先查 `/model` 和 `/status`。在终端外执行下列命令只看客户端附带的模型元数据，适合排查旧版文章和机器差异。
 
-| 需求 | App 入口或能力 | 主要作用 |
+```powershell
+$catalog = codex debug models --bundled | Out-String | ConvertFrom-Json
+$catalog.models | Sort-Object priority |
+  Select-Object slug, visibility, default_reasoning_level, context_window, max_context_window
+```
+
+### 2.2 0.180.0 的 15 项随包目录
+
+以下字段按优先级排列，逐项对照 Windows x64 包输出和[该版本的 models.json](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/models-manager/models.json)。包含 12 个列表条目和 3 个隐藏条目。列出隐藏项是为了识别诊断结果，日常开发从账号能选的模型中选择。
+
+| 模型 ID | 目录角色 | 默认强度 | 可选强度 | 窗口 / 上限（token） |
+|---|---|---|---|---|
+| `gpt-6.3-astra` | 新目录默认，支持持续模式的条目 | low | low / medium / high / xhigh / max / ultra / persistent | 272000 / 872000 |
+| `gpt-6.2-sol` | 日常开发和多步编程 | low | low / medium / high / xhigh / max / ultra | 500000 / 872000 |
+| `gpt-6.2-astra` | 上一代复杂任务模型 | low | low / medium / high / xhigh / max / ultra | 272000 / 872000 |
+| `gpt-6.1-terra` | 视觉理解和计算机操作相关任务 | low | low / medium / high / xhigh / max / ultra | 500000 / 872000 |
+| `gpt-6.1-sol` | 上一代日常编码模型 | low | low / medium / high / xhigh / max / ultra | 500000 / 872000 |
+| `gpt-6-astra` | 上一代复杂任务模型 | low | low / medium / high / xhigh / max / ultra | 272000 / 872000 |
+| `gpt-6-sol` | 旧版编码与通用任务 | medium | low / medium / high / xhigh / max / ultra | 272000 / 872000 |
+| `gpt-6-luna` | 较轻量任务 | medium | low / medium / high / xhigh / max | 272000 / 872000 |
+| `gpt-5.6-sol` | 旧版编码与通用任务 | low | low / medium / high / xhigh / max / ultra | 272000 / 872000 |
+| `gpt-5.6-terra` | 旧版平衡模型 | medium | low / medium / high / xhigh / max / ultra | 272000 / 872000 |
+| `gpt-5.6-luna` | 旧版轻量模型 | medium | low / medium / high / xhigh / max | 272000 / 872000 |
+| `gpt-daybreak-blue-latest` | 隐藏，限定访问的专项条目 | low | low / medium / high / xhigh / max / ultra | 272000 / 872000 |
+| `gpt-daybreak-red-latest` | 隐藏，限定访问的专项条目 | medium | low / medium / high / xhigh / max / ultra | 372000 / 372000 |
+| `gpt-5.5` | 旧版编码模型 | medium | low / medium / high / xhigh | 272000 / 272000 |
+| `codex-auto-review` | 隐藏，审批审核器专用 | medium | low / medium / high / xhigh / max | 272000 / 872000 |
+
+### 2.3 选强度时先看瓶颈
+
+| 观察到的问题 | 先尝试 | 怎么评估 |
 |---|---|---|
-| 同时管理多个相关目录 | 多文件夹项目 | primary folder 决定 Git 与配置自动发现，secondary folders 参与搜索、读写 |
-| 并行处理仓库任务 | Local / Worktree / Cloud | 本地连续修改、隔离并行、云端委派各自分工 |
-| 在环境之间继续同一任务 | Handoff / Remote | Local 与 Worktree、匹配的本地与远程 host 有明确迁移流程 |
-| 检查与修正改动 | Git / Review / PR Chat | 查看 diff、inline comment、stage、commit、push，并处理 GitHub PR 反馈 |
-| 直接处理产物 | Markdown / code 编辑与 annotations | 选中文本后让 Codex 定点修改，不必只在对话里描述 |
-| 验证网页和桌面 UI | Browser / Developer mode / Computer Use | 浏览器预览、CDP 调试、Windows/macOS 桌面操作 |
-| 安排持续工作 | Scheduled tasks / Goals | 定时运行或让长线程持续追踪明确目标 |
-| 扩展外部能力 | Plugins / Skills / MCP | 安装工作流、连接器、工具与生命周期能力 |
-| 跨设备继续工作 | Remote | 手机或其他受支持设备连接 Mac/Windows host |
-| 口头协调多个线程 | ChatGPT Voice | 在 Chat、Work、Codex 中启动、检查和 steer 任务 |
+| 改一行文案，回答太长 | 缩小输出要求或降低 `--verbosity` | 文件与实际文案对得上，回复能快速读完 |
+| 接口时序难以复现 | 提供时间线和最小用例，再试支持的较高 `--effort` | 能说明触发条件、旧结果、修复及反例 |
+| 多模块需要独立调查 | 分清每个模块的只读问题，必要时使用可用子代理 | 各自提供独立证据，主线程汇总冲突 |
+| 大段日志吞掉上下文 | 先筛选首个错误、相关调用和环境摘要 | 留出工具输出及回答的空间 |
+| 一轮工作本身很长 | 明确完成标准、资源预算、不可跨越的边界，再评估持续模式 | 能分阶段复核，而不是靠运行时长判断 |
 
-当前 App 的版本检查、账号与灰度边界、工作流步骤、Computer Use 的 Windows 前台限制，以及 Remote、Voice、Record & Replay 的平台差异，全部集中在[第八篇：Codex 桌面 App 当前功能与 Windows 实战](/console/articles/ai-agent-codex-desktop-app-windows-workflow-20260726)。后续 App 更新也只维护第八篇，避免同一事实散落在多篇文章里。
+`low` 到 `max` 的可用档位按模型而异。目录对 `ultra` 的说明包含自动任务委派，实际仍受宿主和任务指令限制。`persistent` 在这个版本的目录中只列在 `gpt-6.3-astra` 下，适用于持续推进同一项工作。不要假定它能绕过授权、无限使用额度或保证跑满某个时长。
 
----
+**窗口与上限是两列不同的数据。** 例如 6.2 Sol 的目录窗口为 500000，6.3 Astra 为 272000，两者上限均为 872000。所选后端、服务数据和预留空间都会影响当次使用。手写一个更大的 `model_context_window` 不能扩展远端能力。先用 `/status` 看这次会话，再决定是否需要改变输入策略。
 
-## 3. IDE 扩展：当前最常用的开发协作入口
+## 3. 一个完整例子，定位“分类切换后显示空列表”
 
-今天的 IDE 扩展已经不是“编辑器里套了个聊天面板”。
+### 3.1 先准备一个能被证伪的判断
 
-### 3.1 三种工作模式要分清
+假设全部文章有四页，分类 A 只有一页。当用户在第 4 页切到 A，界面仍请求第 4 页。让 Codex 先证明是哪一层传错了值。
 
-官方当前页面里，IDE 至少要区分：
-
-1. `Chat`：聊天、规划、先讨论方案
-2. `Agent`：默认模式，可自动读文件、改代码、在工作目录里跑命令
-3. `Agent (Full Access)`：需要更高权限和网络访问时用，风险也最高
-
-正确理解：
-
-1. 不是所有问题一上来都该开 full access
-2. 先用 `Agent` 就够解决大多数本地开发问题
-3. 只有明确需要时，才切更高权限
-
-### 3.2 `Cloud delegation`
-
-这是今天 IDE 最值得保留并写细的功能点之一。
-
-官方当前流程很明确：
-
-1. 先配置 cloud environment
-2. 在 IDE 里选 Run in the cloud
-3. 可以从 `main` 起跑，也可以基于你本地当前改动起跑
-4. 本地对话上下文会被带过去
-5. 云端跑完以后，还能把 cloud task 再拉回 IDE 继续跟进
-
-主人最实用的用法：
-
-1. 大改造、长耗时任务、需要更干净环境的任务丢给云端
-2. 本地保留审查、验证、微调、最终提交
-3. 把“云端跑长任务 + 本地收尾”当成标准工作流
-
-### 3.3 `Web search`
-
-官方当前对 IDE 扩展的默认行为写得很清楚：
-
-1. 本地任务下，web search 默认启用
-2. 默认使用 OpenAI 维护的 web search cache，而不是直接 live 抓取
-3. 这样能降低来自任意 live 页面 prompt injection 的暴露面
-4. 如果你把 sandbox 配成 full access，web search 默认会走 live results
-
-主人开发时要知道：
-
-1. 缓存搜索更稳，也更适合日常开发
-2. 需要查“刚发布、刚更新”的资料时，再考虑 live
-3. 搜索结果依旧是外部信息，不能无脑信
-
-### 3.4 图片拖拽
-
-这是现在 IDE 扩展里非常实用的多模态入口。
-
-官方当前说明：
-
-1. 可以把图片直接拖进 prompt composer
-2. 在 VS Code 里拖图时要按住 `Shift`，否则编辑器可能拦截掉扩展接收
-
-这块的高频场景：
-
-1. UI 稿还原
-2. 页面异常截图分析
-3. 控件布局问题定位
-4. 视觉回归排查
-
-### 3.5 内置图像生成
-
-这也是现在应该保留的新能力，不该继续省略。
-
-官方当前页面明确写到：
-
-1. 可以不离开编辑器直接生成或编辑图片
-2. 适合做 UI 资产、布局草图、插画、sprite sheet、占位图
-3. 可以直接自然语言要求生成，也可以显式写 `$imagegen`
-4. 内置图像生成使用的是 `gpt-image-2`
-
-主人开发时怎么用最值：
-
-1. 快速出前端占位图
-2. 做界面视觉草图
-3. 让一张参考图派生多个版本
-
-### 3.6 Windows 下的 WSL 开关
-
-IDE 设置页里当前有一个特别实用的项：
-
-`chatgpt.runCodexInWindowsSubsystemForLinux`
-
-主人要知道的点：
-
-1. 当仓库和工具链都主要在 WSL2 时，可以打开它
-2. 当你主要在 Windows-native 工作时，不必强开
-3. 改这个设置会触发 VS Code reload 才生效
-
-### 3.7 还有哪些编辑器设置仍然值得保留
-
-当前还值得保留到文档里的设置有：
-
-1. `chatgpt.commentCodeLensEnabled`：在 TODO 等注释上方显示 CodeLens，方便直接交给 Codex 处理
-2. `chatgpt.openOnStartup`：扩展完成启动后是否自动聚焦 Codex 侧边栏
-3. `chatgpt.cliExecutable`：一般不需要改，除非你自己在开发 Codex CLI
-
----
-
-## 4. CLI：这些老能力没过时，反而还是底层核心
-
-虽然 App 和 IDE 变强了，但 CLI 并没有过时。
-
-### 4.1 `codex`
-
-交互式主入口。
-
-适合：
-
-1. 进入当前仓库直接协作
-2. 本地快速排查
-3. 需要更透明地看模型、配置、审批和沙箱时
-
-### 4.2 `codex exec`
-
-这是自动化和批处理的底座。
-
-适合：
-
-1. 一次性非交互任务
-2. CI/CD 流水线
-3. 定时脚本
-4. 机器可读输出链路
-
-高频搭配：
-
-1. `codex exec "..."`
-2. `codex exec --json "..."`
-3. `codex exec --profile <name> "..."`
-
-### 4.3 `resume`
-
-这条能力仍然很值。
-
-适合：
-
-1. 长任务中断后续跑
-2. 重开终端继续之前的上下文
-3. 把会话拆成多段完成
-
-### 4.4 `approval_policy` + `sandbox_mode`
-
-这俩仍然是所有入口最核心的安全边界。
-
-主人日常最推荐的起步组合：
-
-```toml
-approval_policy = 'on-request'
-sandbox_mode = 'workspace-write'
+```text
+目标：解释切换分类后列表为空的原因。先只读，定位前端页码状态、
+筛选变化回调、请求封装和后端分页查询，给出实际文件与函数名。
+假设：分类变化触发了请求，但页码尚未重置。
+请同时找出会推翻这个假设的证据。不要修改代码，不要访问线上数据。
 ```
 
-如果只是审计或看代码：
+如果请求发出前就已是 1，继续查服务端过滤、异步响应覆盖和空结果渲染。此时把推理强度调高也无法替代缺失的请求数据。提供样例时用脱敏请求和模拟响应。
 
-```toml
-approval_policy = 'never'
-sandbox_mode = 'read-only'
+### 3.2 再决定是侧聊、分叉还是单独工作树
+
+| 操作 | 适合做什么 | 应留意的状态 |
+|---|---|---|
+| `/side`、`/btw` | 临时询问分页库行为、比较状态管理方案 | 需要落实的决定明确带回主线程，别假设对方自动继承 |
+| `/fork`、`codex fork` | 在已有上下文上尝试另一条分析路线 | 线程分开，文件工作区可能相同 |
+| `/worktree`、`codex --worktree` | 两个实现要真正落到两处文件目录 | 基线、分支、依赖和验证结果分别记录 |
+| `/agents` | 在任务中心切换线程、找归档和查看进度 | 当前显示的线程不一定是实际产生改动的线程 |
+| `/subagents` | 核对同一任务中子代理的分工与结论 | 任务是否委派还受模型、宿主与指令限制 |
+| `codex queue` | 为明确的线程追加稍后执行的事项 | 已排队、已恢复、已执行、已通过验证是四种不同状态 |
+
+0.180.0 允许任务运行中切换会话、按名称或 ID 恢复对话、打开设置。分栏里的文件链接可以来自不同对话。打开链接后先看工作树路径，避免编辑了另一份同名文件。
+
+### 3.3 如何分工，何时回到串行
+
+把前端回调和后端查询分成两个只读问题，让每份结果都回答“证据在哪一行、实际值是多少、还有哪些无法确定的点”。主线程对照同一组输入。如果问题只在前端，就由一个写入者改组件和对应测试，不顺便改后端。跨端接口变更需先确定契约，再按依赖顺序落地。写库、提交和部署由明确的负责人按验证结果顺序处理。
+
+常规子代理设置可以看 `[agents] enabled`。旧的 `features.multi_agent` 已标弃用。0.180.0 的 `--subagents`、`--no-subagents` 用于本地新建的 exec 提示。`features.multi_agent_v2` 开启时可能优先，`agents.max_depth` 的 V1 限制也不能套给 V2。用具体的授权和文件范围约束任务，不能仅靠配置猜测工具是否实际使用。
+
+### 3.4 交付要求应包含反例
+
+```text
+只修改拥有分页状态的业务组件和对应测试。切换分类时在请求前回到第 1 页，
+同一分类内的正常翻页应保留目标页码。检查是否出现重复请求或旧响应覆盖。
+把这三类场景写成测试，列出实际命令和结果。保留其他工作树变化，
+未经请求不提交、不推送、不访问生产环境。若需要修改公共表格，先说明依赖。
 ```
 
-历史参数说明：
+看到“已修复”时，继续看具体证据。主流程能否从 4 回到 1，同分类切页能否从 1 到 2，响应倒序到达时界面能否保持最后一次选择。这三项逐条判断，避免修好一个场景又破坏另一种行为。
 
-1. 当前 CLI 已移除 `--full-auto`，新文档必须使用显式的审批和沙箱参数
-2. `--yolo` 仍可能作为隐藏高风险别名被接受，但正式说明应使用 `--dangerously-bypass-approvals-and-sandbox`
+## 4. 规划、目标、持续模式和定时任务
 
-### 4.5 `AGENTS.md`
+| 入口 | 适用问题 | 一个好用的结束条件 |
+|---|---|---|
+| `/plan` | 动手前明确路线、影响面和验证方法 | 已列风险、依赖、备选方案和待确认点 |
+| `/goal` | 长线程需要持续对照目标 | 每个验收项都有证据或明确的阻塞原因 |
+| `/persistent` | 单次请求确实需要更长时间分析、尝试和验证 | 约定的检查通过，达到预算，或出现必须由人决定的问题 |
+| Scheduled tasks | 周期性检查、固定时间汇总，入口与执行环境需支持 | 每次独立输出有日期的结果，无新增变化时按约定处理 |
 
-它没有过时，反而越用越重要。
+支持的 0.178.0 及后续终端可以先单独输入 `/goal`，再发送任务。在支持持续模式的聊天中，通过 `/persistent` 切换，按提示使用 Tab 引导当前回合。Tab 在斜杠参数补全等上下文里另有含义。缺少入口时检查模型、客户端和组织策略。
 
-当前最值得写清楚的点：
+### 一份有停止条件的长任务说明
 
-1. 它决定项目长期规则
-2. 离当前目录越近的说明文件覆盖力越强
-3. 真要长期稳定协作，`AGENTS.md` 的价值比你临时打一段 prompt 更高
-
-### 4.6 `MCP`
-
-也完全没过时。
-
-它解决的是：
-
-1. 给 Codex 接第三方工具
-2. 把浏览器、GitHub、内部脚本、数据源接进工作流
-3. 让 Codex 不只是“看代码”，而是能操作真实工具环境
-
-### 4.7 `Profiles`
-
-这条也不该删。
-
-最实用的价值：
-
-1. 同一个人切换“日常开发 / 审计 / 自动化”时，不用每次重写一堆参数
-2. 团队能把几套常用权限模板固定下来
-
-### 4.8 `Plugins` 与 Marketplace
-
-当前 CLI 已提供正式的 `codex plugin` 命令，桌面 App 安装包也包含插件和 skills 运行资源。排查扩展能力时要按层看：
-
-1. `codex plugin list` 看市场、安装和启用状态
-2. `/plugins` 看当前会话里插件来源
-3. `/skills` 看插件或本地目录带进来的工作流
-4. `/mcp` 看插件附带或单独配置的实时工具
-
-### 4.9 多 Agent、Goals 与 Hooks
-
-当前功能目录已把 `multi_agent`、`goals` 和 `hooks` 标为稳定能力，但具体 UI、账号开放和默认开关仍可能变化：
-
-1. 多 Agent 适合真正可以并行的独立子任务，不能为了“看起来高级”重复派工
-2. Goals 适合长线程持续追踪完成目标
-3. Hooks 适合在工具调用、命令或文件编辑前后做机械治理
-4. 这三类能力都要和审批、沙箱、项目规则一起设计
-
----
-
-## 5. 官方进阶能力：这部分已经并入本篇
-
-原来拆出去的“官方资料补充与进阶实践”，现在并入这里。
-以后主人不用再额外点一篇去看 `codex exec`、MCP 治理、`AGENTS.md` 进阶和 profile 策略。
-
-### 5.1 `codex exec`
-
-`codex exec` 仍然是 Codex 最值得保留的进阶能力之一。
-它不是“没有聊天界面的 codex”，而是更适合脚本化、流水线化、可重复执行任务的入口。
-
-高频用法：
-
-```bash
-codex exec "summarize the repository structure and list the top 5 risky areas"
-codex exec --json "summarize the repo structure"
-codex exec --profile ci "run CI triage and output a short report"
-codex exec resume --last "continue from previous run"
+```text
+交付：列出所有调用分页封装的业务页面，并修复已经复现的那一个。
+证据：每个发现写明文件、触发条件、实际与预期。只对目标页加回归测试。
+边界：不升级依赖，不操作远程仓库，不触碰数据库，不改已有的无关差异。
+停止：修复和测试均通过即结束。遇到必须改公共 API、需要外部授权
+或现有工具无法复现时，保留证据，说明需要决定什么。
 ```
 
-主人真正开发时最实用的场景：
+长任务中如需补充“不要继续改公共组件”，尽快发给正在执行的线程并核实已接收。排队适合后续独立事项，时效要求高的约束不能只留在侧聊或下一轮。
 
-1. CI 失败后自动出风险摘要
-2. 定时扫仓库，生成待办清单
-3. 对某个大目录做一次性结构化整理
-4. 用 `--json` 把结果继续交给别的脚本消费
+## 5. 上下文管理和可恢复交接
 
-### 5.2 MCP 治理
+1. 只是输出太长，先折叠已完成活动，或用 `/copy`、`/raw` 和搜索查看关键内容。`tui.collapse_turn_details` 只改变阅读体验。
+2. 想知道为什么走到这一步，用 `/recap`。需要减少历史占用时，先保存已经确认的约束，再使用 `/compact`。0.180.0 回合前的自动压缩还会计入即将发送的文本。
+3. 上下文跨度太大，记录工作树、提交、目标文件、已运行的命令、未完成项和下一步。另开线程时只给相关部分。
+4. 断线后先看实际 Git 差异和业务状态，再用 `codex resume`。Cloud 重连后检查已确认消息、草稿和排队内容，不重复发可能产生副作用的请求。
+5. `/export` 用于导出会话 Markdown。0.180.0 修复了历史部分加载时可能漏掉消息的问题。导出仍可能含敏感细节，不能直接当公开材料。
 
-MCP 的“怎么连上”，第一篇、第六篇、第二篇已经够用了。
-这里保留更偏工程治理的一层。
+## 6. 把执行结果接给程序
 
-主人以后给团队或长期项目接 MCP，重点看这 4 个问题：
+### 6.1 先分清三种输出
 
-1. 哪些工具起不来就应该直接 fail-fast
-2. 哪些工具应该只开白名单，而不是全量暴露
-3. 哪些工具只该在某个 profile 下启用
-4. 哪些工具适合本地开发，不适合自动化或云端环境
+| 需要的产物 | 使用方式 | 不能用来证明什么 |
+|---|---|---|
+| 人阅读的最终消息 | `-o report.md` | 无法还原全部工具执行过程 |
+| 逐项事件 | `--json` 并保存标准输出 | 最后一个工具事件不代表本轮全部成功 |
+| 有约束的业务数据 | 普通 `exec --output-schema report.schema.json` 加 `-o report.json` | 结构通过不代表结论真实，需用仓库事实再核对 |
 
-真正高频的治理点：
+### 6.2 一份最小的只读报告
 
-1. `required = true`
-2. `enabled_tools`
-3. `disabled_tools`
-4. `startup_timeout_sec`（旧版也接受 startup_timeout_ms，注意单位）
-5. `tool_timeout_ms`
+先在测试仓库准备 `report.schema.json`。这里只要求列出结论、证据和不确定项，不允许返回未约定的键。文件名可自行调整。
 
-### 5.3 `AGENTS.md` 进阶
-
-`AGENTS.md` 不只是“写点规则”。
-当项目规模变大后，它更像长期协作规范的分层入口。
-
-比较稳的分层思路：
-
-1. 用户级 `~/.codex/AGENTS.md`：放个人长期习惯
-2. 仓库根 `AGENTS.md`：放团队统一流程
-3. 子目录 `AGENTS.md`：只放该模块特有约束
-
-如果你怀疑说明文件没被正确读取，再去看：
-
-1. `project_doc_max_bytes`
-2. `project_doc_fallback_filenames`
-
-### 5.4 Profiles
-
-Profile 的价值不是“字段更高级”，而是把不同工作模式固定下来，减少每次临时切参数。
-
-长期最值得保留的通常不是很多套花哨 profile，而是 2 到 3 套够明确的：
-
-1. `safe`：日常开发
-2. `audit`：只读审查
-3. `ci`：自动化或批处理
-
-官方当前 profile 是独立文件，而不是主 `config.toml` 里的 `[profiles.<name>]` 表。一个够实用的最小例子是分别创建这些文件：
-
-`~/.codex/safe.config.toml`
-
-```toml
-approval_policy = 'on-request'
-sandbox_mode = 'workspace-write'
+```json
+{
+  "type": "object",
+  "properties": {
+    "summary": { "type": "string" },
+    "evidence": { "type": "array", "items": { "type": "string" } },
+    "unknowns": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": ["summary", "evidence", "unknowns"],
+  "additionalProperties": false
+}
 ```
 
-`~/.codex/audit.config.toml`
+下面适用于 PowerShell 7，使用临时结果目录，避免覆盖上次的文件。实际调用模型前须确认仓库和登录允许用于该任务。若希望整个会话严格限制外部访问，还要独立管理工具、MCP 和服务策略。
 
-```toml
-approval_policy = 'never'
-sandbox_mode = 'read-only'
+```powershell
+$reportDir = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $reportDir -ErrorAction Stop | Out-Null
+$eventFile = Join-Path $reportDir 'events.jsonl'
+$replyFile = Join-Path $reportDir 'report.json'
+$schemaFile = (Resolve-Path -LiteralPath './report.schema.json' -ErrorAction Stop).Path
+$cliArgs = @(
+  'exec', '--sandbox', 'read-only', '--web-search', 'disabled',
+  '--no-read-memories', '--json', '--output-schema', $schemaFile,
+  '-o', $replyFile, '只读查找分页重置逻辑，列出文件和证据。未核实的内容列入 unknowns。'
+)
+codex @cliArgs > $eventFile
+$code = $LASTEXITCODE
+if ($code -ne 0) { throw "执行失败，退出码 $code，请检查 $eventFile" }
+
+$finished = $false
+foreach ($line in [IO.File]::ReadLines($eventFile)) {
+  if ([string]::IsNullOrWhiteSpace($line)) { continue }
+  $eventItem = ConvertFrom-Json -InputObject $line -ErrorAction Stop
+  if ($eventItem.type -in @('error', 'turn.failed')) { throw '执行事件报告失败' }
+  if ($eventItem.type -eq 'turn.started') { $finished = $false }
+  if ($eventItem.type -eq 'turn.completed') { $finished = $true }
+}
+if (-not $finished) { throw '没有收到回合完成事件' }
+$raw = Get-Content -LiteralPath $replyFile -Raw -Encoding utf8 -ErrorAction Stop
+if (-not (Test-Json -Json $raw -SchemaFile $schemaFile -ErrorAction Stop)) {
+  throw '最终回复与报告结构不符'
+}
+$report = ConvertFrom-Json -InputObject $raw
+if ($report.evidence.Count -eq 0) { throw '没有可复查的证据' }
+$report
 ```
 
-`~/.codex/ci.config.toml`
+示例处理一次有限的只读请求。实际 CI 还要设任务超时、保留失败日志并限制可见范围。`thread.started` 的 `thread_id` 可用于明确恢复。遇到未知事件时不要把整条事件误当作最终答案。`turn.completed` 只说明回合结束，模型仍可能报告材料不足，继续检查 `unknowns` 和具体文件。
 
-```toml
-approval_policy = 'never'
-sandbox_mode = 'read-only'
+### 6.3 审查命令怎么选
+
+```powershell
+codex review --uncommitted --effort high
+codex exec review --base main --json
 ```
 
-调用时用 `codex --profile safe`、`codex --profile audit` 或 `codex exec --profile ci "..."`。
+第一条面向当前未提交变更，第二条相对指定基准输出事件。只想按业务结构得到报告，使用上面的普通 exec。不要给 `exec review` 加 `--output-schema`，也不要把 `--base` 与 `--uncommitted` 或自定义位置提示混用。
 
----
+## 7. 从项目规范到技能、插件与 Hooks
 
-## 6. 最近产品口径更新：这部分也并进本篇
+| 需求 | 合适的载体 | 一条具体建议 |
+|---|---|---|
+| 每次都要遵循的仓库约定 | `AGENTS.md` | 写清测试目录、不得改的公共组件和交付证据 |
+| 个人或项目可复用的操作步骤 | Skill | 把“定位、最小修改、验证、交接”写成可复用流程，按需附参考资料 |
+| 安装和分发一组能力 | Plugin | 核对来源、组件与角色权限，区分 Available 和 Installed |
+| 调用外部工具或读业务数据 | MCP、应用连接器 | 只开放需要的动作和资源。能列出工具不等于已取得业务权限 |
+| 对确定的生命周期事件执行检查 | Hook | 核验来源、触发条件、失败策略和执行时间，用无副作用样例验收 |
+| 在不同场景复用一套参数 | 独立 profile | 开发、只读审查、批处理各自明确允许的动作 |
 
-原来拆出去的“近期待补全更新总表”，现在也并入这里。
-以后主人只要读这一节，就能知道哪些旧认知该升级。
+0.173.0 支持符合条件的同步命令或 MCP 工具 Hook 使用 `onFailure = 'block'`。失败的 `PreToolUse` 检查可以阻止调用。先确保检查本身可靠，并设计不可用时的处理方式。0.175.0 起插件可在 `plugin.json` 声明 Hooks，仍要遵守信任和审批。
 
-### 6.1 还没过时的部分
+**MCP 启动、连接和执行分开看。** 有工具缓存的可选 STDIO 服务可能首次调用才启动。符合条件的本地连接还能被共享。0.180.0 支持跟踪返回任务的长调用，进度不是完成凭证。查 `startup_timeout_sec` 与 `tool_timeout_sec` 时区分启动和调用。审核是否应该 `required = true`，并按服务实际名称设置 `enabled_tools` 和 `disabled_tools`。能查资料不需要同时授予修改权限。
 
-下面这些主干判断仍然成立：
+## 8. 成本、审批和敏感材料
 
-1. Codex 的底层核心仍然是认证、配置层级、审批策略、沙箱、`AGENTS.md`、MCP、非交互执行
-2. `approval_policy` 和 `sandbox_mode` 依旧是最重要的安全边界
-3. 命令行、项目级 `.codex/config.toml`、profile 文件、用户级 `~/.codex/config.toml` 之间仍然要按优先级排查，但 profile 的官方写法已从表结构转为独立文件
-4. `codex exec` 仍然是自动化、批处理、CI 场景的关键入口
-5. IDE 和 App 仍然高度复用同一套 Codex 能力，而不是三套完全不同的产品
+- ChatGPT 登录下，套餐、模型、强度、速度、工具、上下文和执行位置都会影响可用量。已获得统一体验的账号可从 Settings → Usage 核对共享额度与重置时间。API Key 会话单独计费，不能用 ChatGPT 剩余额度推算 API 余额。
+- OpenAI 帮助中心说明，使用 ChatGPT 登录时自动审核的安全检查本身不占套餐额度。实际执行任务仍会消耗用量。自动审核不会取消工作区策略，也不会替代全部审批。
+- 0.176.0 曾调整为默认把请求交给本人。0.180.0 对符合条件的 `workspace-write` 会话改为默认自动审核。想手工决定的交互会话，核对 `approval_policy = 'on-request'` 和 `approvals_reviewer = 'user'`，并检查生效策略。
+- 支持 GPT-6.3 Astra 音视频理解的客户端可以分析脱敏录屏。给出明确时间点，要求逐项说明画面变化、声音线索和不确定之处，重要结论仍要回到原片核实。CLI 的 `--image` 是图片入口，不能由此推断接受视频路径。
 
-### 6.2 已经明显不够新的部分
+## 9. 继续查阅
 
-下面这些地方，如果继续按旧文理解，就会漏掉最近最重要的变化：
-
-1. 桌面版不再只是“读取同一份配置的图形壳”
-2. IDE 扩展不再只是“在编辑器里调一下 CLI”
-3. 云端任务已经是官方明确强调的主能力
-4. Windows 相关说明要从“能用但建议 WSL”升级成“原生已补出更多官方能力”
-5. 模型建议不能继续写成某个固定模型名的长期结论
-
-### 6.3 今天最值得补齐的更新主题
-
-如果你只记一张清单，就记这 7 组：
-
-1. 桌面版新增并独立成体系的能力：多文件夹项目、`Worktrees`、`Handoff`、`Local environments`、Scheduled tasks
-2. 桌面版工作流增强：Voice、Built-in Git、PR Chat、Integrated terminal、Browser、Computer Use
-3. IDE 扩展增强：Cloud delegation、图片拖拽、图像生成
-4. Windows 专题增强：原生 Windows 页面、原生沙箱说明、WSL 切换与 `CODEX_HOME` 边界
-5. 模型口径更新：默认本地示例应优先对齐官方当前模型页，不再把历史模型名写成长期固定答案
-6. 扩展体系更新：插件 Marketplace、插件共享、skills 与 MCP 的职责边界
-7. Agent 工作流更新：多 Agent、Goals、Hooks、会话 fork / archive，以及 Remote 产品 GA 与 CLI 实验命令的边界
-
----
-
-## 7. 哪些旧描述现在该删，哪些该留
-
-这里给主人一张最实用的判断表。
-
-### 7.1 建议删除或重写的旧描述
-
-1. “App 就是读取同一份配置的桌面壳”
-2. “IDE 扩展就是编辑器里的 CLI 壳”
-3. “Windows 主要还是不推荐，复杂项目只能靠 WSL”
-4. “默认模型就写死成某个旧模型名”
-5. “图像、多模态、云任务都只是边缘能力”
-6. “一仓库一线程一目录基本够用了”
-
-### 7.2 应该保留，但要换成新边界写法的旧能力
-
-1. `AGENTS.md`
-2. `MCP`
-3. `codex exec`
-4. `profiles`
-5. `approval_policy`
-6. `sandbox_mode`
-7. `resume`
-
-### 7.3 该留在“历史样本 / 排障样本”里的内容
-
-1. 某台机器的旧 `.codex/config.toml` 快照
-2. 某条第三方线路曾经开放过的旧模型名
-3. 某次 PowerShell / Node / 中转切换故障现场
-
-这些不是“删除”，而是不能再写成今天的默认推荐。
-
----
-
-## 8. 主人真正开发时的推荐使用顺序
-
-如果是今天开始一个真实开发任务，我更推荐这样走：
-
-1. 先看模型与权限：确认当前线路可用模型、`approval_policy`、`sandbox_mode`
-2. 如果主要在 IDE 里做，先用 `Agent` 模式进入本地任务
-3. 要长跑或大改造时用 `Cloud delegation`；要迁移既有 chat 时按 App 的 `Handoff` / `Remote` 流程处理
-4. 桌面 App 里要并行任务，就开 `Worktrees`
-5. 高频命令和环境准备，写进 `Local environments`
-6. 改完先过 `Review pane` / diff，再决定 stage、commit、push
-7. 页面与前端可视化问题，优先用 IDE 图片拖拽、图像生成或 App 的 Browser
-8. 需要自动化重复工作时，再上 Scheduled tasks
-
----
-
-## 9. 合并后整套文章怎么分工
-
-为了避免以后内容再打架，主人可以这样记：
-
-1. [第三篇：Codex 配置总手册](/console/articles/ai-agent-codex-codex-edeadb5e)
-   负责配置心智模型。
-2. [第五篇：Codex CLI / 插件 / App 三端联动实战](/console/articles/ai-agent-codex-codex-cli-app-afad6d17)
-   负责三端联动与排障。
-3. [第四篇：Codex 多线路接入与迁移总手册](/console/articles/ai-agent-codex-codex-94189641)
-   负责官方、Packy、yunyi、rpcod 等线路选择与迁移。
-4. [第六篇：Codex 命令与配置文件速查](/console/articles/ai-agent-codex-codex-9cf3fc01)
-   负责命令、配置文件和 slash command 速查。
-5. **第七篇（本篇）**
-   负责当前常用功能、官方进阶能力和最近该升级的产品认知。
-6. **第八篇：Codex 桌面 App 当前功能与 Windows 实战**
-   负责 App 版本检查、多文件夹项目、Voice、Local / Worktree / Cloud、Git / PR Chat、Browser / Computer Use、Scheduled tasks、Remote、插件与 Windows-native / WSL 实战。
-7. **第九篇：Codex 近期功能雷达与三端快速上手**
-   负责持续追踪桌面 App、VS Code/兼容 IDE、CLI 与 Cloud 的近期新增能力、成熟度边界和 7 天练习路线。
-
-专题当前收束为 8 篇主文，不再保留“已并入”的历史跳转页。
-
----
-
-## 10. 官方资料入口
-
-- Codex 模型页：<https://developers.openai.com/codex/models>
-- App 功能：<https://developers.openai.com/codex/app>
-- App Review：<https://developers.openai.com/codex/code-review>
-- App Worktrees：<https://developers.openai.com/codex/environments/git-worktrees>
-- App Local Environments：<https://developers.openai.com/codex/environments/local-environment>
-- App Scheduled tasks：<https://developers.openai.com/codex/automations>
-- App Browser：<https://learn.chatgpt.com/docs/browser?surface=app>
-- App Computer Use：<https://learn.chatgpt.com/docs/computer-use>
-- App Voice：<https://learn.chatgpt.com/docs/features/voice>
-- App Remote：<https://learn.chatgpt.com/docs/remote-connections>
-- App Windows：<https://developers.openai.com/codex/windows/windows-app>
-- Codex Changelog：<https://learn.chatgpt.com/docs/changelog>
-- Codex Models：<https://learn.chatgpt.com/docs/models?surface=cli>
-- Site tools / WebMCP：<https://learn.chatgpt.com/docs/webmcp>
-- Scheduled tasks：<https://learn.chatgpt.com/docs/automations>
-- GitLab integration：<https://learn.chatgpt.com/docs/third-party/gitlab>
-- Codex Plugins：<https://developers.openai.com/codex/plugins>
-- IDE 功能：<https://developers.openai.com/codex/ide>
-- IDE 设置：<https://developers.openai.com/codex/developer-settings?surface=ide>
-- CLI 概览：<https://developers.openai.com/codex/cli>
-- CLI 功能：<https://developers.openai.com/codex/cli>
-- CLI 参数参考：<https://developers.openai.com/codex/developer-commands?surface=cli>
-- CLI Slash Commands：<https://developers.openai.com/codex/developer-commands?surface=cli>
-- Config Basics：<https://developers.openai.com/codex/config-file/config-basic>
-- Config Reference：<https://developers.openai.com/codex/config-file/config-reference>
-- AGENTS.md：<https://developers.openai.com/codex/agent-configuration/agents-md>
-- Non-interactive：<https://developers.openai.com/codex/non-interactive-mode>
-- MCP：<https://developers.openai.com/codex/extend/mcp>
+- [OpenAI 帮助中心的 Codex 使用、Cloud 资格和管理设置](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)、[ChatGPT 发布记录](https://help.openai.com/en/articles/6825453-chatgpt-release-notes)、[插件使用与角色授权](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt-and-codex)。
+- [事件类型](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/exec_events.rs)、[输出与审查校验](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/lib.rs)。
+- OpenAI 发布说明　[0.171.0](https://github.com/openai/codex/releases/tag/rust-v0.171.0)、[0.172.0](https://github.com/openai/codex/releases/tag/rust-v0.172.0)、[0.173.0](https://github.com/openai/codex/releases/tag/rust-v0.173.0)、[0.175.0](https://github.com/openai/codex/releases/tag/rust-v0.175.0)、[0.176.0](https://github.com/openai/codex/releases/tag/rust-v0.176.0)、[0.177.3](https://github.com/openai/codex/releases/tag/rust-v0.177.3)、[0.178.0](https://github.com/openai/codex/releases/tag/rust-v0.178.0)、[0.180.0](https://github.com/openai/codex/releases/tag/rust-v0.180.0)
+- 0.180.0 固定版本　[随包模型目录](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/models-manager/models.json)、[终端斜杠命令](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/tui/src/slash_command.rs)
+- 参数和配置看 [第 03 篇：Codex 配置总手册（config.toml、字段字典、HN246 本机版）](/console/articles/ai-agent-codex-codex-edeadb5e) 与 [第 06 篇：Codex 命令与配置文件速查](/console/articles/ai-agent-codex-codex-9cf3fc01)。协作和桌面端看 [第 05 篇：Codex CLI、插件、App 三端联动实战](/console/articles/ai-agent-codex-codex-cli-app-afad6d17) 与 [第 08 篇：Codex 桌面 App 当前功能与 Windows 实战](/console/articles/ai-agent-codex-desktop-app-windows-workflow-20260726)。逐版迁移看 [第 09 篇：Codex 近期功能雷达与三端快速上手](/console/articles/ai-agent-codex-current-feature-radar-20260913)。

@@ -1,7 +1,7 @@
 ---
 title: "第 05 篇：Codex CLI、插件、App 三端联动实战"
 slug: "ai-agent-codex-codex-cli-app-afad6d17"
-summary: "讲解 CLI、IDE 扩展与桌面 App 的配置和工作目录关系，补充三端独立版本、账号历史筛选、Provider 绑定及项目显式信任排障。"
+summary: "用文章列表分页故障串起 CLI 定位、IDE 选区修复与 App 审阅。列出扩展 26.51218.51550 的八项设置、WSL 迁移、工作树辨认、Cloud 接力和验收用例。"
 category: "Codex"
 categoryPath:
   - "AI相关"
@@ -26,503 +26,274 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 05 篇：Codex CLI、插件、App 三端联动实战
 
-> 更新时间：2026-11-17。
-> 核对范围：2026-11-17 查询 npm，稳定标签为 `latest=0.169.0`，预发布标签为 `alpha=0.171.0-alpha.12`；本机只读核验为 `codex-cli 0.169.0`、Windows 包 `OpenAI.Codex 26.1111.2228.0`。本次新增结论以 OpenAI 官方 GitHub Releases、`rust-v0.169.0` 固定源码/schema 和本机 `--help` 为依据；官方文档站本轮访问受限，桌面/IDE 功能不因 CLI 更新而视为同步上线。完整配置看第三篇，命令看第六篇，版本变化看第九篇。
-> 定位：主线 03（三端统一与联动排障）。
-> 前置：第三篇（先懂配置原理和字段，再做联动最稳）。
-> 下一篇建议：第六篇（命令与配置速查）。
-> 本篇不展开：字段字典和命令全集（看第三篇、第六篇）。
-> 命令/配置看不懂时：回查第六篇《命令与配置文件速查》。
-> 如果主人要查“多文件夹项目 / Worktrees / PR Chat / Browser / Scheduled tasks / Remote / Windows-native 到底在今天怎么用”，请直接看第八篇桌面 App 专题；本篇负责三端关系和联动排障。
-> 小白读完目标：你应该能解释为什么 CLI、IDE 扩展、App 会共用一部分能力、又表现得不完全一样，并能排查“CLI 能用但插件或 App 不同步”的高频问题。
-
-章节导航（点击跳转）：
+> 2026-12-23 更新。本文讲 CLI、VS Code 和桌面 App 在同一个项目里怎样接力。IDE 设置来自扩展清单，桌面版本来自 Windows 包信息，菜单可见性以实际账号和宿主为准。
 
 [[toc]]
 
-## 2026-11-17：三端联动先核对四个独立状态
+假设你在 VS Code 里选中一段分页代码，让 Codex 修改。切回终端后 `git diff` 为空，桌面端却显示“已完成”。这种时候先别再改一次。可能的原因有三个：文件还没保存，改动已经暂存，或者任务写在另一份工作树甚至云端。下面用同一条需求把三个入口串起来。
 
-本次只读核验：PATH 中 CLI 为 `0.169.0`，Windows `OpenAI.Codex` 包为 `26.1111.2228.0`。IDE 扩展本轮未重新读取 Marketplace 或运行界面；文中的 `26.51021.22027` 仅是 2026-10-28 历史页面值。
+## 1. 先画清楚三端的关系
 
-| 状态 | 为什么会导致三端表现不同 | 核对动作 |
+```mermaid
+flowchart TD
+  A["同一条需求"] --> B["CLI<br/>目录、命令、测试和 Git"]
+  A --> C["IDE 扩展<br/>选区、当前文件和局部讨论"]
+  A --> D["桌面 App<br/>任务列表、工作树和审阅"]
+  B --> E{"是否在同一执行环境"}
+  C --> E
+  D --> E
+  E --> F["同一工作树<br/>核对保存状态、暂存区与写入顺序"]
+  E --> G["不同工作树或 Cloud<br/>核对基线、变更来源和交接方式"]
+```
+
+这里的“插件”主要指编辑器的 `openai.chatgpt` 扩展。`codex plugin list` 看到的是 Codex 插件，里面可能包含技能、MCP 或其他组件。它不会替你列出 VS Code 的扩展版本。
+
+| 想做的事 | 优先入口 | 完成的判据 |
 |---|---|---|
-| 客户端与后台版本 | CLI、IDE、App 独立发布，CLI 版本不能代表 App 内部后端 | 各自记录版本；只读检查 daemon version，更新时按对应渠道操作 |
-| 当前账号 / 工作区 | 0.168 的本地历史与 resume 选择器会按已登录 ChatGPT 账号过滤新线程 | 聊天“消失”时先检查账号，不直接删除历史目录 |
-| 线程保存的 Provider | 旧线程会继续保留自己的 Provider | 改默认后建一个新线程验证，再检查旧线程状态 |
-| 项目路径与信任 | Windows、WSL、Worktree 可以是不同目录、不同配置层 | 核对 cwd、CODEX_HOME 的实际位置、项目配置以及信任状态 |
+| 查安装、PATH、当前仓库和脚本 | CLI | 路径、分支、当前提交和命令结果清楚 |
+| 解释当前函数、追踪一次调用 | IDE | 引用的文件、选区和工作区正确 |
+| 同时处理两条独立需求 | App 的独立工作树或 CLI 的 `--worktree` | 两个任务的目录和写入范围可区分 |
+| 继续原线程 | 原入口恢复，或使用支持的接力功能 | 能指出原来的线程、基线和已完成工作 |
+| 让任务在其他环境运行 | 已配置的 Cloud 环境或获授权的远程主机 | 目标仓库、依赖、权限、分支和验证结果可追溯 |
+| 确认改动能合并 | 在实际产生改动的目录审查 Git，并对集成结果再验证 | 能对应到具体差异、命令和退出状态 |
 
-CLI 0.169 的 `--trust` 行为针对非交互 exec/review：它保存项目信任，且 `--ephemeral` 不会撤销。不能把这个 flag 直接当成 IDE 设置名称或 App 按钮。
+## 2. 一张可以复查的版本表
 
-0.168–0.169 的 terminal workspace、多侧聊标签以及终端 Cloud opt-in 属于明确的 CLI 功能说明。其中 Cloud 连接的发布范围写的是 macOS/Linux；Windows App 现有 Cloud 入口要按 App 自己的支持情况核对。
+| 核对对象 | 2026-12-23 的结果 | 这项结果不能说明什么 |
+|---|---|---|
+| npm `latest` 与 GitHub 稳定标签 | `0.180.0` | 不能证明机器上的程序已更新 |
+| 终端 PATH 命令 | `codex-cli 0.177.4` | 不能代表 App 或 IDE 自带的执行端 |
+| 官方 Windows x64 独立包 | `codex-cli 0.180.0`，单独核对帮助 | 不能表示本机旧 CLI 已替换 |
+| VS Code Marketplace 与本机较新扩展包 | `openai.chatgpt 26.51218.51550`，声明 VS Code `^1.96.2` | 安装目录同时有旧包时，仍要看当前窗口启用版本 |
+| Windows 应用包 | `OpenAI.Codex 26.1215.9514.0` | 不能从包号推断远端功能是否向这个账号开放 |
 
-最小排错顺序：同一项目 → 同一账号 → 新线程 → 同一 Provider / 模型 → 检查配置来源 → 比较工具目录。这样可以把“版本差异”与“旧线程状态没有改变”区分开。
+```powershell
+Get-Command codex -All | Select-Object CommandType, Source
+codex --version
+npm view @openai/codex version --registry=https://registry.npmjs.org
+Get-AppxPackage -Name OpenAI.Codex | Select-Object Name, Version
+```
 
-依据：[0.168.0](https://github.com/openai/codex/releases/tag/rust-v0.168.0)、[0.169.0](https://github.com/openai/codex/releases/tag/rust-v0.169.0)及本机版本读取。
+需要查 VS Code 时，可以在扩展页按 `@id:openai.chatgpt` 搜索，核对发布者 OpenAI。命令行工具配置好后，也可以使用下面的查询。远程开发窗口还要区分本地、WSL 和 SSH 主机上的安装位置。
 
+```powershell
+code --list-extensions --show-versions | Select-String '^openai\.chatgpt@'
+```
 
----
+新装扩展可从扩展页安装，也可在 VS Code 快速打开框输入 `ext install openai.chatgpt`。其他兼容编辑器的市场、扩展宿主与菜单可能有差别。不要用一份 VS Code 测试结果保证所有编辑器都支持相同设置。
 
-## 0. 先说结论：三端不是三套系统
+## 3. 第一项对照实验，在每端找出目标工作树
 
-很多同学以为 CLI、插件、App 各有一套配置，实际不是。
+在 CLI 窗口、编辑器集成终端和 App 对应任务的本地终端分别执行下列命令。对 Cloud 任务，让它报告对应环境的信息，避免把本地终端的结果算在 Cloud 上。
 
-它们的核心关系是：
+```powershell
+Get-Location
+git rev-parse --show-toplevel
+git rev-parse --git-dir
+git branch --show-current
+git rev-parse --short HEAD
+git worktree list
+git status --short --branch
+```
 
-1. CLI 和 IDE 扩展明确共用同一套核心配置：`~/.codex/config.toml`
-2. 认证状态通常仍落在同一个 Codex home 下（`auth.json` 或 keyring）
-3. `AGENTS.md` 这类项目规则会跨入口一起生效
-4. 但 App 现在不只是“读配置的壳”，它还有 `Local / Worktree / Cloud`、Git、Terminal、Browser 等自己的工作流层
-5. 所以“CLI 能用，插件/App 不能用”的本质通常是：
-   - 登录态不一致
-   - 项目层配置覆盖了用户层
-   - provider 名字和 `[model_providers.<id>]` 不一致
+| 比较结果 | 下一步 |
+|---|---|
+| 根路径相同、提交相同 | 检查 IDE 缓冲区有没有保存、是否已有暂存或未跟踪文件 |
+| 提交相同、路径不同 | 两边可能从同一提交建立了独立工作树。比较各自的状态 |
+| 根路径相同、当前目录不同 | 项目配置、`AGENTS.md`、相对路径和 npm 包目录可能不同 |
+| 目录是 `C:\...` 和 `/mnt/c/...` | 可能映射到同一批文件，但执行程序、用户目录和环境不同 |
+| 分支名为空 | 可能处于 detached HEAD，记录提交和目录再决定如何保存 |
+| 只有云端有变化 | 先审查云端差异及来源，再使用支持的方式接回，不要在本地重做一遍 |
 
----
+**同一个 Git 提交只证明起点相同。** 验证本地是否真的拿到了改动，需同时看磁盘文件、未暂存差异、暂存区和未跟踪文件。
 
-## 1. 你必须先懂的三份文件
+## 4. 理清共享配置与会话状态
 
-## 1.1 `config.toml`（总开关）
+### 4.1 三类长期文件
 
-路径：
+| 文件或存储 | 职责 | 跨端复用的条件 |
+|---|---|---|
+| `$CODEX_HOME/config.toml`、独立 profile | 用户偏好、提供方、工具、权限 | 指向同一配置根并由该宿主加载。一次启动指定的 profile 不会自动传给另一窗口 |
+| 登录凭据存储 | 身份认证 | 取决于账号、组织、凭据后端和执行主机。使用系统凭据库时可以没有可读的认证文件 |
+| `AGENTS.md` 和项目 `.codex/config.toml` | 协作规则和项目配置 | 仓库版本、项目根、当前目录、信任状态和入口支持一致 |
 
-- Windows：`C:\Users\你的用户名\.codex\config.toml`
-- macOS/Linux：`~/.codex/config.toml`
+用户级 `AGENTS.md` 适合语言偏好，仓库根目录放构建、测试与提交规范，子目录放模块例外。项目 TOML 只适合允许项目控制的设置，`model_provider` 和 `model_providers` 会在项目层被过滤。完整字段和过滤规则见 [第 03 篇：Codex 配置总手册（config.toml、字段字典、HN246 本机版）](/console/articles/ai-agent-codex-codex-edeadb5e)。
 
-作用：模型、provider、审批、沙箱、MCP、profile 等都在这。
+### 4.2 四件不应假设同步的事
 
-## 1.2 `auth.json`（凭据）
+1. **线程身份**。标题重名不代表同一会话。优先用精确线程 ID，检查账号、工作区和本地或云端来源。
+2. **启动覆盖**。在 PowerShell 用 `codex --profile readonly_audit` 不会自动修改 IDE 中已开启的线程。
+3. **授权状态**。ChatGPT 登录、公司网关、Git 远端和 MCP OAuth 分别核实，不能仅复制 `auth.json`。
+4. **保存状态**。IDE 里尚未保存的内容、App 的独立工作树和 Cloud 文件不一定是原目录当前能读到的文件。
 
-路径同目录：`~/.codex/auth.json`（Windows 同理）
+### 4.3 一份最小规则示例
 
-常见写法：
+把适合项目的约定写进对应仓库的 `AGENTS.md`，同一平台的按钮和私人路径留在各自环境。下面仅为样例，项目已有规则时不要整份覆盖。
+
+```markdown
+## 修改文章列表时
+- 先查路由、筛选状态和 API 参数，确认哪一层拥有当前页码。
+- 前端脚本从 frontend/package.json 查，后端脚本从 backend/package.json 查。
+- 保留工作树已有修改。未经要求，不提交、不推送、不改生产数据。
+- 交付时给出改动文件、实际运行的检查和未覆盖项。
+```
+
+## 5. CLI 负责建立基线和独立复核
+
+先从目标仓库执行以下命令。诊断可能访问网络，需符合所在环境的规定。
+
+```powershell
+codex login status
+codex doctor --summary
+codex plugin list
+codex mcp list
+codex --sandbox read-only --ask-for-approval never
+```
+
+进入会话后，用 `/pwd` 看工作位置，`/status` 看模型和权限，`/debug-config` 查覆盖来源，`/warnings` 查被忽略的设置。要带入编辑器上下文，可在支持的连接中使用 `/ide`。若没有连接，直接指明文件和函数。
+
+### 5.1 第一次只问事实
+
+```text
+请从当前工作树追踪文章列表切换分类后的页码传递。
+找出路由入口、前端状态、请求参数和服务端分页处理。
+逐条列出文件位置、已确认事实和还需验证的猜测。只读，不改文件。
+```
+
+记录它提到的文件路径。回到编辑器打开这些文件，核对请求参数是否真的按它的描述生成。若路径对不上，先返回第 3 节。
+
+### 5.2 安排写入时指定一个入口
+
+同一份工作树只让一个任务负责写入目标文件。第二个入口只做解释或查看差异。要同时尝试另一种修改方案，选择独立工作树，明确哪个任务负责最后集成。
+
+0.180.0 的 `codex exec --trust` 会持久保存信任，即使并用 `--ephemeral` 也不会自动撤销。`workspace-write` 和是否信任项目配置分开判断。要人工处理审批，交互会话检查 `approvals_reviewer = 'user'` 和 `approval_policy = 'on-request'`。非交互 `exec` 不会为需要人处理的请求一直等待。
+
+## 6. IDE 负责选区、文件和定点修改
+
+### 6.1 先指定上下文再提问
+
+1. 在正确的工作树打开列表组件。先保存要让其他进程读到的内容，确认标签页对应的绝对路径。
+2. 选中筛选变化的回调，使用 **Add to Codex Chat**，再用 **Add File to Codex Chat** 补充分页封装或测试文件。
+3. 提示里写清入口事件、预期页码、不能改动的范围，并要求确认引用的文件。
+4. 把范围限制在所属组件或状态管理层。若已有通用组件被多个页面复用，优先验证业务调用方式。
+
+```text
+选区是分类切换回调，附加文件是当前列表使用的查询封装。
+从第 4 页切到仅 1 页的分类时，应先回第一页并且只请求一次。
+先确认页码由谁维护，再改最小范围。不要改全局表格组件或接口契约。
+请覆盖切换分类、同分类翻页、清空筛选三种场景，说明如何避免旧请求覆盖新结果。
+```
+
+### 6.2 这个版本声明的 8 个设置
+
+下表来自 26.51218.51550 扩展的 `contributes.configuration`，可在 VS Code 设置中搜索完整键名。设置写在编辑器配置，和 Codex TOML 分开。
+
+| 设置名 | 默认值或可选值 | 作用 |
+|---|---|---|
+| `chatgpt.commentCodeLensEnabled` | `true` | 在适用的 TODO 注释上显示实现入口，仍受上下文限制 |
+| `chatgpt.openOnStartup` | `false` | 扩展启动完成后是否聚焦侧边栏 |
+| `chatgpt.followUpQueueMode` | 默认 `queue`，还支持 `steer`、`interrupt` | 新消息排队、引导当前执行或中断当前执行 |
+| `chatgpt.composerEnterBehavior` | 默认 `enter`，还支持 `cmdIfMultiline`、`cmdAlways` | 管理输入框回车发送和多行编辑行为 |
+| `chatgpt.reviewDelivery` | 默认 `inline`，另有 `detached` | 尽可能在原对话审查，或另开审查对话 |
+| `chatgpt.localeOverride` | 默认空 | 界面语言覆盖，空值沿用自动检测 |
+| `chatgpt.cliExecutable` | 默认空，应用范围受限 | 给 CLI 开发调试使用，随意指定可能导致扩展部分行为异常 |
+| `chatgpt.runCodexInWindowsSubsystemForLinux` | `false`，已弃用 | 新的 WSL 工作方式用 Microsoft WSL 扩展重新打开目录。关闭旧设置可回到 Windows，修改触发重载 |
+
+例如，想减少多行文本误发、又希望审查单独开线程，可以只把以下三项合并到现有设置中。
 
 ```json
 {
-  "OPENAI_API_KEY": "你的Key"
+  "chatgpt.followUpQueueMode": "queue",
+  "chatgpt.composerEnterBehavior": "cmdIfMultiline",
+  "chatgpt.reviewDelivery": "detached"
 }
 ```
 
-逐行解释：
+该版本的设置帮助还说明，任务进行中可用 `Ctrl+Shift+Enter`（macOS 为 `Cmd+Shift+Enter`）临时反转一次跟进消息的发送方式。提交前看输入框提示，检查编辑器是否有快捷键冲突。排队的“稍后补测试”和需要立即生效的“停止修改这个文件”有不同的时效。
 
-1. `OPENAI_API_KEY`：Codex 读取的标准密钥字段名。
-2. `"你的Key"`：替换成真实密钥；该文件是敏感信息，不要提交到 Git 仓库。
+### 6.3 从命令面板找常用操作
 
-补充：
+| 用途 | 命令 ID | 核对重点 |
+|---|---|---|
+| 打开侧栏 | `chatgpt.openSidebar` | 当前窗口是否启用扩展 |
+| 打开命令菜单 | `chatgpt.openCommandMenu` | 看本端真正可用的命令 |
+| 新建面板 | `chatgpt.newCodexPanel` | 检查项目和会话来源 |
+| 新聊天 | `chatgpt.newChat` | 快捷键由焦点与上下文决定 |
+| 加入选区 | `chatgpt.addToThread` | 确认选中的内容和目标对话 |
+| 加入文件 | `chatgpt.addFileToThread` | 看文件是否来自当前工作树，避开敏感内容 |
 
-1. 认证缓存也可能落在系统 keyring，而不一定总是文件
-2. 所以看到“我电脑里没有 `auth.json`”不一定代表没登录
+扩展声明了命令不等于所有命令总能从面板直接调用。`chatgpt.implementTodo` 在本包的命令声明里有启用条件限制，查 TODO 入口时还要核对 CodeLens 和当前编辑器状态。不要把 CLI 的斜杠命令表逐条搬进 IDE。
 
-## 1.3 `AGENTS.md`（长期指令）
+## 7. 桌面 App 负责组织任务和审阅
 
-作用：告诉 Codex 这个仓库的规则、代码风格、测试要求、交付格式。
-这是你“用得越久越省事”的关键文件。
+### 7.1 继续原来的本地改动
 
----
+在 App 选择与编辑器一致的项目和实际目录。若当前版本支持，可从终端会话用 `/app` 接续。`codex app .` 用于打开当前工作区，缺少程序时可能进入安装流程。单纯打开同一路径不能证明已接续同一线程。
 
-## 2. 配置优先级（改了不生效先看这）
+回到文章列表的例子，先看原组件有无变化，再查新增测试。检查测试名称和实际断言是否覆盖“第 4 页切换到 1 页分类”。如果只有“能够渲染”的测试，仍需补齐边界。
 
-按官方优先级（高 -> 低）：
+### 7.2 在独立工作树评估第二种方案
 
-1. CLI 参数（如 `-c`、`--model`、`--sandbox`）
-2. 项目 `.codex/config.toml`（仅信任项目加载；会过滤明确列出的宿主字段；精确名单见第三篇 19.5 节）
-3. `--profile <name>` 加载的 `$CODEX_HOME/profile-name.config.toml`
-4. 用户 `~/.codex/config.toml`
-5. 系统级配置
-6. 内置默认值
+如果想比较“在筛选回调重置”和“在请求封装统一重置”，先固定基线，再让两个任务各自使用独立的工作树。方案 A 允许编辑业务组件，方案 B 先只读评估公共封装的调用范围。比较请求次数、可复用性和影响面，选定一条再合并。不要同时应用两套修复，否则可能出现重复请求。
 
-高频坑：
+### 7.3 委派到 Cloud
 
-1. 你改了用户配置，但项目里有 `.codex/config.toml` 把它盖掉了
-2. 项目被标记 `untrusted`，项目层配置被跳过
+使用客户端提供的云端任务入口前，核对仓库连接、分支、基线、环境准备、可用凭据和网络策略。当前 Windows CLI 在支持条件下可通过实验性的 `/agents` 集成打开 Cloud 聊天。0.174.0 引入 `codex --cloud` 和 `codex resume --cloud`，0.175.0 支持 `codex exec --cloud`。已经移除旧的 `codex cloud` 和 `codex apply` 命令。
 
----
+Cloud 返回结果后核对差异并按宿主支持的方式接回本地，再重新验证。`--remote` 表示连接已有的 app-server，和选择 Cloud 环境用途不同。平台细节见 [第 08 篇：Codex 桌面 App 当前功能与 Windows 实战](/console/articles/ai-agent-codex-desktop-app-windows-workflow-20260726)。
 
-## 3. CLI 端：从安装到自动化全链路
-
-## 3.1 安装与验证（小白步骤）
-
-```bash
-node -v
-npm -v
-npm i -g @openai/codex
-codex --version
-```
-
-逐行解释：
-
-1. `node -v`：检查 Node 版本是否满足运行要求（建议 20+）。
-2. `npm -v`：确认 npm 可用，避免安装阶段报错。
-3. `npm i -g @openai/codex`：全局安装 Codex CLI。
-4. `codex --version`：验证安装是否成功，并查看当前版本。
-
-
-### 3.1.1 官方安装器与版本核对
-
-官方 npm 包适合已经有 Node/npm 的开发机；OpenAI 当前也提供平台安装器：
+## 8. 最后回到真实工作树验收
 
 ```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"
+git status --short --branch
+git diff --stat
+git diff --cached --stat
+git diff --check
+git diff --cached --check
+npm --prefix frontend run
 ```
 
-```bash
-curl -fsSL https://chatgpt.com/codex/install.sh | sh
-```
+本例的前端拥有独立 `package.json`，最后一条只列脚本。根据实际项目运行相应测试和构建。使用 `codex review --uncommitted` 时，当前工作树的已暂存、未暂存和未跟踪文件都可能进入审阅范围，先检查有没有其他人的改动。
 
-截至 2026-10-28，远端 `@openai/codex@latest` 为 `0.165.0`，本机 PATH 仍为 `0.162.1`。不要只看 npm 页面就认为本机已升级；安装后同时记录 `codex --version`、`Get-Command codex`（Windows）或 `which codex`（macOS/Linux）。
+| 用例 | 起点 | 应看到的结果 |
+|---|---|---|
+| 切换分类 | 全部文章第 4 页 | 新分类请求从第 1 页开始，只发一次 |
+| 正常翻页 | 已选分类第 1 页 | 第 2 页请求保留该分类，页码没有被强制改回 1 |
+| 重置筛选 | 多个筛选同时生效 | 筛选恢复默认，页码与界面一致 |
+| 快速切换 | A 响应慢、B 响应快 | 迟到的 A 结果不能覆盖 B |
+| 空结果 | 目标分类没有文章 | 空状态与分页总数一致，不保留旧列表 |
 
-## 3.2 登录
+自动化无法覆盖的项目写清楚。没有授权时不启动浏览器。不要把“构建通过”写成“已点击真实页面验证”。
 
-常见方式：
+## 9. 三端不一致的排查矩阵
 
-1. `codex login`（浏览器 OAuth）
-2. `codex login --device-auth`（设备码）
-3. `echo $OPENAI_API_KEY | codex login --with-api-key`
+| 现象 | 先收集的证据 | 常见解决方向 |
+|---|---|---|
+| CLI 看不到 IDE 改动 | 路径、保存图标、Git 状态和工作树 | 保存文件，切到正确目录，区分暂存与未暂存 |
+| IDE 报错，外部终端正常 | 扩展宿主、WSL 状态、PATH、用户目录 | 用目标环境重新打开项目，核对工具链 |
+| 旧线程仍显示以前的模型 | Provider、账号、线程 ID | 新建短会话对照，核对用户主配置和显式覆盖 |
+| CLI 能连 MCP，App 不行 | 运行主机、可执行文件路径、授权与环境变量是否存在 | 在对应宿主单独核实，必要时重新授权 |
+| 聊天列表缺少任务 | 工作区、登录账号、目录、归档、Cloud 来源 | 放宽本机目录筛选，查归档，确认是同一账号 |
+| 更新后仍提示旧版 | 各端独立版本、`/daemon`、`/warnings` | 先确认谁在提供后台服务，避免中断正在进行的任务 |
+| 参数在旧文章里存在，本机不认 | 根帮助、子命令帮助、功能开关 | 以本机版本为准，核对迁移说明 |
 
-检查登录状态：
-
-```bash
-codex login status
-```
-
-逐行解释：
-
-1. `codex login status`：查看当前登录状态，是鉴权问题排查的第一入口。
-
-## 3.3 建议的小白默认配置
-
-```toml
-model_provider = "openai"
-model = "gpt-6.1-sol"
-model_reasoning_effort = "medium"
-approval_policy = "on-request"
-sandbox_mode = "workspace-write"
-
-[history]
-persistence = "save-all"
-```
-
-逐字段解释：
-
-1. `model_provider = "openai"`：默认走官方 OpenAI 提供方。
-2. `model = "gpt-6.1-sol"`：当前官方示例主力；实际可用性先在各入口确认，困难任务再评估 Astra。
-3. `model_reasoning_effort = "medium"`：推理强度中档，平衡速度与质量。
-4. `approval_policy = "on-request"`：风险动作需人工确认。
-5. `sandbox_mode = "workspace-write"`：只允许改当前工作区。
-6. `[history] persistence = "save-all"`：保存历史会话，便于后续恢复与审计。
-7. 本地聊天默认走 cached web search；需要最新网页资料时临时使用 `codex --search`，或在配置中明确写 `web_search = "live"`。
-
-## 3.4 CLI 关键参数（按使用频率）
-
-1. `--model/-m`：临时切模型
-2. `--sandbox/-s`：`read-only | workspace-write | danger-full-access`
-3. `--ask-for-approval/-a`：`on-request | never`；`untrusted` 已在 CLI 0.149.0 起移除
-4. `-c key=value`：临时覆盖配置
-5. `--profile/-p`：加载 profile
-6. `--cd/-C`：指定工作目录
-7. `--add-dir`：增加可写目录
-8. `--search`：临时使用 live web search
-9. `--strict-config`：遇到未知配置字段时直接报错，适合升级后排查旧配置
-10. `--ephemeral`：不把本次非交互会话保存到本地历史
-11. `--ignore-user-config`：诊断用户配置污染时临时跳过 `config.toml`
-12. `--dangerously-bypass-approvals-and-sandbox`：正式的完全绕过参数，只能用于外部已经隔离的环境
-
-旧资料里的 `--full-auto` 已被当前 CLI 移除。`--yolo` 仍可能作为隐藏兼容别名被接受，但不应继续作为教程主入口。
-
-## 3.5 CLI 核心命令（必须熟）
-
-1. `codex`：交互模式
-2. `codex exec "..."`：非交互自动化
-3. `codex exec --json "..."`：机器可读输出
-4. `codex exec resume --last "..."`：续跑上次任务
-5. `codex resume`：恢复交互会话
-6. `codex mcp ...`：管理 MCP 服务
-7. `codex doctor --summary`：综合检查安装、认证、配置、MCP、网络和本地状态
-8. `codex update`：更新 CLI
-9. `codex plugin ...`：查看市场、安装和移除插件
-10. `codex review`：非交互代码审查
-11. `codex fork`：从历史会话分叉新线程
-12. `codex archive|unarchive|delete`：管理已保存会话
-13. `codex app <path>`：从终端打开指定工作区的桌面 App
-14. `codex cloud ...`：提交、查看和应用云端任务
-15. `codex features list|enable|disable`：功能开关
-
-## 3.6 CLI slash commands（高频）
-
-你在会话里输入 `/` 可以看到内置命令。高频建议先记这批：
-
-1. `/status`：看模型、权限、上下文
-2. `/permissions`：切审批模式
-3. `/model`：切模型
-4. `/review`：代码审查
-5. `/diff`：查看变更
-6. `/mcp`：看 MCP 工具
-7. `/init`：生成 `AGENTS.md`
-8. `/compact`：压缩长上下文
-9. `/debug-config`：查配置覆盖来源
-10. `/new` `/resume` `/fork`：线程管理
-
----
-
-## 4. IDE 插件端（VS Code/Cursor 等）
-
-## 4.1 一句话原则
-
-IDE 扩展会复用 Codex CLI、`~/.codex/config.toml` 和项目规则，但它已经不是“只包了一层 CLI 的聊天壳”。
-正确顺序仍然是先把 CLI 跑通，再在 IDE 里使用 Agent、Chat、Cloud delegation 等入口，成功率最高。
-
-### 4.1.1 VS Code 官方扩展的当前边界
-
-VS Code Marketplace 当前的官方扩展 ID 是 `openai.chatgpt`，显示名为 **Codex – OpenAI’s coding agent**，页面版本为 `26.51021.22027`（页面标记为预发布），要求 VS Code engine `^1.96.2`。安装方式：
+### 可以直接带到下一个入口的交接单
 
 ```text
-Ctrl/Cmd+Shift+P → Extensions: Install Extensions → 输入 openai.chatgpt
+执行位置：本地 / 独立工作树 / Cloud，分支与起始提交
+任务范围：只处理文章列表筛选和相关测试
+已改位置：文件、函数、变更意图，是否已暂存
+验证记录：实际命令、退出结果、尚缺的证据
+保留内容：已有无关改动、不可触碰的公共组件和生产数据
+下一步：只审阅或继续指定项，需要授权时停止
 ```
 
-扩展登录使用 ChatGPT 账户；Marketplace 页面列出的 Plus、Pro、Business、Edu、Enterprise 计划只是产品支持范围，实际模型、Cloud、连接器和组织策略仍受账户与工作区控制。扩展侧边栏可以读取当前打开文件和选中代码，进行对话、编辑和预览；较大的任务可以选择 Cloud，随后在 IDE 内跟踪、审查并把 Cloud 任务打开到本地收尾。
-
-扩展支持 VS Code、VS Code Insiders、Cursor 和 Windsurf 等兼容编辑器。ChatGPT macOS App 的 **Work with VS Code** 是额外的 macOS 连接功能，不能据此推断 Windows App 也有同名入口。Windows 下若仓库和工具链在 WSL2，可开启 `chatgpt.runCodexInWindowsSubsystemForLinux`；Windows-native 项目则让扩展直接使用本机 CLI，并在 `codex --version` 与扩展日志中分别核对运行时。
-
-## 4.2 官方插件设置项（重点）
-
-OpenAI 官方文档给出的主要设置包括：
-
-1. `chatgpt.cliExecutable`
-   - 开发用途，指定 CLI 可执行文件路径
-2. `chatgpt.commentCodeLensEnabled`
-   - TODO 注释上显示 CodeLens，直接让 Codex 处理
-3. `chatgpt.localeOverride`
-   - UI 语言覆盖
-4. `chatgpt.openOnStartup`
-   - 插件启动后是否自动聚焦侧边栏
-5. `chatgpt.runCodexInWindowsSubsystemForLinux`
-   - Windows 下是否在 WSL 运行 Codex（官方强调更安全/更稳）
-
-## 4.3 插件命令（Command Palette）
-
-高频命令 ID：
-
-1. `chatgpt.newChat`
-2. `chatgpt.addToThread`
-3. `chatgpt.addFileToThread`
-4. `chatgpt.implementTodo`
-5. `chatgpt.newCodexPanel`
-6. `chatgpt.openSidebar`
-
-## 4.4 插件 slash commands
-
-官方列出的常用项：
-
-1. `/status`
-2. `/review`
-3. `/local`
-4. `/cloud`
-5. `/cloud-environment`
-6. `/auto-context`
-7. `/feedback`
-
----
-
-## 5. App 端：这里只讲三端联动边界
-
-从桌面版 `26.707` 起，Codex 已并入 macOS 和 Windows 的 ChatGPT desktop app。桌面 App 的版本更新、Voice、多文件夹项目、Local / Worktree / Cloud、Git / PR Chat、Browser、Computer Use、Scheduled tasks、Remote 和 Windows / WSL 实战，统一看[第八篇：Codex 桌面 App 当前功能与 Windows 实战](/console/articles/ai-agent-codex-desktop-app-windows-workflow-20260726)，本篇不重复维护。
-
-## 5.1 哪些内容可以共用
-
-1. 同一项目里的 `AGENTS.md`、项目 `.codex/config.toml`、skills 和 MCP 配置，仍然是跨入口协作的基础
-2. Windows-native App 与 Windows CLI 默认都从 `%USERPROFILE%\.codex` 读取本机 Codex 状态
-3. Git 仓库、分支、工作树和磁盘文件是共同事实，任何入口修改后都应重新检查 `git status`
-4. 插件安装后先确认 /plugins、/skills、/mcp 的目录与状态；当前 CLI 支持拾取新工具和刷新更新后的 skills/hooks，具体宿主要求或未刷新时再重开会话
-
-多文件夹项目要额外注意：新 chat、Git 操作，以及 `AGENTS.md`、skills、`config.toml` 的自动发现都以 **primary folder** 为准；secondary folders 可以搜索、读取和编辑，但不会替代主目录的配置根。
-
-## 5.2 哪些内容不能假设同步
-
-1. App 内置的 Codex 版本和系统里单独安装的 CLI 版本可以不同
-2. Windows App 与 WSL CLI 默认使用不同的 home 和 `CODEX_HOME`
-3. ChatGPT 登录、API key、第三方 provider、connector OAuth 是不同认证层
-4. App 专属的 Worktree、Review、Browser、Computer Use、Remote 和 Scheduled 状态不会变成 CLI 里的同名界面状态
-5. 账号套餐、工作区策略、管理员要求和灰度发布会让不同入口出现不同能力
-
-## 5.3 App 联动异常的最短排障路线
-
-```powershell
-codex --version
-codex doctor --summary
-codex login status
-codex plugin list
-codex mcp list
-```
-
-再依次确认 App 版本、当前账号/工作区、primary folder、Windows-native 或 WSL、`CODEX_HOME`、当前 Git checkout，以及是否需要重启 App 或新开 chat。若只是 App 某个按钮或工作流变化，直接到第八篇按 App 专用排障顺序处理。
-
----
-
-## 6. 第三方线路：Packy / 飞书方案怎么放到体系里
-
-## 6.1 Packy（文档可直接落地）
-
-普通线路示例：
-
-```toml
-# disable_response_storage 已不在当前 schema 中，旧模板应删除。
-model = "gpt-6.1-sol" # 仅作示例，第三方线路以后台实际开放模型为准
-model_provider = "packycode"
-model_reasoning_effort = "high"
-model_verbosity = "high"
-
-[model_providers.packycode]
-base_url = "https://www.packyapi.com/v1"
-name = "packycode"
-requires_openai_auth = true
-wire_api = "responses"
-```
-
-逐字段解释：
-
-1. `disable_response_storage`：旧字段，已不在 0.162.1 schema 中，不再作为隐私配置推荐。
-2. `model = "gpt-6.1-sol"`：当前示例模型名，具体可用性取决于服务商后台；第三方线路不要把示例当成长期保证。
-3. `model_provider = "packycode"`：默认 provider 指向 `packycode`。
-4. `model_reasoning_effort = "high"`：高强度推理，质量高但更慢；`xhigh` 是否可用取决于模型。
-5. `model_verbosity = "high"`：输出更详细。
-6. `[model_providers.packycode]`：定义该 provider 连接参数。
-7. `base_url`：Packy 线路地址（普通版）。
-8. `requires_openai_auth = true`：需要 OpenAI 认证链路兼容。
-9. `wire_api = "responses"`：使用 responses 协议。
-10. 网页搜索属于 Codex 客户端能力，需要最新资料时优先通过当前版本的 `--search` 或 App 对应入口启用。
-
-包月线路差异：只改 `base_url` 为 `https://codex-api.packycode.com/v1`。
-
-## 6.2 飞书 `KaQ...`（rpcod 路线）
-
-可提炼重点：
-
-1. 有 CLI、插件、App 三条使用路径
-2. 强调模型可能不能在 UI 下拉直接选，需要手动改 `config.toml`
-3. 给了 App 路线下 `codex` provider 的配置示例（含高权限组合）
-
-## 6.3 飞书 `Iq8...`（yunyi 路线）
-
-可提炼重点：
-
-1. 给了自动激活和手动激活两条路径
-2. 手动配置核心是 `[model_providers.yunyi]` + `experimental_bearer_token`
-3. 常见报错：`YUNYI_KEY` 环境变量缺失（文档建议调整冲突配置）
-4. 权限问题场景给了 `sudo npx yunyi-activator`（Linux/macOS）
-
-## 6.4 B 站 `BV11erUBUEEX`
-
-该视频页面简介里的学习路径非常适合新手按节奏走：
-
-1. 安装 CLI + IDE
-2. 首次运行
-3. AGENTS.md
-4. 环境配置
-5. 提示词模式
-6. 进阶到无头模式 + SDK
-
----
-
-## 7. 小白 30 分钟落地路线（实战版）
-
-1. 安装 Node + Codex CLI，跑通 `codex --version`
-2. 用官方路线先跑通一次最小配置（别先上第三方）
-3. 新建一个测试仓库写 `AGENTS.md`
-4. 装 IDE 插件，验证 `/status` 与 `/review`
-5. 装 App，先用 `Local`，再试 `Worktree`
-6. 最后再切换到 Packy / yunyi / rpcod 线路
-
----
-
-## 8. 排障矩阵（出问题按这个顺序）
-
-1. `codex --version` 是否正常
-2. `codex login status` 是否正常
-3. `model_provider` 与 `[model_providers.<id>]` 是否一致
-4. `base_url` 是否写对（普通/包月常混）
-5. key 是否在正确位置（环境变量或 `auth.json`）
-6. 是否被项目 `.codex/config.toml` 或 profile 文件覆盖
-7. 插件/App 是否继承了同一份配置目录
-8. MCP 是否 `required=true` 导致启动即失败
-9. Windows 是否需要切换 WSL agent 并重启
-10. 权限失败优先看 `approval_policy + sandbox_mode` 组合
-
----
-
-## 9. 这篇是否“讲全”的自检清单
-
-看完你应该能回答这些问题：
-
-1. 三端为什么共享配置，冲突时先查哪里？
-2. 为什么新文档应使用显式审批/沙箱参数，而不继续照抄已移除的 `--full-auto`？
-3. 插件里哪些设置是“插件自身”，哪些要去 `config.toml` 改？
-4. 为什么 App 内置 Codex 和系统 CLI 的版本、登录与功能不能假设完全同步？
-5. 为什么 App 的具体工作流统一到第八篇维护？
-6. 第三方线路切换时，最容易写错哪三个字段？
-
-如果你 6 个都能答出来，说明你已经不是“会抄配置”，而是“会排障会迁移”。
-
----
-
-## 10. GitHub Pages 图片路径规范（避免发布后看不到图）
-
-1. 图片文件放到：`public/notes/images/codex/`
-2. 文章里这样写：`![说明](notes/images/codex/xxx.png)`
-3. 不要写本机路径：`C:\Users\...`
-4. 不要写根路径：`/notes/images/...`（你的站点有子路径 `/HaonanKnowledgeBlog/`）
-5. 发布前自检：图片文件是否已 `git add` 并随文档一起提交
-
-示例：
-
-```md
-![App 设置总览](notes/images/codex/codex-06-app-settings-overview.png)
-```
-
-逐行解释：
-
-1. `![App 设置总览](...)`：Markdown 图片语法。
-2. `notes/images/codex/...`：使用站点可访问路径，发布到 GitHub Pages 后能直接显示。
-
----
-
-## 参考来源（本篇使用）
-
-### OpenAI 官方
-
-1. <https://developers.openai.com/codex/cli>
-2. <https://developers.openai.com/codex/developer-commands?surface=cli>
-3. <https://developers.openai.com/codex/developer-commands?surface=cli>
-4. <https://developers.openai.com/codex/developer-settings?surface=ide>
-5. <https://developers.openai.com/codex/developer-commands?surface=ide>
-6. <https://developers.openai.com/codex/developer-commands?surface=ide>
-7. <https://developers.openai.com/codex/app>
-8. <https://developers.openai.com/codex/developer-settings?surface=app>
-9. <https://developers.openai.com/codex/developer-commands?surface=app>
-10. <https://developers.openai.com/codex/windows/windows-app>
-11. <https://developers.openai.com/codex/environments/git-worktrees>
-12. <https://developers.openai.com/codex/environments/local-environment>
-13. <https://developers.openai.com/codex/automations>
-14. <https://developers.openai.com/codex/code-review>
-15. <https://learn.chatgpt.com/docs/browser?surface=app>
-16. <https://developers.openai.com/codex/computer-use>
-17. <https://developers.openai.com/codex/changelog>
-18. <https://developers.openai.com/codex/config-file/config-basic>
-19. <https://developers.openai.com/codex/config-file/config-reference>
-20. VS Code Marketplace 官方扩展：<https://marketplace.visualstudio.com/items?itemName=openai.chatgpt>
-21. Codex CLI 稳定发布：<https://github.com/openai/codex/releases/tag/rust-v0.165.0>
-22. Codex CLI npm 包：<https://www.npmjs.com/package/@openai/codex>
-
-### 第三方/社区
-
-1. <https://docs.packyapi.com/docs/cli/3-codex.html>
-2. <https://ncnnujysujcj.feishu.cn/wiki/KaQZwRaE6ivzlOku5rwcRdTHnPf>
-3. <https://dcnp82fx8qqw.feishu.cn/wiki/Iq8KwRLF7i9pg4kN83HckdOVnUc>
-4. <https://www.bilibili.com/video/BV11erUBUEEX>
-
-
-## 2026-10 三端联动补充
-
-远端 CLI 稳定版为 `0.165.0`；本机 CLI 为 `0.162.1`、Windows Store 包为 `OpenAI.Codex 26.1021.3705.0`。两个版本号独立，App/IDE 还可能连接自己的内置或共享 server；全局 CLI 升级不等于扩展内置二进制和 App server 同步升级。
-
-新排错入口是 `/daemon`、`/warnings`、`codex doctor --summary`，MCP OAuth 可以 `/mcp login <name>`。0.162.1 已修复“后台 server feature 与 CLI 默认差异导致启动失败”的问题，兼容检查只比较显式命令行 feature 覆盖；遇到新旧 server 并存时先确认来源再更新。
-
-CLI 使用 `/ide` 带入编辑器上下文，IDE 文章中的 `/ide-context` 属于另一端入口；不能假设同名命令三端完全互通。完整 CLI slash 和本机全部子命令参数统一看第六篇。
+不在交接单中粘贴私有日志、令牌和客户数据。需要分享截图时按最小范围脱敏。以前针对静态 GitHub Pages 的图片路径建议不适用于这里的全栈博客，文章媒体按站点资源策略处理。
+
+## 10. 核对依据
+
+- [Visual Studio Marketplace 的 OpenAI 扩展](https://marketplace.visualstudio.com/items?itemName=openai.chatgpt)与本机同版本包的 `package.json`，分别核对展示版本、编辑器要求、设置与命令声明。
+- [Microsoft 在 WSL 中使用 VS Code 的说明](https://code.visualstudio.com/docs/remote/wsl)可供切换环境时查阅。远程窗口中的工具、设置与登录以该环境为准。
+- OpenAI 发布说明　[0.169.0](https://github.com/openai/codex/releases/tag/rust-v0.169.0)、[0.174.0](https://github.com/openai/codex/releases/tag/rust-v0.174.0)、[0.175.0](https://github.com/openai/codex/releases/tag/rust-v0.175.0)、[0.178.0](https://github.com/openai/codex/releases/tag/rust-v0.178.0)、[0.180.0](https://github.com/openai/codex/releases/tag/rust-v0.180.0)
+- 0.180.0 固定版本　[命令入口](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs)、[终端斜杠命令](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/tui/src/slash_command.rs)
+- 初次安装看 [第 01 篇：Codex CLI 第一日开发实战](/console/articles/ai-agent-codex-codex-cli-10e9408b)，旧网关迁移看 [第 04 篇：Codex 多线路接入与迁移总手册](/console/articles/ai-agent-codex-codex-94189641)，参数归属看 [第 06 篇：Codex 命令与配置文件速查](/console/articles/ai-agent-codex-codex-9cf3fc01)。
