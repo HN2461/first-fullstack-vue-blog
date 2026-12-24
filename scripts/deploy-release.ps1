@@ -12,7 +12,9 @@ param(
   [switch]$ClearQuestionBankHistory,
   [string[]]$FrontendTestFiles = @(),
   [switch]$PrepareOnly,
-  [switch]$UsePrepared
+  [switch]$UsePrepared,
+  # 同一提交已因网络问题推送失败三次时，使用完整提交号恢复已授权的普通发布。
+  [ValidatePattern('^[0-9a-f]{40}$')][string]$AfterThreePushFailures
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,6 +27,9 @@ $manifest = Join-Path $root 'release/prepared.json'
 . (Join-Path $PSScriptRoot 'release-checks.ps1')
 
 $databaseActions = $RunDatabaseTasks -or $RunMediaCategoryHierarchyMigration -or $RunArticleRevisionIndex -or $RunFeedbackMigration -or $ResetBookmarkData -or $ClearQuestionBankHistory
+if ($AfterThreePushFailures -and -not $UsePrepared) {
+  throw '三次推送失败后只允许通过 -UsePrepared 复用已验证的发布包。'
+}
 if ($databaseActions -and -not $includeBackend) {
   throw '数据库任务、分类层级迁移、书签重置和题库历史清理必须和 backend 或 full 发布目标一起使用。'
 }
@@ -71,7 +76,7 @@ function Invoke-ReleaseWorkflow {
     $tree = Get-ReleaseTree -Target $Target
     $environment = Get-ReleaseEnvironment $Target
   } elseif ($UsePrepared) {
-    $verified = Assert-PreparedRelease -Target $Target -Manifest $manifest
+    $verified = Assert-PreparedRelease -Target $Target -Manifest $manifest -AfterThreePushFailures $AfterThreePushFailures
   }
 
   if (-not $UsePrepared) {
@@ -125,7 +130,7 @@ function Invoke-ReleaseWorkflow {
       hashes = Get-ReleaseHashes -Target $Target
       preparedAt = [datetime]::UtcNow.ToString('o')
     } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $manifest -Encoding utf8NoBOM
-    Write-Host "本地预检完成，未连接服务器。确认提交和推送成功后可使用 -Target $Target -UsePrepared。"
+    Write-Host "本地预检完成，未连接服务器。提交后，已要求推送并上线时使用 scripts/push-current.ps1 -DeployTarget $Target。"
     return
   }
 

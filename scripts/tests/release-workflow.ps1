@@ -44,7 +44,9 @@ try {
   $deploy = "$repo/scripts/deploy-release.ps1"
   $manifest = "$repo/release/prepared.json"
   . "$repo/scripts/release-checks.ps1"
-  Set-Content "$repo/.gitignore" "release/`ndist/`n.env`n.tmp/`nnode_modules/"
+  Set-Content "$repo/.gitignore" "release/`ndist/`n.env`n.tmp/`nnode_modules/`nscripts/deploy.local.ps1"
+  # 只有通过完整本地校验才会读到这个替身。到此停止，不向任何服务器发请求。
+  Set-Content "$repo/scripts/deploy.local.ps1" 'throw "模拟发布入口 $Target $($verified.commit) 先上线提交=<$AfterThreePushFailures>"'
   foreach ($file in 'src/中文.js','package.json','package-lock.json','ecosystem.config.cjs','tests/example.test.js','.env.example') {
     Set-Content "$repo/backend/$file" '{}'
   }
@@ -121,15 +123,51 @@ try {
     ConvertTo-Json | Set-Content $manifest
   Assert-Stopped { Assert-PreparedRelease full $manifest } '暂存区尚未提交'
   Save-FixtureCommit
+  $pending = git -C $repo rev-parse HEAD
+  $previous = git -C $repo rev-parse origin/main
   Assert-Stopped { Assert-PreparedRelease full $manifest } '未确认 origin'
-  & $push
+  Assert-Stopped { & $deploy -Target full -AfterThreePushFailures $pending } '只允许通过 -UsePrepared'
+  Assert-Stopped { & $deploy -Target full -UsePrepared -AfterThreePushFailures $previous } '推送失败的提交不一致'
+  Assert-Stopped { & $deploy -Target full -UsePrepared -AfterThreePushFailures $pending -RunDatabaseTasks } '不可搭配'
+  Assert-Stopped { & $deploy -Target backend -UsePrepared -AfterThreePushFailures $pending } '目标或代码'
+  Assert-Stopped { & $push -PreviousFailures 3 -DeployTarget full } '禁止继续推送'
+  Set-TestHook 'echo "Authentication failed" >&2'
+  Assert-Stopped { & $push -PreviousFailures 2 -DeployTarget full } '身份验证'
+  Set-TestHook 'echo "non-fast-forward" >&2'
+  Assert-Stopped { & $push -DeployTarget full } '远端分支有新提交'
+  Set-TestHook 'echo "unknown error" >&2'
+  Assert-Stopped { & $push -DeployTarget full } '原因未识别'
+  Set-TestHook 'echo fail >> .git/deploy-attempts; echo "Failed to connect" >&2'
+  Assert-Stopped { & $push -DeployTarget full } "模拟发布入口 full $pending 先上线提交=<$pending>"
+  if (@(Get-Content "$repo/.git/deploy-attempts").Count -ne 3 -or
+      (git -C $origin rev-parse refs/heads/main) -ne $previous -or (git -C $repo rev-parse origin/main) -ne $previous) {
+    throw '先上线时推送次数不正确或错误更新了远端记录'
+  }
+  Set-TestHook 'sleep 6'
+  # 本地裸仓库只读查询也断连时，仍可根据已知跟踪引用验证发布。
+  git -C $repo config remote.origin.uploadpack 'echo "Connection reset" >&2 && exit 1'
+  try {
+    Assert-Stopped { & $push -PreviousFailures 2 -TimeoutSeconds 1 -DeployTarget full } "模拟发布入口 full $pending 先上线提交=<$pending>"
+  } finally { git -C $repo config --unset remote.origin.uploadpack }
+  # 跨命令恢复只复用原提交，不重新推送。即使远端暂不可用也要检查本地已知分叉。
+  Assert-Stopped { & $deploy -Target full -UsePrepared -AfterThreePushFailures $pending } "模拟发布入口 full $pending 先上线提交=<$pending>"
+  $other = git -C $repo -c user.name=ReleaseTest -c user.email=test@example.invalid commit-tree 'HEAD^{tree}' -p $previous -m '模拟并行提交'
+  git -C $repo update-ref refs/remotes/origin/main $other
+  Assert-Stopped { Assert-PreparedRelease full $manifest $pending } '已领先或分叉'
+  git -C $repo update-ref refs/remotes/origin/main $previous
+  Remove-Item -LiteralPath "$repo/.git/hooks/pre-push"
+  Assert-Stopped { & $push -DeployTarget full } "模拟发布入口 full $pending 先上线提交=<>"
   Assert-PreparedRelease full $manifest
   $env:VITE_RELEASE_TEST = 'changed'
-  try { Assert-Stopped { Assert-PreparedRelease full $manifest } '构建环境有变化' }
+  try {
+    Assert-Stopped { Assert-PreparedRelease full $manifest } '构建环境有变化'
+    Assert-Stopped { Assert-PreparedRelease full $manifest $pending } '构建环境有变化'
+  }
   finally { $env:VITE_RELEASE_TEST = $null }
   Assert-Stopped { Assert-PreparedRelease backend $manifest } '目标或代码'
   Add-Content "$repo/backend/src/main.js" 'test'
   Assert-Stopped { Assert-PreparedRelease full $manifest } '未暂存改动'
+  Assert-Stopped { Assert-PreparedRelease full $manifest $pending } '未暂存改动'
   git -C $repo add backend/src/main.js
   Save-FixtureCommit
   Assert-Stopped { Assert-PreparedRelease full $manifest } '目标或代码'
@@ -138,6 +176,7 @@ try {
   $record | ConvertTo-Json | Set-Content $manifest
   Add-Content "$repo/release/backend-release.zip" 'test'
   Assert-Stopped { Assert-PreparedRelease full $manifest } '禁止上传'
+  Assert-Stopped { Assert-PreparedRelease full $manifest (git -C $repo rev-parse HEAD) } '禁止上传'
   Write-Host '本地发布流程测试通过。'
 } finally {
   if ((Test-Path -LiteralPath $lab) -and (Resolve-Path -LiteralPath $lab).Path -eq $lab -and

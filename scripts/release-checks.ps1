@@ -106,7 +106,7 @@ function Get-ReleaseEnvironment([string]$Target) {
 }
 
 function Assert-PreparedRelease {
-  param([string]$Target, [string]$Manifest)
+  param([string]$Target, [string]$Manifest, [string]$AfterThreePushFailures)
 
   $PSNativeCommandUseErrorActionPreference = $false
   $record = Get-Content -LiteralPath $Manifest -Encoding utf8 -Raw | ConvertFrom-Json -AsHashtable
@@ -121,14 +121,22 @@ function Assert-PreparedRelease {
     if (-not $record.tests[$side]) { throw "预检清单缺少 $side 测试范围。" }
     if ($hashes[$name] -ne $record.hashes[$name]) { throw "$name.zip 与预检内容不一致，禁止上传。" }
   }
-  # 只读取推送成功后更新的跟踪引用，不为正常推送再发起一次网络请求。
+  # 只有推送状态可以待确认。预检、当前提交和发布包仍须完全一致。
   $project = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
   $branch = git -C $project branch --show-current
   if ($LASTEXITCODE -ne 0 -or -not $branch) { throw '无法确认推送分支。' }
   $commit = git -C $project rev-parse --verify HEAD
   if ($LASTEXITCODE -ne 0) { throw '无法确认本地提交。' }
   $pushed = git -C $project rev-parse --verify --quiet "refs/remotes/origin/$branch"
-  if ($LASTEXITCODE -ne 0 -or $commit -ne $pushed) { throw "未确认 origin/$branch 已同步当前提交，停止部署。" }
+  if ($AfterThreePushFailures) {
+    if ($commit -cne $AfterThreePushFailures) { throw '当前版本与推送失败的提交不一致，停止部署。' }
+    if ($LASTEXITCODE -ne 0 -or -not $pushed) { throw "无法核对 origin/$branch 的跟踪记录，停止部署。" }
+    git -C $project merge-base --is-ancestor $pushed $commit
+    if ($LASTEXITCODE -ne 0) { throw "origin/$branch 已领先或分叉，停止部署。" }
+    Write-Warning "已停止推送，按本地提交 $commit 发布。请单独核对 origin/$branch 的同步状态。"
+  } elseif ($LASTEXITCODE -ne 0 -or $commit -ne $pushed) {
+    throw "未确认 origin/$branch 已同步当前提交，停止部署。"
+  }
   Write-Host "已确认 $Target 发布包与当前提交一致，预检测试范围：$($record.tests | ConvertTo-Json -Compress)"
   return @{ commit = $commit; hashes = $hashes }
 }
