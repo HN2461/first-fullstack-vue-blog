@@ -1,7 +1,7 @@
 ---
 title: "第 09 篇：Codex 近期功能雷达与三端快速上手"
 slug: "ai-agent-codex-current-feature-radar-20260913"
-summary: "追踪到 Codex 0.169.0 稳定版，集中说明 0.166–0.169 的项目显式信任、Provider 管理、侧聊工作区、诊断与模型更新，区分预发布和客户端差异。"
+summary: "逐版追踪 0.170 至 0.180.0，解释旧云端命令移除、自动审核变化、GPT-6.3 Astra、持续模式与 MCP 长任务。附 12 月桌面和 IDE 公告、七天练习与升级核对单。"
 category: "Codex"
 categoryPath:
   - "AI相关"
@@ -27,393 +27,219 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 09 篇：Codex 近期功能雷达与三端快速上手
 
-> 更新时间：2026-11-17。
-> 当前版本基线：npm stable 与本机 CLI 均为 `0.169.0`；alpha 为 `0.171.0-alpha.12`；Windows 包为 `26.1111.2228.0`。IDE 版本本轮未重新核验。
-> 核对范围：2026-11-17 查询 npm，稳定标签为 `latest=0.169.0`，预发布标签为 `alpha=0.171.0-alpha.12`；本机只读核验为 `codex-cli 0.169.0`、Windows 包 `OpenAI.Codex 26.1111.2228.0`。本次新增结论以 OpenAI 官方 GitHub Releases、`rust-v0.169.0` 固定源码/schema 和本机 `--help` 为依据；官方文档站本轮访问受限，桌面/IDE 功能不因 CLI 更新而视为同步上线。完整配置看第三篇，命令看第六篇，版本变化看第九篇。
-> 这篇把“最近推出了什么、我应该先学什么”单独维护，不替代第 03 篇配置手册、第 06 篇命令速查和第 08 篇 Windows App 实战。
+> 2026-12-23 更新。按 OpenAI 正式发布记录、npm 标签、Windows 独立包及 VS Code 扩展清单核对。版本发布日期使用 UTC，预发布功能单独识别。
 
 [[toc]]
 
-## 0. 从 0.165 到 0.169.0：这次应优先更新什么
+如果从 11 月的 0.169.0 升级，只记住一个版本号还不够。**优先排查旧 Cloud 命令、审批交给谁、默认模型、终端工作区和脚本的输出格式。** 这些会改变日常操作，后面再看终端快捷键和实验功能。
 
-2026-11-17 查询 npm 得到 `latest=0.169.0`、`alpha=0.171.0-alpha.12`；GitHub `rust-v0.169.0` 标记为正式发布。当天 registry 的 alpha 平台包标签一度仍为 `0.171.0-alpha.11-*`，说明预发布元包与平台标签可能不同时推进，不能只按最大版本号判断稳定性。
+## 1. 现在应该拿哪一版做对照
 
-本机 CLI 为 `0.169.0`，Windows Store 包为 `26.1111.2228.0`。本轮只读取版本、帮助及功能开关，没有升级客户端或执行 App 界面验证。IDE Marketplace `26.51021.22027` 保留为 2026-10-28 的历史资料。
-
-| 版本 / GitHub 发布日（UTC） | 主要变化 | 使用建议 |
+| 来源 | 本次查询或读取的结果 | 能证明什么 |
 |---|---|---|
-| 0.166.0 / 2026-10-29 | 键盘选择 transcript、异步问答 Markdown；Terra 补齐 bundled/Vertex AI/Bedrock 目录；queue --resume；doctor --network-only | 长输出、断线恢复和网络排错优先使用新入口 |
-| 0.167.0 / 2026-11-06 | agents --no-daemon、未读标记、连接后端切换；GCP 向导；macOS/Windows 系统代理 opt-in；审批中展开 patch | 区分账号、Provider、后端和目标线程 |
-| 0.167.1 / 2026-11-10 | 官方版本存在，本次 release body 无功能摘要 | 不根据补丁号补写功能 |
-| 0.167.2 / 2026-11-11 | Vertex AI 默认增量发送工具；给出退出开关 | 对应线路和实际版本核对，不套用到所有 Provider |
-| 0.168.0 / 2026-11-13 | Sessions → Model providers；可选并排侧聊；音频附件与可选 GIF；osc777；multi_agent 弃用提示 | 模型和工具能力仍受账号/Provider 影响，迁移常规子代理配置 |
-| 0.169.0 / 2026-11-13 | 多侧聊标签、旧任务搜索、折叠活动；终端自定义 Provider/设备码；本地诊断 ZIP；显式项目 trust 修复 | 先处理项目安全边界和旧配置，再按需开启新界面 |
+| [npm 官方标签](https://registry.npmjs.org/-/package/@openai%2fcodex/dist-tags) | `latest=0.180.0`，`alpha=0.181.0-alpha.9` | 查询时的发布通道。预发布号更大，不代表默认安装该版 |
+| [OpenAI GitHub Releases](https://github.com/openai/codex/releases/tag/rust-v0.180.0) | `rust-v0.180.0`，2026-12-23 01:47 UTC 发布 | 可按固定标签对照功能、修复和源码 |
+| PowerShell 当前 PATH | `codex-cli 0.177.4` | 此终端原本使用的版本，未为更新文章自动升级 |
+| 隔离核对的 Windows x64 包 | `codex-cli 0.180.0` | 逐层读取了 68 份帮助、功能列表和随包模型目录 |
+| Windows 安装包 | `OpenAI.Codex 26.1215.9514.0` | 本机安装信息，不能证明所有按钮均开放 |
+| [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=openai.chatgpt) | `openai.chatgpt 26.51218.51550` | 页面值与本机较新包一致，设置声明按该版本检查 |
 
-### 0.1 最影响脚本的变化：workspace-write 不建立项目信任
+如果你本机恰好也是 0.177.4，先读 0.178.0 到 0.180.0 三行。运行旧版 CLI 出现 `unexpected argument`，先确认子命令帮助，避免一上来改配置和权限。
 
-0.169 的 `codex exec` 在未信任目录中继续禁用项目配置和 MCP。确认仓库配置可靠后，可以在 exec/review 显式使用 `--trust`；该标志保存未来会话的项目信任，`--ephemeral` 不会撤销它，也不会覆盖显式 untrusted。
+## 2. 从 0.169.0 到 0.180.0 的升级路径
 
-这对 CI 和自动化很重要：从“命令能写文件”不能推断“项目 MCP 已经加载”。先检查项目配置和来源，再按任务需要信任，避免通过扩大沙箱权限排查错误层级。
+下表按 GitHub 的 UTC 发布日排列。每个版本号都可进入对应原始说明。只摘录会改变工作方式的部分，修复也按实际适用的入口说明。
 
-### 0.2 Provider 默认值、历史记录与线程绑定
+| 版本与发布日期 | 对工作流有影响的内容 | 升级后先做什么 |
+|---|---|---|
+| [0.170.0](https://github.com/openai/codex/releases/tag/rust-v0.170.0)<br>2026-11-18 | 终端实时语音增加 WebRTC 协商，OTLP HTTP 导出支持刷新认证头。跨环境同名 MCP 属于实验支持。超大 WebSocket 请求可回退到 HTTP | 同名工具先确认环境。排查连接时把 HTTP 与 WebSocket 结果分开 |
+| [0.171.0](https://github.com/openai/codex/releases/tag/rust-v0.171.0)<br>2026-11-20 | GPT-6.2 Sol 和 Astra 进入目录，当时默认 Sol。终端工作区默认启用，侧栏可查文档、图片和子代理。加入非 Vim 输入撤销重做、`exec --remote`、`/rc` 和 `/remote` | 旧文要求手动打开终端工作区的步骤可省略。使用远端时先确认目标主机 |
+| [0.172.0](https://github.com/openai/codex/releases/tag/rust-v0.172.0)<br>2026-11-24 | 支持按 Tab 补全部分斜杠参数、跳转线程链接，任务中心可用 Shift+上下键切分组。部分可选 STDIO MCP 延后到首次调用启动。`exec resume` 恢复保存的目录、权限和工作区根 | 恢复后先核对目录和权限。工具进程未提前启动不一定是故障 |
+| [0.173.0](https://github.com/openai/codex/releases/tag/rust-v0.173.0)<br>2026-12-02 | 符合条件的 MCP 连接默认共享。同步命令或 MCP 工具 Hook 可配置失败阻断。管理员可限制后台更新。状态栏支持多种对齐 | 先验证 Hook 失败时的实际结果。共享服务中不要假设每个线程都有独立状态 |
+| [0.174.0](https://github.com/openai/codex/releases/tag/rust-v0.174.0)<br>2026-12-04 | `codex --cloud`、`codex resume --cloud`、新会话 `--env`。本地和 Cloud 任务集中查看。`/status` 分页展示权限、用量及限额。登录引导覆盖 Vertex AI 和兼容网关 | 先区分本地、Cloud 和远程服务。非交互运行遇到人工审批会拒绝 |
+| [0.175.0](https://github.com/openai/codex/releases/tag/rust-v0.175.0)<br>2026-12-09 | `codex exec --cloud` 支持云端脚本任务。旧 `codex cloud` 与 `codex apply` 移除。`-c` 和 `--config` 弃用并限于旧键。`/diff` 改为查看整个工作树。新增对话宽度设置和插件 Hooks | 优先迁移脚本，检查从子目录查看差异时是否包含其他人的改动 |
+| [0.176.0](https://github.com/openai/codex/releases/tag/rust-v0.176.0)<br>2026-12-10 | 当时默认将审批请求交给本人。可查找并恢复归档对话，支持多图片粘贴。`exec --json` 增加消息阶段、子代理创建等事件。Git 目标无法解析时审查报错退出 | 审批默认值后来又变，见 0.180.0。CI 不要写死事件顺序 |
+| [0.177.0](https://github.com/openai/codex/releases/tag/rust-v0.177.0)<br>2026-12-11 | Cloud 可检索已安装的 ChatGPT 插件。切换主聊、侧聊和任务中心时保留活动输出与编辑状态。Vim 支持数字次数。托管网关可导出遥测 | 核对插件安装来源和应用授权。切线程后检查当前输入归属 |
+| [0.177.3](https://github.com/openai/codex/releases/tag/rust-v0.177.3)<br>2026-12-11 | GPT-6.3 Astra 成为随包目录默认，并进入 Bedrock 与 Vertex AI 支持范围。对应后端隐藏不支持的 Persistent 等选项 | 目录出现不表示相同强度、速度与持续模式同步开放 |
+| [0.178.0](https://github.com/openai/codex/releases/tag/rust-v0.178.0)<br>2026-12-15 | 符合条件且未显式配置模型的新会话可默认使用 6.3 Astra。支持 `/persistent` 和先输入 `/goal` 再给任务。Windows 的实验性 `/agents` 集成可打开 Cloud 聊天。`/status` 增加受支持服务的月支出提示 | 要短暂试用，可找 Try in this thread。检查 70% 和 85% 提醒所对应的实际账单范围 |
+| [0.179.0](https://github.com/openai/codex/releases/tag/rust-v0.179.0)<br>2026-12-17 | `Ctrl+X` 后按 `o` 可同时隐藏两侧栏，支持展开分组命令、固定 Cloud 任务和 MCP 登录名称补全。脱离沙箱重试需要单独审批 | 切回会话后检查草稿和焦点。原操作的批准不能延伸到扩大权限后的重试 |
+| [0.180.0](https://github.com/openai/codex/releases/tag/rust-v0.180.0)<br>2026-12-23 | 新增推理强度、详略、摘要及本地执行偏好参数。符合条件的工作区写入会话默认自动审核。支持任务型 MCP 的持续进度。运行中可以切会话或打开设置 | 显式选择审核者。分别验证新任务、恢复、分叉、审查和 Cloud 参数，全面检查脚本退出与结果 |
 
-0.167 修复换 Provider 后聊天可见性；0.168 保证已打开/恢复线程沿用保存的 Provider，并按当前 ChatGPT 账号过滤新建线程的本地历史。0.169 可以在终端新增、编辑 Provider；自定义网关登录与设备码还需要对应功能开关和网关支持。
+[0.169.1](https://github.com/openai/codex/releases/tag/rust-v0.169.1)、[0.176.1](https://github.com/openai/codex/releases/tag/rust-v0.176.1)、[0.177.1](https://github.com/openai/codex/releases/tag/rust-v0.177.1) 和 [0.177.4](https://github.com/openai/codex/releases/tag/rust-v0.177.4) 的发布页没有可据以单独归纳的功能摘要。升级排查时看实际差异和本机行为，不按补丁号推测功能。
 
-切换后先建立新短会话验证 `/status`，再检查旧线程。不要因为换了默认 Provider 就删除旧历史或覆盖认证文件。
+### 2.1 0.180.0 的修复也会影响判断
 
-### 0.3 终端工作区：可选侧聊，不是默认全开
+- `/export` 修复只加载部分会话时可能遗漏消息的问题。升级后重新核对重要导出，涉及私有内容先脱敏。
+- Cloud 断线重开时避免重发已经确认的消息，并保留中断输入供检查。恢复后仍要确认外部写入是否发生。
+- 自动压缩在开始回合前考虑即将发送的提示文本。大输入仍需控制大小，特别是构建日志和截图。
+- Windows 外部编辑器的 Enter 和 Backspace 恢复问题得到修复。排查同类异常先确认输入位置、终端、实际 CLI 与后台版本。
+- Linux 沙箱加强符号链接和绑定挂载的权限一致性，并处理并发运行时仍在使用的挂载点。不要继续依赖旧版本对路径的特殊表现。
 
-```powershell
-codex --enable tui_workspace
+## 3. 五项优先迁移
+
+### 3.1 先改已经失效的脚本
+
+在自己的脚本目录查找旧 `codex cloud`、`codex cloud-tasks`、`codex apply`、`codex a` 以及用 `-c` 传入新字段的调用。先辨认用途，再按下表选择。尤其注意原先的“应用变更”不能直接改写成“再发起一次云任务”。
+
+| 原任务目的 | 当前入口 | 迁移注意 |
+|---|---|---|
+| 云端交互任务 | `codex --cloud --env <ENV_ID>` | 为新任务选择可用环境，工作区要能使用 Cloud |
+| 云端非交互任务 | `codex exec --cloud --env <ENV_ID> --json "任务"` | 解析事件并保留线程 ID，另查最终结果 |
+| 找回已有云任务 | `codex resume --cloud`、`codex exec resume --cloud <ID> "继续"` | 恢复时核对原线程和权限，不重新建立环境 |
+| 把云端改动带回本地 | 在目标任务中查看差异，走支持的接回或分支流程 | 检查源提交、未提交文件和本地验证 |
+| 指定本次推理强度 | `codex exec --effort high "任务"` 或 `codex review --effort high --uncommitted` | 不把 `--effort` 放到交互根入口 |
+| 单次指定内置搜索 | `codex exec --web-search disabled "任务"` | 本地提示、恢复及附提示的分叉有各自边界 |
+
+`--remote` 连接现有应用服务，不能与 `--cloud` 叠加。0.180.0 的 Cloud 还不支持 `exec fork` 或 `exec review`。准备用 JSON Schema 约束审查结果时，普通本地 `exec` 加审查提示，避免把 `--output-schema` 塞进专用 review 入口。
+
+### 3.2 再核对谁会接到审批请求
+
+按时间看，0.176.0 的说明强调默认直接交给人，0.180.0 调整了符合条件的 `workspace-write` 会话。这就解释了为什么两份教程都曾正确，今天却不能只照抄其中一份。选择人工处理的交互会话可显式配置如下三项。
+
+```toml
+sandbox_mode = 'workspace-write'
+approval_policy = 'on-request'
+approvals_reviewer = 'user'
 ```
 
-0.168 支持主聊与侧聊并排、拖动分隔线以及 `leader z` 缩放；0.169 加入多个侧聊标签、键盘/鼠标切换以及重启后重新打开已保存的本地侧聊。本机功能注册表仍把 `tui_workspace` 标为 under development，有效值为 false。
+这组配置让需要升级处理的审批交给本人，不保证每次编辑都会弹窗。非交互执行需要人工决定时会拒绝请求。`--approve-for-me` 是自动审核路径，仍受权限规则限制。`--approvals-reviewer` 与它不能同时使用。工作区策略优先于个人选择。
 
-完成活动可通过 `tui.collapse_turn_details=true` 折叠，答案继续可见、工具输出仍可搜索。折叠和上下文压缩是两种动作，不能用折叠估算 token 节省。
+### 3.3 新线程、旧线程和服务目录分开测
 
-### 0.4 模型与实验能力如何判断
+在没有固定模型的新会话里查看 `/model` 和 `/status`，再回到旧会话核对 Provider 与模型。试用选项不一定更改保存的默认。模型消失或强度档位不同，优先排查所在组织、服务商支持和旧配置覆盖。随包目录只提供比对数据。
 
-第七篇模型表已对照 0.169.0 固定目录重核。GPT-6.1 Sol、Terra、Astra、Luna 的可选 effort 和窗口属于目录元数据，实际授权仍以账号/Provider 为准。0.168 的音频附件需要支持音频的模型，GIF 还要求 `image_generation_animation`，两者不因安装新版而对所有模型开放。
+```powershell
+codex --version
+codex debug models --bundled
+codex features list
+```
 
-0.169 的终端 Cloud opt-in 发布范围明确为 macOS/Linux，并增加图片、模型/effort 与归档恢复；不能把这条发布记录用于证明 Windows CLI 或桌面 App 已同步获得同一入口。
+0.180.0 随包目录有 15 个条目，其中 3 个默认隐藏。`gpt-6.3-astra` 的强度列表含 `persistent`，`gpt-6.2-sol` 的目录窗口为 500000，不能把两者的强度与窗口互抄。完整列表和使用场景见 [第 07 篇：Codex 当前常用功能与进阶工作流手册](/console/articles/ai-agent-codex-codex-1c9633e1)。
 
-### 0.5 本轮资料的可信范围
+### 3.4 核对终端布局与历史操作
 
-已实际取得 npm registry、官方 GitHub 发布说明、0.169.0 schema/模型目录/slash 源码，并读取本机 CLI 帮助和 Windows 包版本。官方 developers 文档页返回 403，learn 文档站连接超时，因此后文保留的桌面/IDE 历史说明不属于本轮重新实测项。
+- 并排工作区在 0.171.0 已默认启用，0.180.0 Windows 独立样本显示 `tui_workspace` 为 stable / true。窗口太窄、终端特性不足、用户设置覆盖和组织策略都会造成界面差异。
+- 工作记录很长时，先用折叠、搜索、`/raw`、`/copy`。要了解当前进度用 `/recap`，要缩减上下文才用 `/compact`。
+- `/agents` 查看任务中心，`/subagents` 查看当前任务里的子代理。`/side` 或 `/btw` 旁支讨论不应替代主线程的最终确认。
+- `/diff` 可能显示整个工作树，含子目录以外的改动。审查要区分已有变更和本次变更，不要直接整库暂存。
+- `codex resume --include-non-interactive` 可以把非交互线程纳入候选。归档、目录、账号和连接后端仍会影响可见性，`--all` 只放宽目录过滤。
 
-`latest`、`alpha`、GitHub `main` 和本机安装版本必须分别记录。本篇新增行为只按正式 release 或固定 tag 解释，不能把 Context7 检索出的 main 分支片段直接当成已发布行为。
+### 3.5 升级脚本的输出解析
 
-资料：[npm registry](https://registry.npmjs.org/@openai/codex)、[0.166.0](https://github.com/openai/codex/releases/tag/rust-v0.166.0)、[0.167.0](https://github.com/openai/codex/releases/tag/rust-v0.167.0)、[0.167.2](https://github.com/openai/codex/releases/tag/rust-v0.167.2)、[0.168.0](https://github.com/openai/codex/releases/tag/rust-v0.168.0)、[0.169.0](https://github.com/openai/codex/releases/tag/rust-v0.169.0)。
+`exec --json` 是事件流，`-o` 保存最后一条消息。0.176.0 和 0.178.0 增补消息阶段、子代理、工具和警告。0.180.0 又能显示支持的 MCP 任务进度。按事件类型解析，遇到新类型先保留记录，不按数组下标判断结论。
 
-### 0.6 0.154–0.165 历史更新索引
+如果输出里只有“工具已经启动”或“任务已入队”，仍需核对最终状态。脚本验证至少覆盖正常完成、执行失败、事件流中断和最终回复格式不符。第 07 篇有独立报告示例。
 
-下表保留截至 2026-10-28 的上一轮资料，便于从更旧版本迁移；当前默认值与新增行为先看上面的 0.166–0.169 核验。
+## 4. 桌面 App、IDE 和 Cloud 的近期变动
+
+### 4.1 12 月产品公告
+
+| 日期 | 变化 | 读者应检查的事情 |
+|---|---|---|
+| 12 月 11 日 | GPT-6.3 Astra 逐步向符合条件的用户开放，介绍持续模式及上传音频、视频的理解能力 | 看具体账号、客户端和工作区。对录屏分析给出时间戳，并回原片核对 |
+| 12 月 14 日 | Chat 与 Work 的统一体验分批推出，Codex 在桌面应用中保留独立入口 | 旧版“三个标签必须并排显示”不再通用。适用用户从 Settings → Usage 看共享额度，API Key 仍单独计费 |
+| 12 月 18 日 | 宣布 2027 年 1 月 15 日结束 Intel Mac 的 ChatGPT 桌面端、Codex CLI 与 IDE 扩展官方支持 | 公告说明现有安装不会被主动禁用。Apple Silicon 设备检查是否误装 Intel 构建 |
+
+详见 [ChatGPT Release Notes](https://help.openai.com/en/articles/6825453-chatgpt-release-notes)、[GPT-6.3 Astra 介绍](https://openai.com/index/introducing-gpt-6-3-astra/) 与 [Codex 使用说明](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)。共享用量的适用情况按套餐检查。常规刷新、可用的一次性重置和活动自动重置有区别，不能将促销视为固定额度。可查[用量重置说明](https://help.openai.com/en/articles/20001498-how-resets-work-in-codex)。
+
+### 4.2 编辑器与 Windows
+
+`openai.chatgpt 26.51218.51550` 的配置清单把 `chatgpt.runCodexInWindowsSubsystemForLinux` 标为弃用。使用 WSL 时，通过 Microsoft WSL 扩展在目标发行版中重新打开目录。Windows 应用自身可以选择 WSL 发行版。对照执行主机、工作目录和 Git 根，不要只看终端的 shell 名称。
+
+扩展的 `chatgpt.followUpQueueMode` 支持 `queue`、`steer` 和 `interrupt`。`chatgpt.reviewDelivery` 支持 `inline`、`detached`。前者影响跟进消息如何进入任务，后者影响审查呈现方式。它们属于编辑器设置，不应写进终端 TOML。完整示例见 [第 05 篇：Codex CLI、插件、App 三端联动实战](/console/articles/ai-agent-codex-codex-cli-app-afad6d17)。
+
+### 4.3 Cloud 与本地能力不等价
+
+当前帮助页说明 Free 和 Go 包含 Codex，但不含 Codex Cloud。Cloud 需符合资格、所在工作区允许并准备好可运行的环境。托管的云任务可以在用户电脑休眠时继续。Remote Control 仍依赖被控制的主机在线。只有 Windows 的 `/agents` 集成明确标为实验时，按该入口处理，不能据此推断整个 Cloud 产品仍处于同一阶段。
+
+### 4.4 桌面上的扩展能力怎么验
+
+| 功能 | 最小验收 | 边界 |
+|---|---|---|
+| Worktree | 对照两份工作树的根路径、提交和差异 | Git 文件分开，外部端口和数据库可能共享 |
+| 窗口上下文与音视频 | 提供脱敏的屏幕区域或短片，核实时间与文字 | 输入能力不能替代操作授权 |
+| Browser 与 WebMCP | 有授权时，只查一个受支持页面的公开信息 | Site tools 依赖站点和内置浏览器，浏览器扩展是另一种入口 |
+| Computer Use | 在获准的测试应用做可撤回操作 | 系统权限、前台焦点与账号访问分别核实 |
+| 插件、Skills 与 MCP | 分别查安装、说明文件、工具发现与授权 | 组织允许安装不表示关联应用已开放 |
+| 计划任务与目标 | 先手动验证一次无副作用的输入与结果 | 可用触发器、执行主机和用户权限影响实际行为 |
+| 外部项目或规则导入 | 先检查导入内容清单、来源与冲突 | 不把旧机器的绝对路径、私有凭据、自动执行项照搬过来 |
+
+## 5. 旧版本迁移索引
+
+以下是历史发布节点，保留用于定位旧教程中的名词。关于今天的默认值，以前面的版本矩阵及具体客户端为准。
+
+### 5.1 0.166 到 0.169
+
+| 版本 | 当时引入或修复 | 今天怎样看 |
+|---|---|---|
+| [0.166.0](https://github.com/openai/codex/releases/tag/rust-v0.166.0) | 选择会话记录、`queue --resume`、`doctor --network-only` | 入队与恢复分别核对，网络可达后还要看业务权限 |
+| [0.167.0](https://github.com/openai/codex/releases/tag/rust-v0.167.0) | 任务状态、后端切换、GCP 引导、系统代理选项 | 按当前宿主与 Provider 复核，旧补丁开关不要全盘复用 |
+| [0.168.0](https://github.com/openai/codex/releases/tag/rust-v0.168.0) | 终端管理 Provider、并排侧聊、旧 multi_agent 弃用 | 普通子代理设置转到 `agents.enabled`，后续工作区默认值已变 |
+| [0.169.0](https://github.com/openai/codex/releases/tag/rust-v0.169.0) | 侧聊标签、折叠活动、终端编辑 Provider、显式信任修复 | `--trust` 可能持久化项目信任，`--ephemeral` 不撤销，`workspace-write` 不自动信任 |
+
+### 5.2 0.154 到 0.165
 
 | 稳定版本 | 开发者相关变化 | 使用动作 |
 |---|---|---|
-| 0.154.0 | Astra；实验 worktree；Windows 共享 server；异步问题；会话内刷新新安装插件工具与更新的 skills/hooks；移除 mcp-server | 不再把“安装后必须新建会话”当固定规则，先检查当前工具与 skill 目录 |
-| 0.155.0 / 0.155.1 | 实验语音；Agent 隐藏/归档/删除；daemon update 与恢复；AWS 凭据命令；新本地线程默认关闭 reasoning summaries | 第三方 provider 不支持推理摘要时先查显式 model_reasoning_summary 覆盖 |
-| 0.156.0 | `/tui` 全屏 transcript；F8/`/voice settings`；`/usage`；工作树任务和主题；`/daemon`；personality 风格弃用说明 | 学会终端模式、用量与后台服务器诊断 |
-| 0.156.1 / 0.157.0 | GPT-6 Sol/Luna；默认全屏；合格会话自动启动共享 server；Agent fork 快捷键；remote /import | 分开确认模型、线程和工作树；安装方式不会保证 server 已更新 |
-| 0.158.0 | copy-on-select/right-click-paste；MCP 注册 OAuth client secret；exec-server bearer token；透明图像背景；终端输入审批 | 改配置前查默认值，MCP OAuth 与模型登录分开 |
-| 0.159.0 | instant_interrupt opt-in；警告保留；Mermaid 渲染；复制保留 Markdown；移除 tui.prompt_suggestions 和内置 plugin-creator | 清理旧模板与过时 skill 调用 |
-| 0.159.1 / 0.161.0 | GPT-6.1 Sol 成为随包/Bedrock 目录默认；`/mcp login`；语音设备/声道；Daybreak 明确 opt-in | 先查 /model 与 provider 列表，按需选择 effort |
-| 0.159.2 / 0.160.0 / 0.160.1 | Windows 后台窗口、长路径/沙箱修复；重连消息避免重复；provider catalog 与 MCP Windows 环境变量修复 | 更新客户端后复查旧排障结论，保留未发送消息和原线程权限 |
-| 0.162.0 | 受信任项目的托管 worktree 工具；Command Center pin；/copy 和 Ctrl+Insert；滚轮速度；provider capabilities；CRLF 默认保留；Retry-After；签名 PowerShell 安装器 | 更新第三篇配置并练习第六篇命令 |
-| 0.162.1 | 修复多行异步问题导致 TUI 崩溃；修复后台 server feature 与 CLI 默认不一致导致启动失败 | 2026-10-28 本机历史验证基线，优先检查显式 --enable/--disable 覆盖 |
+| 0.154.0 | Astra，实验 worktree，Windows 共享 server，异步问题，会话内刷新新安装插件工具与更新的 skills/hooks，移除 mcp-server | 不再把“安装后必须新建会话”当固定规则，先检查当前工具与 skill 目录 |
+| 0.155.0 / 0.155.1 | 实验语音，Agent 隐藏/归档/删除，daemon update 与恢复，AWS 凭据命令，新本地线程默认关闭 reasoning summaries | 第三方 provider 不支持推理摘要时先查显式 model_reasoning_summary 覆盖 |
+| 0.156.0 | `/tui` 全屏 transcript，F8/`/voice settings`，`/usage`，工作树任务和主题，`/daemon`，personality 风格弃用说明 | 学会终端模式、用量与后台服务器诊断 |
+| 0.156.1 / 0.157.0 | GPT-6 Sol/Luna，默认全屏，合格会话自动启动共享 server，Agent fork 快捷键，remote /import | 分开确认模型、线程和工作树，安装方式不会保证 server 已更新 |
+| 0.158.0 | copy-on-select/right-click-paste，MCP 注册 OAuth client secret，exec-server bearer token，透明图像背景，终端输入审批 | 改配置前查默认值，MCP OAuth 与模型登录分开 |
+| 0.159.0 | instant_interrupt opt-in，警告保留，Mermaid 渲染，复制保留 Markdown，移除 tui.prompt_suggestions 和内置 plugin-creator | 清理旧模板与过时 skill 调用 |
+| 0.159.1 / 0.161.0 | GPT-6.1 Sol 成为随包/Bedrock 目录默认，`/mcp login`，语音设备/声道，Daybreak 明确 opt-in | 先查 /model 与 provider 列表，按需选择 effort |
+| 0.159.2 / 0.160.0 / 0.160.1 | Windows 后台窗口、长路径/沙箱修复，重连消息避免重复，provider catalog 与 MCP Windows 环境变量修复 | 更新客户端后复查旧排障结论，保留未发送消息和原线程权限 |
+| 0.162.0 | 受信任项目的托管 worktree 工具，Command Center pin，/copy 和 Ctrl+Insert，滚轮速度，provider capabilities，CRLF 默认保留，Retry-After，签名 PowerShell 安装器 | 更新第三篇配置并练习第六篇命令 |
+| 0.162.1 | 修复多行异步问题导致 TUI 崩溃，修复后台 server feature 与 CLI 默认不一致导致启动失败 | 2026-10-28 本机历史验证基线，优先检查显式 --enable/--disable 覆盖 |
 | 0.163.0 | `/config` 分类搜索与即时设置、响应中 steer、`/keymap` leader key、`/daemon` 重启、只读工具并行、Windows 图片粘贴、退休 patched zsh | 升级后重新检查 `/config`、`/keymap`、`/daemon` 和 shell flags |
-| 0.164.0 | `/presets` 十个可复用槽位；`/model` 与 `/permissions` 行内参数；Kitty/Sixel 图片预览；企业 MCP OAuth 与机密客户端；远程凭据遮蔽；Bedrock setup wizard 默认启用 | 为团队工作流保存 presets；企业连接先核对授权方式；AWS 用户重新跑 setup wizard |
-| 0.165.0 | 内置 Google Cloud Vertex AI provider（`model_provider = "gcp"`）；加入 GPT-6.1 Terra；会话选择器支持 repository filter；reasoning effort 可在会话中动态调整；新 profile 默认 memory v2 | 先确认账号/provider 与组织策略，再启用 GCP、Terra 或 memory v2 |
+| 0.164.0 | `/presets` 十个可复用槽位，`/model` 与 `/permissions` 行内参数，Kitty/Sixel 图片预览，企业 MCP OAuth 与机密客户端，远程凭据遮蔽，Bedrock setup wizard 默认启用 | 先核对授权方式，再按当前客户端引导配置 |
+| 0.165.0 | 内置 Google Cloud Vertex AI provider（`model_provider = "gcp"`），加入 GPT-6.1 Terra，会话选择器支持 repository filter，reasoning effort 可在会话中动态调整，新 profile 默认 memory v2 | 先确认账号/provider 与组织策略，再启用 GCP、Terra 或 memory v2 |
 
----
+## 6. 七天练习，每天留下一份能检查的结果
 
-## 1. 先记住四条主线
-
-Codex 现在不是简单的“CLI + 一个编辑器插件”。开发者需要同时理解四条主线：
-
-| 主线 | 最适合做什么 | 当前新增重点 |
+| 天数 | 任务 | 通过条件 |
 |---|---|---|
-| 桌面 App | 多项目、长任务、可视化审查、浏览器和桌面操作 | 多文件夹、Worktree、Appshots、WebMCP、事件触发任务、Remote、Agent 导入 |
-| VS Code / 兼容 IDE | 贴着代码做局部修改和审查 | editor context、`/ide-context`、Local/Cloud/Worktree、side chat、queue/steer、IDE 直接委派 Cloud |
-| CLI | 透明排错、脚本、CI、批处理和精确配置 | `--worktree`、`--approve-for-me`、`codex agents`、`codex queue`、`codex app-server` |
-| Codex Cloud | 隔离环境中并行跑长任务 | GitHub、GitLab Beta、Linear、Slack 入口，环境复现、并行尝试和结果回本地审查 |
-
-不要把这四条主线理解成四个互不相干的产品。它们共享部分模型、规则和配置心智，但线程、工作目录、登录态、连接器和权限边界仍可能不同。
-
-## 2. VS Code 与兼容 IDE：新增点集中在“上下文和委派”
-
-官方 IDE 扩展目前覆盖 VS Code、Cursor、Windsurf、VS Code Insiders，Xcode 和 JetBrains 也有各自的 Codex 入口。以下内容以 VS Code/兼容编辑器为主。
-
-### 2.1 自动 IDE 上下文可开关
-
-编辑器可以把当前打开文件、选中代码和最近聊天直接带进 prompt。它解决的是“少重复解释当前代码在哪里”，不是让 Codex 自动理解整个仓库。
-
-在 composer 中使用：
-
-```text
-/ide-context
-```
-
-建议：
-
-1. 看单个函数或局部 bug 时开启，减少手工粘贴。
-2. 处理跨模块任务时，仍然明确写出范围、约束和验收命令。
-3. 处理敏感文件时先检查当前上下文里到底附带了哪些内容。
-
-### 2.2 VS Code 官方扩展的安装与能力边界
-
-Marketplace 官方扩展 ID 为 `openai.chatgpt`，2026-10-28 历史页面版本 `26.51021.22027`（当时标记为预发布，本轮未重新读取），VS Code engine `^1.96.2`。在 VS Code 中用 `Ctrl/Cmd+Shift+P` 执行 `Extensions: Install Extensions`，搜索 `openai.chatgpt`，安装后登录 ChatGPT。扩展侧边栏可基于 opened files 和 selected code 对话、编辑和预览；Cloud 任务可以在 IDE 内跟踪、审查，完成后重新打开到本地继续。
-
-扩展支持 VS Code / Insiders，官方页面也列出 Cursor、Windsurf 等兼容编辑器。Plus、Pro、Business、Edu、Enterprise 是 Marketplace 描述中的支持计划，实际可见模型、Cloud、连接器和企业策略仍以账号与工作区为准。ChatGPT macOS App 的“Work with VS Code”是单独的 macOS 连接入口，Windows 用户不要把它当作扩展通用能力。
-
-### 2.3 Local、Cloud、Worktree 可以在 IDE 内切换
-
-当前 IDE 里值得熟练的 slash commands 是：
-
-| 命令 | 用途 | 适合场景 |
-|---|---|---|
-| `/local` | 回到本地工作区执行 | 小改动、需要本机服务或本地依赖 |
-| `/cloud` | 把当前对话委派到 Cloud | 长任务、干净环境、想释放本机 |
-| `/cloud-environment` | 选择 Cloud environment | 仓库需要固定依赖、工具、变量和 secrets |
-| `/worktree` | 用新的 Git worktree 运行 | 并行任务、避免污染当前工作树 |
-| `/side` | 开临时 side chat | 保持主任务不中断，同时问一个独立问题 |
-
-IDE 的 Cloud delegation 不是“把终端命令发到另一台机器”这么简单。它需要先配置 Cloud environment，任务完成后再回到 IDE 检查摘要、diff 和后续修改。默认流程应是：
-
-```text
-本地定位问题 -> 选择 Cloud environment -> 委派长任务 -> 回 IDE 看摘要和 diff -> 本地测试/微调 -> 提交
-```
-
-### 2.4 Queue、Steer 和 side chat 是三种不同的跟进方式
-
-扩展设置中的 `chatgpt.followUpQueueMode` 控制后续消息是：
-
-- `queue`：当前运行结束后再处理，适合追加待办。
-- `steer`：尝试影响当前运行，适合立即纠偏。
-
-当前 composer 还支持 `Cmd/Ctrl+Shift+Enter` 临时反转 queue/steer 行为。不要把 steer 当成强制中断；长任务仍可能先完成当前工具调用。
-
-任务不应被打断时，用 `/side` 开独立问题。需要把新约束加入下一轮时，用 queue。要纠正当前方向时，才用 steer。
-
-### 2.5 IDE 设置要分两层
-
-Codex agent 设置仍来自共享的 `config.toml`；扩展行为设置使用编辑器自己的 `chatgpt.*` 键。常用项包括：
-
-| 设置 | 作用 |
-|---|---|
-| `chatgpt.commentCodeLensEnabled` | 在 TODO 注释上显示 CodeLens |
-| `chatgpt.openOnStartup` | 扩展启动后是否聚焦 Codex 侧栏 |
-| `chatgpt.followUpQueueMode` | queue 或 steer |
-| `chatgpt.composerEnterBehavior` | Enter 与 Cmd/Ctrl+Enter 的发送行为 |
-| `chatgpt.reviewDelivery` | `/review` 内联显示或独立 review chat |
-| `chatgpt.runCodexInWindowsSubsystemForLinux` | Windows 下让 agent 在 WSL2 中运行，修改后需要 reload |
-
-`chatgpt.*` 不要写进 `config.toml`。共享模型、审批、沙箱和 MCP 写入 Codex 配置层；personality 旧字段已弃用，不能继续作为当前回复风格设置。
-
-### 2.6 IDE 里最快的练习
-
-1. 打开一个小仓库，选中一个函数，使用 editor context 让 Codex 解释并补一个 focused test。
-2. 用 `/review` 查看当前改动，设置 `chatgpt.reviewDelivery = inline`，熟悉“摘要、diff、follow-up”闭环。
-3. 用 `/worktree` 并行做一个不影响主分支的重构，再清理 worktree。
-4. 把一个预计超过十分钟的任务用 `/cloud` 委派，回 IDE 后只做 review、测试和收尾。
-5. 在长任务运行中分别试一次 queue、steer 和 `/side`，记录它们对主线程的影响。
-
-## 3. 桌面 App：从“项目壳”变成工作台
-
-### 3.1 多文件夹与 primary folder
-
-一个项目可以挂载多个相关文件夹，但必须指定 primary folder：
-
-1. 新 chat 的主要工作上下文从 primary folder 建立。
-2. Git、`AGENTS.md`、skills 和 `.codex` 自动发现以 primary folder 为根。
-3. secondary folders 可以搜索、读取和编辑，但不会自动变成同一个 Git 仓库。
-
-前后端是两个仓库时，先分别看 Git 状态，不要因为它们出现在同一个项目里就假设可以一次提交。
-
-### 3.2 Appshots：把前台窗口连同可用文本交给 Codex
-
-Windows 版近期加入 Appshots。它会把前台应用窗口的截图和可用文本作为上下文，适合定位桌面 UI、布局和错误提示问题。
-
-安全边界：
-
-1. Appshots 不是完整桌面控制，也不会替代 Computer Use。
-2. 截图前确认窗口没有密码、token、私信或生产数据。
-3. 先用“解释当前界面问题”这类只读任务验证输入，再考虑让 Codex 修改代码。
-
-### 3.3 Site tools（WebMCP）与 Browser 不是一回事
-
-Site tools 允许内置 Browser 使用网站提供的结构化工具。它比单纯读取网页文本更适合查询、筛选和生成草稿，但要求网站已经提供 WebMCP 工具。
-
-当前官方边界：
-
-1. 2026-08-25 起进入桌面 App 功能主线。
-2. 需要支持的模型和最新桌面版本；Luna、Enterprise 和 Edu 工作区可能不可用。
-3. 外部网站的授权、确认和数据规则仍然生效。
-4. 网站没有 WebMCP 时，仍使用普通 Browser、连接器或 MCP，不要等待 Site tools 自动出现。
-
-### 3.4 Scheduled tasks 开始支持事件触发
-
-除时间计划外，符合条件的桌面/网页工作区可以由 Gmail、Slack 和 GitHub 事件触发：
-
-- Gmail：按发件人或主题筛选。
-- Slack：监听指定频道。
-- GitHub：响应 PR review、comment、commit update 或 merge 等活动。
-
-事件触发任务不能再叠加时间计划。建议第一条任务只生成报告或草稿，并保留人工审批；不要直接绑定发布、删除、改权限和生产数据库操作。
-
-### 3.5 Plugins、Skills、MCP、Connector 的边界仍要分开
-
-近期插件目录已经统一到 ChatGPT 与 Codex 支持的目录，但四类东西职责不同：
-
-| 类型 | 主要职责 |
-|---|---|
-| Plugin | 能力包，可包含 skills、MCP servers、browser extensions、hooks |
-| Skill | 可复用的工作步骤和约束 |
-| MCP server | 结构化工具和外部数据连接 |
-| Connector/App | 负责 GitHub、Slack、Drive 等外部账号授权 |
-
-0.154.0 起，已有会话支持拾取新安装插件工具，并在外部更新/回滚后刷新 skills 和 hooks；先用 /plugins、/skills、/mcp 检查当前目录，未刷新或界面要求时再新开 chat/CLI session。IDE 扩展当前不支持插件浏览器，不能把桌面 App/CLI 的 `/plugins` 经验直接套到 IDE。
-
-### 3.6 Agent 导入与 Linux 桌面预览
-
-2026-08-11 起，桌面 App 提供 Linux 预览，并支持从 Claude Code、Claude Cowork 和 Cursor 导入 instructions、settings、skills、plugins、projects 与近期工作。
-
-迁移时按这个顺序：
-
-1. 先导入一个非关键项目。
-2. 检查生成/迁移后的 `AGENTS.md`、skills、插件来源和项目路径。
-3. 重新确认 sandbox、approval、MCP 凭据和 shell 环境。
-4. 最后才打开自动同步，避免旧 agent 配置覆盖当前 Codex 规则。
-
-### 3.7 “脚手架”应该沉淀成 Skill、Plugin 和 Local environment
-
-官方当前没有把“脚手架 App”作为一个独立 Codex 客户端。对开发者来说，真正可迁移的脚手架是三类项目资产：
-
-| 资产 | 放什么 | 可在哪些入口复用 |
-|---|---|---|
-| Skill | `SKILL.md`、参考资料、可选脚本和模板 | 桌面 App、CLI、IDE extension |
-| Plugin | 一个或多个 skills，以及可选 MCP server / UI | ChatGPT 与 Codex 的统一插件目录；CLI/桌面端按支持情况安装 |
-| Local environment | Worktree setup scripts、Actions 和平台差异 | 仅桌面 App；配置保存在项目根 `.codex`，可随 Git 共享 |
-
-适合的沉淀顺序是：
-
-1. 先在项目 `.agents/skills` 中写一个单职责 Skill，验证触发描述和输出格式。
-2. 需要给团队安装、绑定多个 Skill 或连接外部服务时，按当前插件规范创建/维护 `.codex-plugin/plugin.json`；0.159 已移除内置 `plugin-creator`，只有当前 /skills 实际安装了同名第三方 skill 时才可调用。
-3. 需要让每个 Worktree 自动安装依赖、构建或启动服务时，再在桌面 App 的 Local environment 中配置 setup scripts 和 Actions。
-
-Skill 支持显式调用（CLI/IDE 中使用 `/skills` 或 `$skill-name`）和隐式调用；如果工作流有副作用，优先设置为显式调用。插件安装后先检查当前目录是否刷新，必要时按提示新开会话，Local environment 则要确认 primary folder 和项目根目录正确。
-
-一个最小的项目级 Skill 目录可以是：
-
-```text
-.agents/
-└── skills/
-    └── verify-release/
-        ├── SKILL.md
-        ├── references/
-        └── scripts/
-```
-
-不要把个人 `config.toml`、密钥、临时缓存和机器专属路径塞进脚手架。共享的是可审查的规则、脚本和环境动作；认证、权限和 secrets 应由每台机器或 Cloud environment 单独维护。
-
-## 4. CLI 与 Cloud：近期新增的工程化入口
-
-### 4.1 当前稳定 CLI 需要记住的入口
+| 第 1 天 | 在 CLI、IDE 和 App 核对同一仓库 | 能解释三端的版本、目录、分支和执行主机为何相同或不同 |
+| 第 2 天 | 用 IDE 选区解释一个回调并写出反例 | 能从实际代码定位状态来源，不依赖猜测 |
+| 第 3 天 | 比较侧聊、队列和分叉 | 能找回原线程，解释哪一条消息会影响当前任务 |
+| 第 4 天 | 在独立测试仓库体验 worktree | 明确文件写在哪里、依赖如何准备、如何保留变更 |
+| 第 5 天 | 核对插件和 MCP。若有 Cloud 权限，再比较云端输出 | 能区分已安装、已授权、工具可见和实际成功。没有 Cloud 时只练本地即可 |
+| 第 6 天 | 给一个较长任务写明验收与停止条件 | 能说明哪些步骤已完成、哪些还需确认，能在换线程后复现 |
+| 第 7 天 | 运行一次只读 `exec --json`，并审查一个小差异 | 可区分进程退出、回合完成和业务正确，保留可复核结果 |
+
+## 7. 下一次升级时复用的核对单
 
 ```powershell
+npm view @openai/codex version --registry=https://registry.npmjs.org
+npm view @openai/codex dist-tags.latest dist-tags.alpha --registry=https://registry.npmjs.org
 codex --version
-codex agents
-codex queue --thread <SESSION> --message "继续完成测试并汇报失败原因"
-codex --worktree
-codex exec --json "扫描仓库并输出风险清单"
-codex review --uncommitted
-codex app-server --stdio
-```
-
-说明：
-
-1. `codex agents` 查看共享本地 app-server 上的 agent sessions。
-2. `codex queue` 给已有 session 排队发送消息，适合长任务追加上下文。
-3. `--worktree` 直接从 CLI 创建管理型 Git worktree。
-4. `--approve-for-me` 可将审批交给 automatic review，但必须先理解 workspace-write 的边界；不要把它等同于无沙箱运行。
-5. `codex app-server` 当前仍是 experimental。它适合本地协议集成和调试，不应作为生产服务的稳定契约。
-6. `codex mcp-server` 和独立 `codex-mcp-server` 已被移除；外部 MCP 仍通过 `codex mcp` 管理。
-
-### 4.2 Codex Cloud 的新入口
-
-当前 Cloud 可以从 Codex web、CLI、GitHub、GitLab、Linear 和 Slack 发起任务；每个项目需要 Cloud environment 来复现依赖、工具、环境变量和 secrets。
-
-开发者最值得练的工作流是：
-
-1. 用 GitHub/GitLab issue 或 PR/MR 启动一个低风险任务。
-2. 在 Cloud environment 里固定依赖和 setup scripts。
-3. 并行启动两种实现或让任务后台运行。
-4. 回到本地/IDE 检查摘要、diff、测试结果。
-5. 只把 review 通过的改动应用、提交或开 PR/MR。
-
-GitLab 当前仍是 Beta；GitLab 省略折叠或超大 diff 时，Codex 可能无法完成 review。
-
-## 5. 新功能的成熟度与风险矩阵
-
-| 功能 | 成熟度/边界 | 默认策略 |
-|---|---|---|
-| Local、IDE context、Review、Worktree | 日常主线 | 先读、再改、最后 review |
-| Cloud delegation、GitHub | 主线能力 | 用独立环境和低权限连接器 |
-| GitLab Cloud | Beta | 先低风险仓库，人工检查 MR diff |
-| Site tools/WebMCP | 依账号、模型、站点和工作区 | 先查询/草稿，敏感动作保留确认 |
-| Scheduled event triggers | 依连接器和 rollout | 只生成报告或草稿，避免无人值守副作用 |
-| Appshots、Computer Use | 依桌面授权和前台状态 | 敏感窗口不截图，Windows 保持前台可见 |
-| App server、Remote-control CLI | experimental | 本地调试，不暴露未认证监听端口 |
-| Agent import、Linux desktop | 预览/逐步 rollout | 在非关键项目验证迁移结果 |
-
-## 6. 7 天快速熟练路线
-
-1. **第 1 天：IDE context**。选中一个函数，完成“解释 -> 修改 -> 测试 -> inline review”。
-2. **第 2 天：queue/steer/side**。在一个长任务里各试一次，观察主线程是否被打断。
-3. **第 3 天：Worktree**。IDE 和 CLI 各创建一个隔离任务，练分支和清理。
-4. **第 4 天：Cloud**。为一个仓库配置 environment，委派一次长任务并回本地审查。
-5. **第 5 天：Browser/WebMCP/Appshots**。只做查询、提取和 UI 诊断，不做外部副作用。
-6. **第 6 天：Scheduled event**。用测试 PR 或 Slack 频道触发“生成报告/草稿”。
-7. **第 7 天：工程化 CLI**。跑通 `codex exec --json`、`codex review --uncommitted`、`codex agents` 和 `codex queue`。
-
-每次练习记录四项：模型与 reasoning effort、approval/sandbox、上下文来源、验证命令。功能更新时只替换其中一项，排障会比重新学习整套产品快得多。
-
-## 7. 每周如何追踪更新
-
-每周固定做一次 15 分钟检查：
-
-1. 看官方 Changelog 的当前月份和 Codex CLI 版本条目。
-2. 在本机执行 `codex --version`、`codex --help`、`codex features list`。
-3. 打开桌面 App 的 Help / What's New，记录 Windows Store 包版本。
-4. 在 IDE 的 `/` 菜单检查 `/cloud`、`/worktree`、`/ide-context`、`/side`、`/goal` 和 `/review`。
-5. 对新功能只做一个无副作用 smoke test，再决定是否写进项目默认工作流。
-
-不要把截图、灰度菜单或第三方线路宣传当作稳定事实。文章里只记录已在官方文档/Changelog 中确认、且能说明入口和边界的功能。
-
-## 8. 官方资料
-
-- Codex 模型：<https://learn.chatgpt.com/docs/models?surface=cli>
-- VS Code Marketplace 官方扩展：<https://marketplace.visualstudio.com/items?itemName=openai.chatgpt>
-- 0.165.0 官方发布记录：<https://github.com/openai/codex/releases/tag/rust-v0.165.0>
-- IDE 扩展：<https://learn.chatgpt.com/docs/codex/ide>
-- IDE 命令：<https://learn.chatgpt.com/docs/developer-commands?surface=ide>
-- IDE 设置：<https://learn.chatgpt.com/docs/developer-settings?surface=ide>
-- Codex Cloud：<https://learn.chatgpt.com/docs/cloud>
-- GitLab Beta：<https://learn.chatgpt.com/docs/third-party/gitlab>
-- 桌面 App：<https://learn.chatgpt.com/docs/app>
-- Windows App：<https://learn.chatgpt.com/docs/windows/windows-app>
-- WebMCP / Site tools：<https://learn.chatgpt.com/docs/webmcp>
-- Scheduled tasks：<https://learn.chatgpt.com/docs/automations>
-- Plugins：<https://learn.chatgpt.com/docs/plugins?surface=cli>
-- Build skills：<https://learn.chatgpt.com/docs/build-skills>
-- Build plugins：<https://learn.chatgpt.com/docs/build-plugins>
-- Local environments：<https://learn.chatgpt.com/docs/environments/local-environment>
-- CLI 命令参考：<https://learn.chatgpt.com/docs/developer-commands?surface=cli>
-- 配置基础：<https://learn.chatgpt.com/docs/config-file/config-basic>
-- Changelog：<https://learn.chatgpt.com/docs/changelog>
-
-
-## 9. 开发者固定跟进流程
-
-```powershell
-codex --version
-npm view @openai/codex version
-npm view @openai/codex dist-tags --json
 codex --help
+codex exec --help
+codex review --help
 codex features list
-codex debug models --bundled
-Get-AppxPackage -Name OpenAI.Codex | Select-Object Name,Version
+Get-AppxPackage -Name OpenAI.Codex | Select-Object Name, Version
 ```
 
-更新前记录安装来源和版本、查看 stable release notes，再核对第三篇中的弃用字段。需要升级时执行对应安装渠道或 `codex update`；升级后新开会话，检查 `/model`、`/status`、`/debug-config`、`/warnings`、`/daemon` 与 MCP 授权。`features list` 是当前机器最终状态，不等于官方源码默认。
+1. 记录查询时间和本机版本。对照 [GitHub 最新稳定发布](https://github.com/openai/codex/releases/latest)，不要拿开发分支或 alpha 号替代正式发布。
+2. 对比脚本实际调用的子命令。若新增、移除或改名，查对应版本的实现和测试，尤其是互斥和运行时校验。
+3. 对照固定版配置定义及功能阶段，区分旧名兼容、弃用和已移除的开关。
+4. 查桌面包和扩展版本，再看官方公告、组织策略和当前账号可用性。只有针对相应入口的证据才能写成已开放。
+5. 在测试目录用最小输入验证，记录文件差异与结果。不要为追版本而替换正在运行的开发环境。
 
-每周复核一个可验收的小任务：read → change → review → test。新命令若未出现在当前菜单，先确定自己在 CLI、IDE 还是桌面 App，再查是否 platform/feature/server/account 门控；不要为了找按钮切到 alpha 或手工启用所有开发中开关。
+## 8. 九篇文章怎么查
 
-- [当前稳定版发布记录](https://github.com/openai/codex/releases/tag/rust-v0.169.0)
-- [0.164.0](https://github.com/openai/codex/releases/tag/rust-v0.164.0)
-- [0.163.0](https://github.com/openai/codex/releases/tag/rust-v0.163.0)
-- [0.162.0](https://github.com/openai/codex/releases/tag/rust-v0.162.0)
-- [0.161.0](https://github.com/openai/codex/releases/tag/rust-v0.161.0)
-- [0.159.0](https://github.com/openai/codex/releases/tag/rust-v0.159.0)
-- [0.156.0](https://github.com/openai/codex/releases/tag/rust-v0.156.0)
-- [模型目录](https://github.com/openai/codex/blob/rust-v0.169.0/codex-rs/models-manager/models.json)
+- [第 01 篇：Codex CLI 第一日开发实战](/console/articles/ai-agent-codex-codex-cli-10e9408b)
+- [第 02 篇：Codex CLI 英文终端界面翻译与排错](/console/articles/ai-agent-codex-codex-cli-64e9fd24)
+- [第 03 篇：Codex 配置总手册（config.toml、字段字典、HN246 本机版）](/console/articles/ai-agent-codex-codex-edeadb5e)
+- [第 04 篇：Codex 多线路接入与迁移总手册](/console/articles/ai-agent-codex-codex-94189641)
+- [第 05 篇：Codex CLI、插件、App 三端联动实战](/console/articles/ai-agent-codex-codex-cli-app-afad6d17)
+- [第 06 篇：Codex 命令与配置文件速查](/console/articles/ai-agent-codex-codex-9cf3fc01)
+- [第 07 篇：Codex 当前常用功能与进阶工作流手册](/console/articles/ai-agent-codex-codex-1c9633e1)
+- [第 08 篇：Codex 桌面 App 当前功能与 Windows 实战](/console/articles/ai-agent-codex-desktop-app-windows-workflow-20260726)
+- 本篇负责版本变化与迁移优先级。涉及第三方服务时，服务商自己的协议与权限需要独立确认。
+
+### 本版可复核的源码
+
+- 0.180.0 固定版本　[配置字段定义](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json)、[随包模型目录](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/models-manager/models.json)、[功能开关](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/features/src/lib.rs)、[终端斜杠命令](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/tui/src/slash_command.rs)、[命令入口](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs)、[非交互参数](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/cli.rs)
+- [运行时限制](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/remote.rs)、[已移除命令测试](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/config_override_args_tests.rs)、[事件类型](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/exec_events.rs)。
+- 本轮以实际取得的发布记录、帮助中心、Marketplace 与安装包为依据。部分开发者站点无法直接读取，桌面与扩展的具体界面没有逐项操作，账号差异按实际入口核实。

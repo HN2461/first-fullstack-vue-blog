@@ -1,7 +1,7 @@
 ---
 title: "第 02 篇：Codex CLI 英文终端界面翻译与排错"
 slug: "ai-agent-codex-codex-cli-64e9fd24"
-summary: "按真实终端场景解释 Codex 的模型、权限、MCP 与诊断提示，补充 0.166–0.169 的网络诊断、Provider 选择、历史搜索和侧聊界面。"
+summary: "把终端提示按启动、配置、审批、模型、MCP 和会话恢复分类，用英文关键词定位故障，补充 0.180.0 自动审核、任务进度、错误码和脱敏诊断单。"
 category: "Codex"
 categoryPath:
   - "AI相关"
@@ -26,24 +26,51 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 02 篇：Codex CLI 英文终端界面翻译与排错
 
-> 更新时间：2026-11-17。
-> 核对范围：2026-11-17 查询 npm，稳定标签为 `latest=0.169.0`，预发布标签为 `alpha=0.171.0-alpha.12`；本机只读核验为 `codex-cli 0.169.0`、Windows 包 `OpenAI.Codex 26.1111.2228.0`。本次新增结论以 OpenAI 官方 GitHub Releases、`rust-v0.169.0` 固定源码/schema 和本机 `--help` 为依据；官方文档站本轮访问受限，桌面/IDE 功能不因 CLI 更新而视为同步上线。完整配置看第三篇，命令看第六篇，版本变化看第九篇。
-> 这一篇不是再讲 Codex 是什么。
-> 它专门解决一个真实问题：终端里全是英文菜单、状态词、权限词、插件词和错误词，看着都认识，合起来却不知道下一步该怎么判断。
+> 2026-12-23 更新。适用于 Codex CLI 0.180.0。先看错误发生在哪一步，再查对应词条。示意图帮助识别信息，具体菜单按终端、账号与工作区策略显示。
 
 [[toc]]
 
-## 2026-11-17：新增界面词汇与故障判断
+## 先看出错的位置
+
+| 什么时候卡住 | 先看哪里 | 能回答什么 |
+|---|---|---|
+| PowerShell 直接报错，Codex 还没启动 | `Get-Command codex -All`、`codex --version` | 终端实际执行了什么 |
+| 帮助能打开，带参数就退出 | `codex exec --help` 或相应子命令的帮助 | 当前版本能否解析，参数属于哪一级 |
+| 一启动就提示未知配置 | 启动错误中的文件、行号和 `--strict-config` | 键名、表层级或版本是否错了 |
+| 已有会话，但模型或目录不对 | `/status`、`/pwd`、`/debug-config` | 所选线程、工作目录、配置来源 |
+| 模型能回复，执行动作失败 | `/permissions`、`/warnings`、`/mcp verbose` | 失败来自本地命令、审批、还是外部工具 |
+| 任务仍在跑，终端切换了页面 | `/agents`、`/ps` 和对应线程 | 哪个线程仍在执行，是否还有后台终端 |
+
+斜杠命令在 Codex 输入框里使用。遇到服务断连，0.180.0 源码列出的本地可处理命令为 `/warnings`、`/config`、`/rc`、`/feedback`、`/quit` 和 `/exit`，具体入口还有平台和策略限制。此时先查保留的警告，再从另一个普通终端运行诊断。
+
+### 本轮新增的英文提示
+
+以实际客户端为准。表中也包含帮助里的概念词，屏幕文案可能略有不同。
+
+| 英文 | 中文含义 | 怎么处理 |
+|---|---|---|
+| `Try in this thread` | 在本线程试用模型 | 适合临时验证，另查新会话的默认模型 |
+| `Approval policy` / `Approvals reviewer` | 发起审批的条件 / 接收审批的对象 | `on-request` 只回答前一个问题，后者还要查 `user` 或 `auto_review` |
+| `Auto-review denied` | 自动审核拒绝了这项操作 | 核对目标、范围和副作用，能缩小范围就先缩小。`/approve` 在支持时只允许重试最近被拒动作一次 |
+| `Persistent mode` | 持续工作模式 | 先说交付标准、停止条件和禁做事项，再在支持的线程看 `/persistent` |
+| `Side conversation` / `Split view` | 侧聊 / 分栏 | 检查当前焦点和路径，别把补充指令发进错误对话 |
+| `Pinned` / `Unread results` | 已固定 / 有未读结果 | 固定任务只便于找到，点回任务核实结果和验证记录 |
+| `Warning` / `Error` | 警告 / 错误 | 0.178.0 起 `exec --json` 细化警告和工具事件，脚本也要检查终态及退出码 |
+| `Task progress` | 长任务进度 | 0.180.0 能跟踪返回任务的 MCP 工具，仍需等待最终结果 |
+| `Reasoning summary` / `Verbosity` | 推理摘要偏好 / 回答详略 | 和推理强度分别设置，不能据此获取完整内部推理 |
+| `Spending limit` / `Reset` | 支出上限 / 重置时间 | 支持的 Provider 或网关可显示月支出，70% 和 85% 是提醒阈值，额度以账户账单为准 |
+
+### 从注册信息到连通性
 
 | 英文 / 提示 | 应怎样理解 | 下一步 |
 |---|---|---|
-| Sessions → Model providers | 选择新会话默认使用的 Provider | 旧线程会保留自己的 Provider；在目标线程中再次核对状态 |
+| Sessions → Model providers | 选择新会话默认使用的 Provider | 旧线程会保留自己的 Provider，在目标线程中再次核对状态 |
 | Sign in another way | API key、云 Provider 等登录入口集中在这里 | 按实际认证来源选择，不能把 ChatGPT 登录和网关 OAuth 当成一份凭据 |
-| Collapse turn details | 折叠已经完成的活动，保留答案和可搜索的工具输出 | 适合长任务阅读；它不会压缩模型上下文 |
+| Collapse turn details | 折叠已经完成的活动，保留答案和可搜索的工具输出 | 适合长任务阅读，它不会压缩模型上下文 |
 | Unread results | 会话有尚未查看的结果 | 回到对应任务看结果，不能据此判断测试已经通过 |
-| Side conversation / tabs | 主线程旁的独立侧聊 | CLI 多标签工作区需要显式开启 `tui_workspace`，主线约束仍在原任务维护 |
-| Clear context and implement | 把批准的计划交给新的上下文实施 | 0.169 修复完整计划传递；交接失败时保留当前会话 |
-| Project trust / --trust | 是否加载并信任项目配置与 MCP | 先审阅仓库配置；workspace-write 不会自动建立信任 |
+| Side conversation / tabs | 主线程旁的独立侧聊 | 0.180.0 Windows 独立环境中 `tui_workspace` 已显示 stable / true，实际界面仍受终端布局和策略影响 |
+| Clear context and implement | 把批准的计划交给新的上下文实施 | 0.169 修复完整计划传递，交接失败时保留当前会话 |
+| Project trust / --trust | 是否加载并信任项目配置与 MCP | 先审阅仓库配置，workspace-write 不会自动建立信任 |
 
 连接失败时，0.166.0 起可以缩小诊断范围：
 
@@ -57,36 +84,9 @@ codex doctor --network-only --summary
 
 依据：[0.166.0](https://github.com/openai/codex/releases/tag/rust-v0.166.0)、[0.168.0](https://github.com/openai/codex/releases/tag/rust-v0.168.0)、[0.169.0](https://github.com/openai/codex/releases/tag/rust-v0.169.0)。
 
-
----
-
-## 这篇到底帮你解决什么
-
-如果主人现在的状态是下面这样：
-
-1. `/` 一敲出来一堆命令，但不知道哪些是内置、哪些是插件、哪些是 MCP 带来的
-2. `/status` 里能看到模型、approval、sandbox、context，但不知道哪项和当前问题有关
-3. `/mcp`、`/plugins`、`/skills` 看着都像“扩展能力”，但不知道该先查谁
-4. 看到 `Read Only`、`Full Access`、`failed`、`enabled`、`experimental` 这类词时会迟疑
-5. 红色错误出现后，不知道该改路径、改权限、改登录，还是改 provider
-
-那这篇就是给这个状态写的。
-
-你先记住一句总判断：
-
-1. `/status` 看“当前会话到底处在什么状态”
-2. `/permissions` 看“Codex 现在能不能动手”
-3. `/mcp` 看“外部工具连没连上”
-4. `/plugins` 看“能力从哪里装进来”
-5. `/skills` 看“当前有哪些可复用工作套路”
-6. `/debug-config` 看“配置为什么没有按预期生效”
-7. `codex doctor` 看“CLI 还没进入会话时，安装、认证、MCP、网络和本地状态哪一层坏了”
-
----
-
 ## 先用一张文字图，把阅读顺序固定下来
 
-以后看到任何 Codex CLI 英文界面，先按这个顺序看：
+先从当前目录和模型读到具体错误。
 
 ```mermaid
 flowchart TD
@@ -175,12 +175,12 @@ flowchart TD
 
 | 英文 | 人话 |
 |---|---|
-| `Read Only` | 只读，不改文件 |
+| `Read Only` | 限制本地命令写入，仍要单独检查外部工具 |
 | `workspace-write` | 可以写当前工作区 |
 | `Full Access` | 权限很大，别在脏工作区里随便开 |
-| `approval` | 哪些动作需要主人确认 |
+| `approval` | 哪些动作触发审批，接收者还要看审核设置 |
 | `sandbox` | Codex 被限制在哪个范围内活动 |
-| `trusted` | 当前目录被信任，策略可能更宽 |
+| `trusted` | 项目配置有资格加载，实际权限单独核对 |
 | `untrusted` | 这是项目 `trust_level` 的状态，不是可直接填写的审批策略；不受信任项目会跳过项目级 `.codex`、hooks 和 rules |
 
 建议：
@@ -188,7 +188,7 @@ flowchart TD
 1. 新项目第一轮先只读
 2. 小范围修改用工作区写权限
 3. 删除、移动、安装依赖、联网、全局替换前认真看提示
-4. 真要开 Full Access，最好在隔离 worktree 或可回滚环境里做
+4. Git worktree 只分开工作目录。它不能隔离宿主文件、网络和登录凭据，避免用 Full Access 处理陌生代码
 
 ---
 
@@ -281,7 +281,7 @@ flowchart TD
 
 1. `~/.codex/config.toml` 写了，但项目 `.codex/config.toml` 覆盖了
 2. 你切了 profile，但当前会话不是用那个 profile 启动
-3. AGENTS.md 里有项目规则，影响了 Codex 的操作方式
+3. AGENTS.md 里的说明会影响操作方式。它和 TOML 配置层分开检查
 4. CLI 启动参数临时覆盖了文件配置
 
 这类问题不要靠记忆排。
@@ -309,7 +309,7 @@ flowchart TD
 
 | 英文 | 人话 |
 |---|---|
-| `connected` | 连上了，可以用 |
+| `connected` | 已连接，还要检查工具清单和目标资源权限 |
 | `failed` | 没连上，先排错 |
 | `disabled` | 当前禁用 |
 | `pending` | 正在连接中 |
@@ -432,37 +432,30 @@ flowchart TD
 
 ---
 
-## 11. 红色错误：先看类型，不要先重装
+## 11. 按第一条可操作的错误排查
 
-红色错误出现时，先提取关键词。
+下列短语为常见错误片段，版本和服务商会改变完整措辞。不要先删配置或清空历史。
 
-```mermaid
-flowchart TD
-  A["红色错误"] --> B{"关键词"}
-  B -->|path / directory| C["路径层<br/>路径不存在、Windows/WSL 混用"]
-  B -->|permission / sandbox| D["权限层<br/>审批策略或沙箱限制"]
-  B -->|auth / login| E["登录层<br/>登录态、API key、keyring"]
-  B -->|provider / model| F["服务层<br/>模型名、base_url、provider 不匹配"]
-  B -->|mcp / tool| G["工具层<br/>MCP 启动失败或缺授权"]
-  B -->|node / npm| H["运行时层<br/>Node、PATH、代理终端环境"]
-```
+| 错误词 | 常见原因 | 最小检查 | 何时再试 |
+|---|---|---|---|
+| `unexpected argument` | 参数放错层级或未升级 | 用 `codex --version`、`codex exec --help` 查 `--effort`，不能只查根帮助 | 确认当前子命令支持后 |
+| `unknown field` / `invalid type` | TOML 键拼错、旧字段或值类型不对 | 看报错路径和行号，检查上方最近一个表头。布尔值 `false` 不加引号 | 修正该项并重新加载 |
+| `not trusted` / `project config disabled` | 项目层没被加载 | 分开查仓库归属、项目信任、实际 cwd 和 MCP 启动命令 | 审阅项目后按需建立信任 |
+| `permission denied` / `sandbox` | 可能是操作系统权限，也可能是沙箱 | 确定错误中的真实目标路径，核对可写根、文件占用和审核记录 | 只修目标路径或必要权限 |
+| `401` / `unauthorized` | 凭据缺失、过期或发给了错误的服务 | 确认 Provider、认证方式与登录环境，别打印认证头 | 在对应服务重新认证后 |
+| `403` / `forbidden` | 账号、工作区、服务策略或资源权限拒绝 | 确认是哪一个 URL 所属的服务返回，核对允许范围 | 政策或资源授权得到确认后 |
+| `404` / `model not found` | 基址、接口路径、模型映射或访问范围不对 | 查是否重复拼 `/v1`、是否支持 Responses、模型 ID 是否来自当前服务 | 在新线程用已授权模型做最小验证 |
+| `429` / `rate limit` / `quota` | 短时节流或额度耗尽 | 对照 Retry-After、账户余额及限额重置时间 | 节流按提示退避，额度耗尽先处理预算 |
+| `timeout` / `connection reset` | 网络、中间代理、服务端或工具执行超时 | 分开验证 HTTP、WebSocket、MCP 启动和具体调用 | 先确认外部动作是否已成功，再决定是否重放 |
+| `context window exceeded` | 任务输入、工具输出或历史过大 | 缩短待发送内容，移除重复日志，保留关键错误和定位信息 | 必要时 `/compact` 或带交接单开新线程 |
 
-排错顺序：
+### 三个典型现场
 
-1. CLI 无法正常进入会话时，先运行 `codex doctor --summary`
-2. 已经进入会话时看 `/status`
-3. 用 `/debug-config` 查覆盖链；启动时也可以加 `--strict-config` 检查未知字段
-4. 看当前目录和权限
-5. 看 `~/.codex/config.toml`
-6. 看项目 `.codex/config.toml`
-7. 看登录状态和 provider
-8. 看 `/mcp`、`/plugins`、`/skills`
-9. 最后才考虑重装或升级
+**加了 `--effort` 就失败。** 先看报错中是哪条命令。0.180.0 的 `codex exec --effort high ...` 和 `codex review --effort high ...` 有该选项。直接在 `codex` 根命令后用同样的写法不能照此推断。遇到多份安装先查实际路径，升级前也可以在交互模式用 `/model`。
 
-这一步很重要。
-“失败了”不是一个问题类型，它只是结果。关键词才告诉你该查哪一层。
+**普通聊天能用，MCP 一直没有结果。** `codex login status` 只能核对 Codex 登录。看 `codex mcp list`、`/mcp verbose`，再分清是哪台机器启动工具。STDIO 服务检查可执行文件和环境，远程服务检查授权和工具白名单。收到任务 ID 或进度后先等最终结果。对写操作，重新提交前先查业务端是否已创建记录。
 
----
+**恢复后看不到上一个任务。** 查看 `/pwd`、账号、Provider、服务后端和分支。`codex resume` 默认有目录范围，`codex resume --all` 可放宽目录筛选。当前客户端并不因此获得其他账号或设备的全部历史。若原会话使用 `--ephemeral`，也不能假设有可恢复的本地记录。
 
 ## 12. 会话中断：先保存判断，再继续
 
@@ -482,12 +475,14 @@ flowchart TD
 
 ```bash
 git status --short
+git diff --stat
+git diff --cached --stat
 ```
 
 然后回到 Codex 里问：
 
 ```text
-请根据当前 git diff 总结刚才已经完成了什么、还剩什么。
+请对照工作树、暂存区和未跟踪文件，区分已有改动和本次任务，列出完成项与待验证项。
 先不要继续修改。
 ```
 
@@ -496,7 +491,7 @@ git status --short
 
 ---
 
-## 13. 英文词典：主人最该背下来的这些
+## 13. 英文词典：按状态、来源和动作查词
 
 ### 状态词：回答“活没活”
 
@@ -547,7 +542,7 @@ git status --short
 
 ## 14. 和 VS Code 插件、桌面 App 怎么互相验证
 
-主人如果 CLI、VS Code 插件、桌面 App 都用，三边表现不一致时按这个顺序排：
+三个入口表现不同时，按这个顺序核对。
 
 ```mermaid
 flowchart TD
@@ -583,39 +578,36 @@ flowchart TD
 9. 看 `git status --short`
 10. 再决定是否改 `config.toml`
 
-如果涉及本仓库的 Node / npm / Vite 脚本，先跑：
+### 能复制给同事的诊断单
 
-```powershell
-pwsh -File scripts/checkNodeRuntime.ps1
+```text
+平台与入口    Windows 原生 PowerShell / CLI
+版本和位置    codex --version，Get-Command codex 的目录（用户名已省略）
+工作环境      仓库根或子目录、分支、local / worktree / cloud
+复现动作      最小命令，敏感参数替换为占位符
+预期与结果    预期读到哪个值，实际第一条错误、时间、退出码
+已核对项      配置来源、认证方式、网络、审核者、对应工具状态
+是否可重试    是否已产生提交、上传、扣费或其他外部写入
 ```
 
-这一步能避免把代理终端环境异常误判成项目代码坏了。
+`codex doctor --json` 输出经脱敏的机器报告。分享前仍要检查私有域名、文件路径、组织标识、命令和业务内容。0.180.0 默认轮换终端诊断日志，问题报告可能包含最近的会话日志。只摘录必要段落。
 
----
-
-## 参考资料
-
-- Codex CLI：<https://developers.openai.com/codex/cli>
-- CLI Slash Commands：<https://developers.openai.com/codex/developer-commands?surface=cli>
-- Codex 配置：<https://developers.openai.com/codex/config-file/config-basic>
-- Codex MCP：<https://developers.openai.com/codex/extend/mcp>
-- AGENTS.md：<https://developers.openai.com/codex/agent-configuration/agents-md>
-
-`/plugins`、`/skills`、`/apps`、`/hooks` 这类入口的具体显示会跟 CLI 版本、插件安装状态和账号能力有关。最稳的核对方式不是记某个静态截图，而是在当前 Codex CLI 里用 `/`、`/status`、`/plugins`、`/skills`、`/mcp` 反查实际可用项。
-
-
-## 2026-10 新终端界面词汇与排错
+## 16. 终端阅读、复制与会话管理
 
 | 英文 | 中文含义 | 当前动作 |
 |---|---|---|
-| Fullscreen transcript | 全屏会话记录 | /tui 选择下次启动模式；可搜索、选择和复制 |
-| Background server / Daemon | 共享后台服务器 | /daemon 管理；版本不同先看 doctor，不能只更新 npm 就推断 server 已更新 |
-| Command Center / Pinned | Agent 任务中心 / 固定任务 | /agents 进入；0.162 支持 p 固定，服务端需支持 |
+| Fullscreen transcript | 全屏会话记录 | /tui 选择下次启动模式，可搜索、选择和复制 |
+| Background server / Daemon | 共享后台服务器 | /daemon 管理，版本不同先看 doctor，不能只更新 npm 就推断 server 已更新 |
+| Command Center / Pinned | Agent 任务中心 / 固定任务 | /agents 进入，Cloud 固定方式取决于后端支持 |
 | Recap / Compact | 当前任务回顾 / 上下文压缩 | /recap 与 /compact 的目的不同 |
-| Raw scrollback | 便于终端原生选择的输出 | /raw；与“显示私有推理”无关 |
-| Usage / Reset | 账号用量 / 可用限额重置 | /usage；展示内容依账号/server |
-| Retained warnings | 保留的警告 | /warnings；0.159 起关闭已审阅项后清除，k 保留 |
+| Raw scrollback | 便于终端原生选择的输出 | /raw，与“显示私有推理”无关 |
+| Usage / Reset | 账号用量 / 可用限额重置 | /usage，展示内容依账号/server |
+| Retained warnings | 保留的警告 | /warnings，0.159 起关闭已审阅项后清除，k 保留 |
 | Title / Rename | 终端标题 / 线程名称 | /title 配置终端标题字段，/rename 改线程名 |
-| MCP OAuth login | 外部工具授权 | /mcp login &lt;name&gt;；不等同于 codex login |
+| MCP OAuth login | 外部工具授权 | `/mcp login <name>`，不等同于 codex login |
 
-完整命令不要按旧截图补齐，统一查第六篇的稳定版枚举和门控说明。
+## 依据与延伸阅读
+
+- OpenAI 发布说明　[0.177.0](https://github.com/openai/codex/releases/tag/rust-v0.177.0)、[0.178.0](https://github.com/openai/codex/releases/tag/rust-v0.178.0)、[0.179.0](https://github.com/openai/codex/releases/tag/rust-v0.179.0)、[0.180.0](https://github.com/openai/codex/releases/tag/rust-v0.180.0)
+- 0.180.0 固定版本　[终端斜杠命令](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/tui/src/slash_command.rs)、[命令入口](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/cli/src/main.rs)、[配置字段定义](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/config.schema.json)
+- 排查参数位置看 [第 06 篇：Codex 命令与配置文件速查](/console/articles/ai-agent-codex-codex-9cf3fc01)。模型与服务不匹配时看 [第 04 篇：Codex 多线路接入与迁移总手册](/console/articles/ai-agent-codex-codex-94189641)。

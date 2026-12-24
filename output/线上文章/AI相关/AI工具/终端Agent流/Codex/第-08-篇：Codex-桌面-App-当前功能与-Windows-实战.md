@@ -1,7 +1,7 @@
 ---
 title: "第 08 篇：Codex 桌面 App 当前功能与 Windows 实战"
 slug: "ai-agent-codex-desktop-app-windows-workflow-20260726"
-summary: "面向 Windows 开发者维护 Codex 桌面工作流，记录 2026-11-17 包版本与 CLI 核验结果，说明 App、IDE 和 CLI 的发布、权限及功能边界。"
+summary: "按 2026 年 12 月产品变更和 Windows 安装包核对桌面入口。详解本地与工作树、Cloud 资格、远控、WSL 发行版、审阅与桌面授权，补充音视频、共享用量和 Intel Mac 支持时间。"
 category: "Codex"
 categoryPath:
   - "AI相关"
@@ -27,666 +27,295 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 08 篇：Codex 桌面 App 当前功能与 Windows 实战
 
-> 更新时间：2026-11-17。
-> 本机版本复核（2026-11-17）：Windows 包 `OpenAI.Codex 26.1111.2228.0`；PATH CLI `codex-cli 0.169.0`。只读取包信息和帮助，未执行 App 界面操作。
-> 核对范围：2026-11-17 查询 npm，稳定标签为 `latest=0.169.0`，预发布标签为 `alpha=0.171.0-alpha.12`；本机只读核验为 `codex-cli 0.169.0`、Windows 包 `OpenAI.Codex 26.1111.2228.0`。本次新增结论以 OpenAI 官方 GitHub Releases、`rust-v0.169.0` 固定源码/schema 和本机 `--help` 为依据；官方文档站本轮访问受限，桌面/IDE 功能不因 CLI 更新而视为同步上线。完整配置看第三篇，命令看第六篇，版本变化看第九篇。
-> 产品名称：从桌面版 `26.707` 起，Codex 已并入 macOS 和 Windows 的 **ChatGPT desktop app**；原 Codex App 用户正常更新即可保留项目、设置和工作流。
-> 定位：桌面 App 主手册。以后 App 的版本、多文件夹项目、Voice、Local / Worktree / Cloud、PR Chat、Browser、Computer Use、Scheduled tasks、Remote、插件和 Windows 差异统一在本篇维护。
-> 时效边界：CLI 资料已核对到 2026-11-17；既有桌面/IDE 功能时间表保留原核验日期。最新 App 界面未逐项实测，实际入口仍取决于账号、平台和组织策略。
+> 2026-12-23 更新。本篇面向使用 Windows 的开发者。产品能力按 OpenAI 帮助中心和发布记录核对，桌面包版本来自系统查询，未逐项操作客户端界面。
 
 [[toc]]
 
-## 2026-11-17：Windows 当前核验与功能边界
+如果准备在 Windows 上修一个项目，最先确认两件事：**你打开了哪一份文件，任务实际在哪台机器执行。** 将任务放进新的工作树、远程控制本机、委派给 Cloud 都可以让你切换窗口继续工作，文件归属和机器休眠后的结果却完全不同。
 
-本轮通过 `Get-AppxPackage` 读取到 `OpenAI.Codex 26.1111.2228.0`，通过 `codex --version` 读取到 CLI `0.169.0`。包信息只能证明已安装版本；本轮没有打开 App、截图或测试桌面操作，因此不能据此声称某个菜单已经在本机开放。
+## 1. 为什么桌面上看到的是 ChatGPT，包名仍是 OpenAI.Codex
 
-0.169 CLI 发布说明修复了 Windows 沙箱中带引号的 `cmd.exe` 路径，以及 PowerShell 当前目录的父目录不可读取时的处理。0.168 还修复 Windows 空闲本地 MCP 阻塞其他文件 I/O 的问题。出现类似症状时先核对真正执行命令的后端版本，再按对应入口升级与复测。
+Windows 的 [Microsoft Store 产品页](https://apps.microsoft.com/detail/9PLM9XGG6VKS)把 Codex 作为 ChatGPT 中的软件开发入口介绍。当前 [OpenAI 帮助中心](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)也指引用户在 ChatGPT 桌面应用里选择 Codex，保留独立标签和聊天历史。Windows 应用包仍可以名为 `OpenAI.Codex`。
 
-### 终端新功能不能直接套到 App
+2026 年 12 月 14 日发布记录宣布在符合条件的账号中逐步合并 Chat 和 Work 的体验。**Codex 仍保留独立入口。** 旧截图里并排的 Chat、Work 和 Codex 三个入口不再适合作为所有人必须看到的布局。不同套餐、企业开关和批次会影响显示。
 
-| 官方近期说明 | 明确适用范围 | Windows App 应怎样处理 |
+### 1.1 四个版本各查各的
+
+| 对象 | 本轮读到的版本 | 用来回答的问题 |
 |---|---|---|
-| 多侧聊标签、`tui_workspace` | CLI 的可选终端工作区 | App 自己的侧聊/布局按 App 功能核对 |
-| Collapse turn details | CLI 全屏 transcript | 不把 TUI 配置当成 App 设置 |
-| 新 Cloud 连接：图片、模型/effort、归档恢复 | 0.169 明确列出 macOS/Linux CLI opt-in | 不据此宣称 Windows CLI 已具备同一连接入口 |
-| Sessions → Model providers | 0.168–0.169 终端 Provider 管理 | App 中仍要核对当前线程、账号与实际 Provider |
+| Windows 应用包 | `OpenAI.Codex 26.1215.9514.0` | 系统当前登记了哪一版桌面应用 |
+| PowerShell 当前 CLI | `codex-cli 0.177.4` | 终端直接输入 `codex` 会走哪一版 |
+| npm 稳定 CLI | `0.180.0` | 官方已经发布到哪个版本 |
+| VS Code 官方扩展 | `openai.chatgpt 26.51218.51550` | Marketplace 与本机较新安装包的版本，活动窗口仍需另查 |
 
-桌面端原有 Local、Worktree、Git/Review、Browser、Computer Use、Scheduled tasks 和 Remote 的用法保留在后文。历史功能时间表注明了原发布日；当前账号、组织策略和安装渠道会影响实际可见入口。官方文档站本轮访问受限，本次不把未重新获取的 App 更新说明写成已验证新功能。
+这些结果来自安装包和发布资料。下文的工作流用于操作时对照，按钮名称与入口顺序以正在运行的版本为准。
 
-依据：[0.168.0 发布说明](https://github.com/openai/codex/releases/tag/rust-v0.168.0)、[0.169.0 发布说明](https://github.com/openai/codex/releases/tag/rust-v0.169.0)和本机包信息。
+## 2. Windows 安装、启动与更新
 
-
----
-
-## 1. 先讲结论：Codex 已经是 ChatGPT 桌面工作区的一部分
-
-CLI、IDE 扩展和 ChatGPT desktop app 中的 Codex 复用模型、规则、审批、沙箱、MCP、skills 与部分本地状态，但它们不是三个完全相同的壳。桌面端除了写代码，还把 Chat、Work、Codex、文件产物、浏览器、桌面应用和远程设备放进同一个工作区。
-
-桌面 App 更适合承担：
-
-1. 同时管理多个项目和长线程
-2. 给一个项目挂载多个相关文件夹，并明确 primary folder
-3. 用 Worktree 隔离并行任务
-4. 直接编辑 Markdown / code，并通过 annotations 定点反馈
-5. 在 Review pane 和 PR Chat 里检查改动、patch 与 GitHub PR 反馈
-6. 在内置终端、Git、Browser 和 Computer Use 之间闭环验证
-7. 用 Voice 启动、检查或 steer 其他线程
-8. 把重复任务交给 Scheduled tasks，把长任务交给 Goals
-9. 通过 Remote 从手机或另一台受支持设备继续工作
-10. 管理 plugins、skills、MCP、connectors 和可复用工作流
-
-CLI 仍然更适合透明排错、脚本化执行、CI 和精确检查配置来源。两者应该互补，而不是互相替代。
-
----
-
-## 1.1 2026-11-17 三端版本与职责矩阵
-
-| 入口 | 当前可核对版本/身份 | 适合做什么 | 版本边界 |
-|---|---|---|---|
-| CLI | 本机及 npm 稳定版均为 `0.169.0` | 脚本、CI、透明排错、精确权限和配置 | npm 升级不会自动更新 Windows Store App |
-| VS Code 扩展 | 扩展 ID `openai.chatgpt`；`26.51021.22027` 为 10 月 28 日历史值 | 读取 opened/selected context、侧边栏对话、编辑/预览、Cloud 委派 | 扩展版本与 CLI/App 分开发布；登录和 Cloud 受账号/工作区控制 |
-| ChatGPT desktop app | 本机 `OpenAI.Codex 26.1111.2228.0` | 多文件夹、Local/Worktree/Cloud、Git/Review、Browser、Computer Use、Scheduled tasks | Windows/macOS 功能和 rollout 可能不同 |
-
-这个矩阵用于排错时先定位入口：CLI 命令缺失查 CLI，扩展侧边栏或 Cloud 任务查 Marketplace 扩展，项目/工作树/桌面操作查 App。不要因为三个入口都叫 Codex 就假设它们的版本号、登录态和功能开关相同。
-
-## 2. 怎么确认 App 版本和更新入口
-
-### 2.1 Windows 查看安装包版本
+### 2.1 先查安装包和命令
 
 ```powershell
 Get-AppxPackage -Name OpenAI.Codex |
-  Select-Object Name, Version, InstallLocation
+  Select-Object Name, Version, Architecture
+Get-Command codex -All | Select-Object Source
+codex --version
+codex app --help
 ```
 
-本机当前结果是：
+Store 包查询为空时先检查 Windows 当前用户和安装渠道。若使用企业托管版本，联系管理员核对批准的构建与 MDM 分发状态。不要把 Chromium 运行时文件版本和桌面产品版本放在同一列比较。
 
-```text
-Name: OpenAI.Codex
-Version: 26.1111.2228.0
-```
+### 2.2 打开项目或接着对话
 
-不要把 `ChatGPT.exe` 显示的 Chromium 文件版本当成桌面产品版本。Windows Store 包的 `Version` 才适合记录本机安装基线；CLI 则单独记录 `codex --version`，两者不要合并成一个“Codex 版本”。
-
-### 2.2 从终端打开 App
-
-当前 CLI 提供正式入口：
+以下命令用于实际启动应用。当前版本在没有安装 App 时可能打开安装流程。只查语法请用上面的帮助。
 
 ```powershell
 codex app .
-codex app C:\path\to\project
+codex app 'C:\Projects\example-blog'
 ```
 
-第一条打开当前目录，第二条打开指定工作区。没有安装桌面 App 时，该命令会进入安装流程。
+第一条传入当前目录，第二条传入指定工作区。希望延续当前 CLI 对话时，先检查支持的 Windows 或 macOS 终端里有没有 `/app`。仅打开同名项目，不能推断聊天已经接续。
 
-### 2.3 App 内的更新资料入口
+### 2.3 更新后最值得核对什么
 
-当前 Windows App 的 Help 菜单提供：
+1. 查看应用内的版本、更新说明和系统商店可用更新。优先按原安装渠道更新。企业设备还要确认组织允许的版本。
+2. 回到之前的项目，确认选择了相同账号和工作区，检查本地文件是否仍在原位置。
+3. 取一个没有敏感资料的项目做只读对照，记录执行系统、Git 根目录、当前提交和可见工具。
+4. 只有一个入口异常时，先核对它自己的版本与后台连接。`codex update` 面向 CLI 和相应的托管后台，不能替代桌面商店更新，重启还可能中断会话。
 
-1. Documentation
-2. What's New
-3. Troubleshooting
-4. System Status
-5. Send Feedback
+### 2.4 macOS 用户也要检查处理器架构
 
-What's New 指向官方 Codex Changelog。每次 App 大版本变化，优先查看这里，不要只根据界面截图猜功能是否被删除。
+OpenAI 在 2026 年 12 月 18 日公告，将于 **2027 年 1 月 15 日**结束对 Intel Mac 上 ChatGPT 桌面应用、Codex CLI（含 `codex exec`）和 Codex IDE 扩展的官方支持。公告说明不会主动禁用已有安装。Apple Silicon 机器误装 Intel 版本的，可在同一台机器改装原生构建。该时间点与 Windows 支持无关。
 
-Windows 安装包仍保留 `OpenAI.Codex` 这个包身份，不能据此判断它还是一款与 ChatGPT 分离的产品。当前实际产品名和官方文档入口都已经统一到 ChatGPT desktop app。
+## 3. Local、Worktree、Cloud 和 Remote 一次分清
 
-### 2.4 近期桌面版更新主线
+| 方式 | 文件实际在哪里 | 电脑休眠后 | 启动前核对 |
+|---|---|---|---|
+| Local | 当前主机上的原项目目录 | 依赖这台机器的执行通常会受影响 | 已有差异、分支、工具链、文件权限 |
+| 本机 Worktree | 同一 Git 仓库的另一工作目录 | 仍依赖本机 | 起始提交、工作树路径、依赖与配置 |
+| Codex Cloud | OpenAI 托管的计算机和已发布的云环境 | 云任务可以继续 | Cloud 权限、代码来源、环境、网络和凭据 |
+| Remote Control | 被控制的目标主机 | 目标主机休眠、断线或权限失效会影响访问 | 目标设备、登录工作区、发现与控制授权 |
+| SSH 开发环境 | 项目所在远程主机 | 取决于远端任务、连接方式和会话存续 | 远端路径、用户身份、依赖与权限 |
 
-| 日期 / 版本 | 对日常使用影响最大的变化 |
-|---|---|
-| 2026-07-23 / `26.715` | GPT-Live 驱动的 ChatGPT Voice；本地项目支持多文件夹和 primary folder |
-| 2026-07-09 / `26.707` | Codex 并入 ChatGPT desktop app；直接编辑 Markdown / code、annotations、PR Chat；插件管理移入 Settings |
-| 2026-06-25 | Codex Remote 达到 GA，移动端与 Mac/Windows host 改为一对一 QR 配对 |
-| 2026-06-18 / `26.616` | macOS Record & Replay；自动化历史批量处理；本地与远程 host 的 thread handoff |
-| 2026-06-11 / `26.609` | Browser Developer mode、App 内 `/init`、Windows Computer Use 的 per-app access control |
-| 2026-05-29 / `26.527` | Computer Use 和 Remote control 正式支持 Windows；后台线程和 subagent 可见性增强 |
-| 2026-05-21 / `26.519` | Goal mode 结束 experimental，App / IDE / CLI 均可用 |
-| 2026-08-11 | Linux 桌面预览；可从 Claude Code、Claude Cowork 和 Cursor 导入 instructions、settings、skills、plugins、projects 与近期工作 |
-| 2026-08-19 | Codex cloud 增加 GitLab Beta，可从 Issue / Merge Request 启动任务并请求 MR review |
-| 2026-08-25 | 内置 Browser 增加 Site tools（WebMCP）；Chrome 扩展扩展到 Edge、Brave、Opera、Vivaldi |
-| 2026-08-25 | Scheduled tasks 支持 Gmail、Slack、GitHub 事件触发，但事件触发和时间计划不能叠加 |
-| 2026-09-11 / `26.908` | Windows 支持 Appshots，可把前台应用窗口截图与可用文本送入 ChatGPT/Codex 上下文 |
+**判断题。** “想合上笔记本，让测试继续运行”需要能独立运行的执行环境。手机能看见你电脑上的 Codex，并不能让休眠中的电脑继续跑构建。符合条件又能把仓库交给托管环境时，可以用 Cloud。必须使用内网 Windows 软件时，要让获准的 Windows 主机保持可用。
 
-这张表只记录改变工作流的节点，不逐条抄录修复项。版本细节仍以 Changelog 为准。
+### 3.1 多文件夹项目
 
-### 2.5 这些新增能力怎么快速熟悉
+如果客户端提供 Edit project 或主目录选择，可以把相关目录放进同一个项目视图。先选主目录，再检查 Git 和规则发现落在哪儿。额外目录可作为上下文来源，访问范围由权限控制。不要默认它会把两个仓库合成一个提交，也不要假设次目录里的配置覆盖所有任务。
 
-1. **先做 Browser / Site tools 小任务**：在内置 Browser 打开支持 WebMCP 的站点，先让 Codex 读取结构化工具，再做一个不会产生外部副作用的查询或草稿动作。Site tools 目前要求支持的模型与桌面版本，Enterprise/Edu 工作区和 Luna 不一定可用。
-2. **再做事件触发任务**：用 GitHub PR 评论或 Slack 测试频道触发一个“汇总并生成草稿”的任务，验证连接器授权、触发条件和通知链路；不要一上来绑定发布、删除或改权限操作。
-3. **最后试 Cloud / GitLab**：先连接一个低风险仓库，确认 Cloud environment、分支、权限和 MR diff 能完整加载，再把 review 自动化接入正式项目。
-4. **Windows 开发者试 Appshots**：按官方快捷键抓取当前前台窗口，让 Codex 结合截图和窗口文本定位 UI 问题；涉及敏感窗口前先确认截图接收方和线程。
+- **同一仓库下的 `frontend` 和 `backend`**，优先打开仓库根。两端分别看自己的 `package.json`、锁文件和测试命令。
+- **两个独立仓库**，逐个查根路径、远端、分支和待提交文件，分别交付，约定接口兼容次序。
+- **文档在另一个目录**，先说明只读范围。不要为读一份文档把整个家目录设成可写。
 
----
+### 3.2 在当前目录工作
 
-## 3. 项目文件夹、Local、Worktree、Cloud 怎么选
-
-### 3.1 多文件夹项目和 primary folder
-
-从 `26.715` 起，一个本地项目可以加入多个相关文件夹。在项目菜单里选择 Edit project，可以添加目录并指定 primary folder。
-
-必须记住这条边界：
-
-1. 新 chat 默认从 primary folder 建立工作上下文
-2. Git 操作以 primary folder 为主
-3. `AGENTS.md`、skills、`config.toml` 的自动发现以 primary folder 为根
-4. secondary folders 可以用于文件搜索、读取和编辑
-5. secondary folder 不会自动覆盖 primary folder 的 Git 和配置根
-
-例如前端、后端是两个相邻仓库时，不要因为它们都被加入项目，就默认一条 Git 提交能同时覆盖两边。先明确哪个目录是 primary，再分别检查每个仓库状态。
-
-### 3.2 Local
-
-Local 直接在当前项目目录工作。
-
-适合：
-
-1. 小范围修改
-2. 当前分支上的连续任务
-3. 需要直接复用已经安装好的依赖和本地服务
-4. 你明确知道当前工作树状态
-
-风险：当前目录已有未提交修改时，新任务会和现有工作混在一起。开始前先看 Git 状态和 App 的 diff。
-
-### 3.3 Worktree
-
-Worktree 为任务创建隔离工作目录，同一个仓库可以并行处理多个任务。
-
-适合：
-
-1. 同时修两个互不相关的问题
-2. 让长任务后台运行，同时保留主目录继续开发
-3. 比较两种实现方案
-4. 避免任务直接污染当前工作树
-
-必须记住：
-
-1. 仅 Git 项目可用
-2. 新 worktree 可能从 detached HEAD 开始
-3. 同一分支不能同时被多个 checkout 检出
-4. 每个 worktree 有自己的依赖、构建产物和未提交状态
-5. 任务结束后要确认分支、提交和清理策略
-6. `.worktreeinclude` 可以把明确列出的 ignored setup 文件复制到 App 管理的 worktree，但不要滥用它复制大量敏感文件
-
-App 默认保留最近 15 个 Codex-managed worktrees；设置里可以修改数量或关闭自动清理。归档 chat 会触发对应 managed worktree 的清理，但 App 会先保存快照以便后续恢复。
-
-### 3.4 Cloud
-
-Cloud 把任务交给远端环境执行。
-
-适合：
-
-1. 本地不想长期占用资源的任务
-2. 可以独立描述输入和完成条件的长任务
-3. 需要并行委派的检查或实现
-
-云端任务是否可用取决于登录方式、账号权限、环境配置和组织策略。API key 登录不等于自动拥有 ChatGPT、Cloud、连接器或插件目录权限。
-
-### 3.5 Handoff
-
-官方当前明确记录了两类 Handoff：在同一仓库的 Local 与 App-managed Worktree 之间迁移，以及在匹配 Git 项目的本地与远程 host 之间迁移。Cloud 是单独的委派目标，不要把所有环境切换都笼统叫作 Handoff。
-
-迁移前先确认：
-
-1. 当前改动有没有保存或提交
-2. 目标环境能否访问同一仓库和依赖
-3. 环境变量、密钥和 MCP 是否在目标环境可用
-4. 当前任务依赖的本地服务能否在目标环境重建
-
----
-
-## 4. Local environments：把准备动作写成项目能力
-
-Local environments 适合定义新 worktree 或新任务需要的准备动作，例如：
+适合需要直接使用本机未提交修改、现有依赖、运行中的服务和本地数据库的情况。先让 Codex 只读回答下面的问题。
 
 ```text
-npm install
-npm run build
-npm run test
+请报告自己实际使用的操作系统、shell、当前目录、Git 工作树根、分支、
+当前提交和已有差异。指出代码入口与测试脚本，不要读取私人凭据或修改文件。
 ```
 
-也可以定义常用 Action：
+把回答与本机终端对照。若目录不同，先解决目标选择再让它写。
 
-1. Run
-2. Test
-3. Lint
-4. Build
-5. 启动本地服务
+### 3.3 在独立工作树开第二个任务
 
-工程上要注意：
-
-1. setup 脚本应可重复执行
-2. 不要在脚本里硬编码真实密钥
-3. Windows、macOS、Linux 可以分别维护命令
-4. 安装依赖前先确认 lockfile 和包管理器
-5. 耗时很长的准备动作要让使用者能看懂进度和失败位置
-
-配置保存在项目根目录的 `.codex` 文件夹中，可以随仓库共享。Monorepo 或多文件夹项目里，必须打开真正包含这份 `.codex` 的项目根；否则 App 不会自动找到团队共享的 environment。Actions 会出现在顶部工具区，并在 integrated terminal 中运行；setup scripts 则在创建 worktree 时自动执行。
-
----
-
-## 5. 直接编辑、Built-in Git、PR Chat、Review 和终端
-
-### 5.1 直接编辑 Markdown / code 和 annotations
-
-从 `26.707` 起，App 可以直接编辑 Markdown 和代码产物。选中文本后，可以要求 Codex 只修改选中内容；inline annotations 则适合把反馈钉在具体文本、diff 行或页面区域上。
-
-这种方式适合小范围修订、文档润色和精确 review。涉及跨文件重构时仍应回到 chat 明确整体目标、影响范围和验证命令，不要把许多零散 annotation 当成完整需求。
-
-### 5.2 Built-in Git
-
-桌面 App 可以把改动检查、暂存、撤销、提交和后续 Git 操作放进同一工作区。
-
-推荐顺序：
-
-1. 先看文件列表
-2. 再看每个文件的 diff
-3. 确认没有覆盖用户已有改动
-4. 运行测试或构建
-5. 再 stage、commit、push
-
-不要因为 App 有 Git 按钮，就跳过分支和工作树判断。
-
-### 5.3 Review pane 与 PR Chat
-
-Review pane 适合：
-
-1. 检查当前任务产生的 diff
-2. 承接代码审查结果
-3. 查看 PR 上下文和 reviewer feedback
-4. 边看问题边让 Codex 修改
-5. 在 staged、unstaged、commit、branch 和 last turn 之间切换审查范围
-
-Review 不等于验证完成。代码看起来合理之后，仍要运行项目要求的 build、test、lint 或真实页面检查。
-
-`/review` 可以审查相对基准分支的改动或当前未提交改动，并按优先级给出 findings，不会主动改写工作树。PR Chat 则面向 GitHub pull request：可以围绕 PR 上下文提问、发送 inline review feedback、查看 proposed patch，并编辑、接受或拒绝。要完整加载 PR 上下文，先安装 GitHub CLI 并执行：
+Git worktree 为同一仓库提供不同的工作目录与暂存区，仍共享对象和部分仓库状态。适合并行实现或在干净基线上验证旧问题。创建时确认所选提交、分支、是否带入原目录改动以及 setup 脚本。
 
 ```powershell
-gh auth login
+git worktree list
+git rev-parse --show-toplevel
+git rev-parse --short HEAD
+git branch --show-current
+git status --short --branch
 ```
 
-PR 分支打开正确、`gh` 已认证、GitHub 权限有效，这三项缺一时，侧栏或 Review pane 都可能看不到完整 PR 信息。
+新工作树若处于 detached HEAD，先决定如何保留结果，再做清理。源目录的未跟踪文件、被忽略的依赖、认证文件或本地环境变量不会因 Git 提交自动齐备。部分客户端提供 `.worktreeinclude` 或类似准备机制，只列确有必要的可复制内容，勿通配复制密钥和运行数据。
 
-### 5.4 Integrated terminal
+旧版记录里的自动清理数量和归档后快照保留方式不应视为备份承诺。关闭、归档或清理任务前，先确认变更已进入预期分支、可靠补丁或其他可恢复材料，再核对原目录和新目录的状态。
 
-内置终端解决的是“不要为了执行一个命令反复切窗口”。Windows 常见 shell 包括 PowerShell、CMD、Git Bash 和 WSL。
+### 3.4 将任务交给 Cloud
 
-终端和 Agent 环境不一定天然相同，排错时确认：
+根据当前 Codex 帮助页，Codex 本身覆盖包括 Free、Go 在内的 ChatGPT 计划。**Cloud 不包含在 Free 和 Go 中**。Cloud 面向符合条件的 Plus、各 Pro 档、Business、Enterprise、Healthcare 与教育账号，仍需满足上线批次和工作区策略。
 
-1. 当前目录是否一致
-2. PATH 是否一致
-3. Node、Git、Python 等版本是否一致
-4. 环境变量是否在 App 进程启动后才修改
-5. Agent 是 Windows-native 还是 WSL
+1. 在桌面或网页准备并发布云环境。检查仓库权限、默认分支、安装脚本、锁文件、网络访问和任务确实需要的配置。
+2. 选择一项没有生产副作用的任务，例如在测试环境复现已知失败。确认目标提交，必要时明确携带哪些本地变更。
+3. 可从支持的桌面、网页或移动端启动与继续任务。运行后检查实际提交、日志与测试输出。
+4. 取回差异并在目标工作树复测。CI 环境、云环境和个人 Windows 机器可能缺少彼此的工具链。
+5. 云端结果审核通过后，按项目授权决定是否合并、提交或发起 PR。不要把云任务完成理解为生产已经更新。
 
----
+企业工作区的 Cloud 访问可以和本地 Codex 分开控制。尚未启用的 Enterprise 工作区默认关闭 Cloud。创建或编辑工作区共享环境还需 Manage workspace environments 权限。Guest、K–12 和 Enterprise 仅查看席位不能创建云环境。遇到缺少入口，先查角色再重装应用。
 
-## 6. Browser、Chrome extension、Developer mode 和 Computer Use
+### 3.5 在执行环境之间交接
 
-这几项都能“操作页面”，但上下文和权限边界不同。
+如果当前客户端提供 Handoff，先确认源和目标确实是匹配的 Git 项目。常见场景包括将本机改动移入独立工作树，或把同一项目交给已连接的远程主机。具体能否带入未提交文件以确认页为准。无对应入口时，可用已审阅的分支、提交或补丁交接。
 
-| 能力 | 主要用途 | 边界 |
+交接前后都检查仓库根、当前提交、分支、未跟踪文件、目标端依赖、环境变量和授权。不要只交接聊天摘要。目标主机完全可能理解要做什么，却没有对应文件。
+
+## 4. Windows 原生和 WSL，应按项目选
+
+| 条件 | 优先考虑 | 原因 |
 |---|---|---|
-| Built-in Browser | App 内预览本地页面、公开网站或需要登录的页面 | 使用独立 browser profile，不自动继承日常浏览器标签和 session |
-| Chrome extension | 在已有 Chrome tab 和常用 Chrome profile 中工作 | 能接触已登录网站，要按真实账号操作审查风险 |
-| Developer mode | 用受控 CDP 检查 Console、Network、DOM、样式、runtime 和性能 | Full CDP 需显式批准，也可能被组织策略禁用 |
-| Computer Use | 通过看、点、输操作 macOS / Windows 桌面 App | 只操作获准 App；Windows 占用当前前台桌面 |
+| 代码在 Windows 盘，依赖 PowerShell、Visual Studio 或 Windows SDK | Windows 原生 | 路径、SDK 和本地服务一致 |
+| 代码在 Linux 家目录，依赖 Bash、Linux 包、容器工具 | WSL 2 | 减少跨系统路径和执行权限问题 |
+| 多个 WSL 发行版共存 | 明确选择项目所在发行版 | 每个发行版有自己的用户、工具链、依赖和配置 |
+| 既要操作 Windows 应用又要构建 Linux 服务 | 分开说明两个任务的执行端 | 桌面控制权限和 Linux 命令权限分别核实 |
 
-Built-in Browser 可以直接登录，但它使用与日常浏览器分离的 profile；如果任务必须复用现有 Chrome 登录态和标签页，改用 Chrome extension。Browser 对网站有 allow / block 控制，提交信息、购买、改权限和删数据等敏感动作仍需确认；当前也不能自动化 built-in Browser 的文件上传。
+### 4.1 分别查两套环境
 
-Developer mode 在 Settings > Browser 中启用 full CDP access。它适合抓 performance trace、查看 Network / Console、检查 DOM 和运行时状态，不应为了普通页面截图默认开启。
-
-Computer Use 已在支持地区正式支持 macOS 和 Windows，不再是“仅 macOS”或“Windows 等待支持”。但两端运行方式不同：
-
-1. Windows 在 active desktop 前台运行，会移动指针和键盘，不能在同一个 Windows session 后台静默操作
-2. Windows 可在设置中管理 per-app access control 和 Always-allowed apps
-3. macOS 需要 Screen Recording 与 Accessibility 权限，并可在明确启用后使用 locked use
-4. 文件读写和 shell 命令继续受 sandbox / approval 控制，桌面 App 内操作还要经过 Computer Use 的 App 授权
-5. Computer Use 不能自动化终端 App、ChatGPT 自身，也不能代替用户批准系统安全权限或管理员认证
-
-如果目标系统有专用 plugin、connector 或 MCP 工具，优先使用结构化接口；只有任务依赖 GUI 可见状态时才使用 Computer Use。
-
-页面验证建议：
-
-1. 先启动当前项目
-2. 只打开本次问题相关页面、route 和状态
-3. 优先用 annotations 标出具体元素
-4. 必须时才打开 Developer mode 检查 Console、Network 或性能
-5. 修改后回到 Review pane 检查磁盘改动
-6. 涉及真实账号、支付、发布或删除操作时逐项确认
-
----
-
-## 7. Scheduled tasks：适合重复工作，不适合模糊愿望
-
-官方当前统一使用 Scheduled tasks。它有两种主要形态：
-
-1. standalone scheduled task：每次运行创建独立 chat，结果进入 Scheduled inbox
-2. schedule inside a chat：定时回到原 chat，继续使用现有上下文
-
-适合：
-
-1. 定时检查最近代码变化
-2. 周期性生成维护摘要
-3. 重复运行只读审查
-4. 定期检查依赖、测试或服务状态
-
-创建自动化前必须写清：
-
-1. 触发时间
-2. 工作目录
-3. 输入数据
-4. 允许执行的动作
-5. 成功标准
-6. 失败后的处理方式
-
-Git 项目可以明确选择直接在 local project 或独立 worktree 后台运行；非 Git 项目直接使用项目目录。需要本地文件时，电脑必须开机、项目仍在磁盘上且 ChatGPT desktop app 保持运行。系统休眠、网络中断、登录过期和本地依赖异常都会影响执行。
-
-Scheduled tasks 无人值守运行，并使用默认 sandbox 设置。组织允许时会使用 `approval_policy = "never"`；若管理员要求禁止该策略，则回退到所选 permission mode 的审批行为。创建计划前先手工运行一次 prompt，确认模型、工具、skill 和输出都符合预期。
-
-不要把高风险发布、批量删除、生产数据库修改直接做成无人值守自动化。
-
----
-
-## 8. Plugins、Skills、MCP 和 Apps 怎么分
-
-### 8.1 Plugin
-
-Plugin 是可安装能力包，可以包含 skills、connectors、MCP servers、browser extensions、hooks 和 scheduled task templates。ChatGPT Work 与 Codex 使用统一的公开 plugin directory；桌面端的管理入口在 Settings / Plugins 一带，具体位置会随版本调整。
-
-公开目录通常分为 OpenAI、workspace 和 Personal 等来源。安装或卸载后先核对当前可用目录；CLI 已支持刷新部分插件能力，App 若提示重开或能力未刷新，再新开 chat/session。通过 API key 登录时可以使用部分 OpenAI-curated plugins，但依赖不受支持 OAuth 流程的插件可能不可用。
-
-当前 CLI 可用：
+Windows PowerShell 中执行以下命令。
 
 ```powershell
-codex plugin list
-codex plugin marketplace --help
+wsl.exe --list --verbose
+Get-Location
+Get-Command git, node, npm, codex | Select-Object Name, Source
+git rev-parse --show-toplevel
+git rev-parse --short HEAD
 ```
 
-### 8.2 Skill
+在真正运行任务的 WSL 终端中对照以下结果。
 
-Skill 是可复用工作流说明，适合把固定任务步骤、参考资料和脚本组织起来。
-
-### 8.3 MCP
-
-MCP 连接实时工具和外部数据源。
-
-```powershell
-codex mcp list
-codex mcp get <name>
+```bash
+pwd
+uname -s
+command -v git node npm codex
+git rev-parse --show-toplevel
+git rev-parse --short HEAD
+printf '%s\n' "${CODEX_HOME:-$HOME/.codex}"
 ```
 
-### 8.4 App / Connector
+App 的集成终端和任务执行端可以不同。看到 PowerShell 提示符时，仍需让目标任务自己报告 cwd 和 Git 根。Windows 盘映射到 `/mnt/c` 不代表两端共用 `node_modules`、`~/.codex` 或系统凭据库。出现原生依赖错误时，先确认实际运行环境和锁文件，不直接互拷两套依赖。
 
-App 或 Connector 通常负责授权访问 GitHub、Google Drive、Gmail、Slack 等私有数据。它和普通网页搜索不是同一类能力；外部服务仍使用自己的身份认证、访问控制、条款和数据策略。
+### 4.2 新版 VS Code 的 WSL 入口
 
-排障顺序：
+本文核对的 `openai.chatgpt 26.51218.51550` 已把 `chatgpt.runCodexInWindowsSubsystemForLinux` 标为 Deprecated。需要在 WSL 工作，使用 Microsoft WSL 扩展在所需发行版中重新打开项目文件夹。旧选项关闭可返回 Windows，修改它会重载窗口。桌面应用有自己的 WSL 发行版选择，不能靠 VS Code 的一个设置统一三端。
 
-1. 插件是否安装并启用
-2. 插件带来的 skill 是否可见
-3. MCP 服务是否启动成功
-4. 连接器是否完成账号授权
-5. 工作区或组织策略是否禁止该能力
-6. 是否需要重启 App 或新开线程
+### 4.3 哪个权限在阻止操作
 
-### 8.5 Record & Replay
+`[windows] sandbox` 指 Windows 沙箱实现，任务的读写范围看 `sandbox_mode` 或命名权限。能在终端写项目文件，不表示能点击另一个桌面程序。再区分 `approval_policy` 和 `approvals_reviewer`。符合条件时 App 输入区审批菜单可选 **Approve for me**，由独立审核器检查部分需要审批的动作。组织限制和其他确认仍可能存在。
 
-Record & Replay 可以把一次实际演示转成 reusable skill，适合“步骤稳定但文字描述麻烦”的桌面流程。它当前只支持 macOS，初始范围排除 EEA、英国和瑞士，而且必须启用 Computer Use；Windows 用户不要因为桌面版已有 Computer Use，就默认也能录制生成 skill。
+## 5. 把环境准备和日常动作分开
 
-如果工作流需要团队分发、多项 skills、connectors、MCP 或安装元数据，应把结果整理成正式 plugin，而不是只保留个人录制产物。
+Local environments 可以把新工作树初始化与手动执行的动作分开。维护已有项目时，先审阅仓库内的环境配置，确认客户端识别的是实际根目录。安装依赖可能执行第三方生命周期脚本，先核对锁文件、包管理器和仓库可信度。
 
----
+以独立前后端的博客为例，可把下面的动作写进团队说明，再按客户端支持情况配置为本地动作。
 
-## 9. 多 Agent、Goals、Memories 和 Hooks
+| 动作 | 在仓库根目录运行 | 说明 |
+|---|---|---|
+| 查可用脚本 | `npm --prefix frontend run`、`npm --prefix backend run` | 先确认项目真实支持的命令 |
+| 前端编译 | `npm --prefix frontend run build` | 验证编译与构建，不替代页面验收 |
+| 后端测试 | `npm --prefix backend run test` | 先确认测试数据库和外部依赖隔离 |
+| 核对工作区 | `git status --short --branch` | 识别测试或构建产生的额外文件 |
 
-多 Agent、Goals 和 Hooks 已经进入稳定工作流；Memories 是否开启仍受账号、地区、工作区和管理员设置影响。
+新目录有锁文件且确实需要初始化时，再考虑对相应子项目运行 `npm ci`。它会重建对应依赖目录，不适合每次切换任务都自动运行。两个工作树即使代码目录隔离，仍可能争用同一端口、数据库和上传目录。给每个任务选独立的测试资源。
 
-### 9.1 多 Agent
+## 6. 编辑、Review、Git 与 PR
 
-适合把真正独立的任务并行处理，例如：
+### 6.1 点选文本和标注的适用范围
 
-1. 一个 Agent 查前端
-2. 一个 Agent 查后端
-3. 一个 Agent 查测试和发布风险
-4. 主 Agent 最后统一结论
+在支持直接编辑的 Markdown、代码或差异视图中，选中一小段并写出预期、不能改的含义和检查方法。跨文件行为改动则回到线程交代影响范围，避免多条独立标注彼此冲突。
 
-不要把强依赖、会修改同一文件的任务强行并行，否则冲突成本可能高于收益。
-
-桌面版 `26.707` 进一步改善了 task 与 subagent activity 的可见性，但“界面能看见并行活动”不代表共享文件改动自动没有冲突。需要隔离代码时仍应配合 Worktree。
-
-### 9.2 Goals
-
-Goal mode 从 `26.519` 起不再是 experimental，并已覆盖 App、IDE extension 和 CLI。它适合给长线程一个持续目标，让 Codex 在数小时甚至更久的任务里持续追踪最终结果、阻塞状态和恢复条件。
-
-### 9.3 Memories
-
-Memories 可以记住偏好、重复工作流、技术栈和仓库习惯。它适合个人长期偏好，不适合替代团队可审查的项目规范；显式 prompt、项目 `AGENTS.md` 和当前任务要求优先级更高。EEA、英国和瑞士初始默认关闭，其他地区也可能因组织策略不可用。
-
-### 9.4 Hooks
-
-Hooks 适合机械执行生命周期规则，例如工具调用前检查、命令后记录或文件编辑后的验证。涉及项目规则时，仍应把人能读懂的要求写进 `AGENTS.md`。
-
----
-
-## 10. ChatGPT Voice：用语音协调工作，不只是语音输入
-
-桌面版 `26.715` 加入 GPT-Live 驱动的 ChatGPT Voice，可用于 Chat、Work 和 Codex。它与 dictation 不同：dictation 只是把语音转成待发送文字，Voice 是持续对话模式。
-
-Voice 可以：
-
-1. 从空 chat 或 task 开始语音会话
-2. 讨论需求并启动新的 Codex 任务
-3. 检查现有线程的进度和阻塞
-4. 给其他线程发送 follow-up，实时改变任务方向
-5. 把并行线程的进度、阻塞和结果带回当前语音对话
-
-旧版资料记录 Voice 面向 Plus、Pro、Business、Edu 和 Enterprise 桌面版，并可通过配对后的 iOS Remote 使用；本次未逐项核实套餐资格，当前是否开放应以账号与 workspace settings 为准。任务权限不会因为改用语音而放宽，Voice 启动的 Codex 任务仍消耗对应 Codex 用量。
-
----
-
-## 11. Windows-native 与 WSL 怎么选
-
-### 11.1 优先 Windows-native 的情况
-
-1. 仓库位于 `C:\` 文件系统
-2. 工具链主要使用 PowerShell、Visual Studio、Windows SDK
-3. 本地服务和数据库运行在 Windows
-4. 需要使用原生 Windows 沙箱和桌面应用
-
-### 11.2 优先 WSL 的情况
-
-1. 仓库主要位于 WSL2 文件系统
-2. 项目依赖 Linux shell、容器或系统包
-3. 团队开发和生产环境都是 Linux
-4. Windows 与 Linux 路径差异已经成为主要问题
-
-### 11.3 最常见的不同步来源
-
-1. Windows 和 WSL 不是同一个 `~/.codex`
-2. 两边 `CODEX_HOME` 不一致
-3. Node、Git、Python 和包管理器版本不同
-4. Windows 环境变量没有同步到 WSL
-5. App 在 worktree，CLI 在原始目录
-6. 一边使用 ChatGPT 登录，另一边使用 API key 或第三方 provider
-
-WSL1 已经不应作为当前主线路；需要 Linux 环境时使用 WSL2。
-
-Windows 官方安装命令是：
-
-```powershell
-winget install --id 9PLM9XGG6VKS -s msstore
+```text
+只改选中段落里关于审批默认值的描述。注明 0.176 与 0.180
+适用条件的区别。保留其余段落、标题和原始链接，并核对引用。
 ```
 
-Windows-native agent 默认用 PowerShell 和 native Windows sandbox；切换到 WSL agent 后必须重启 App。Agent 与 integrated terminal 可以独立选择，所以排错时不要只看终端提示符，还要确认实际 Agent mode。
+### 6.2 提交前切到正确的审阅范围
 
----
+| 查看对象 | Git 对照命令 | 最容易漏掉 |
+|---|---|---|
+| 工作区未暂存内容 | `git diff` | 已暂存差异、未跟踪文件 |
+| 准备提交的内容 | `git diff --cached` | 尚未暂存的测试或修复 |
+| 文件状态 | `git status --short` | 单看文件名无法知道改动意图 |
+| 与基准分支比较 | `git diff main...HEAD` | 仅比较提交历史，未提交变更需另查 |
+| 最近一次提交 | `git show --stat HEAD` | 统计不能代替逐行审查 |
 
-## 12. App 登录和 CLI 登录为什么会表现不同
+App 若提供 Last turn，只能用它辅助定位最近一轮。真正提交前看全部暂存区、目标分支和实际差异。`/review` 或审查面板适合提出问题，仍需自己确认触发条件并运行测试。
 
-常见认证来源包括：
+### 6.3 PR Chat
 
-1. ChatGPT 登录
-2. OpenAI API key
-3. 第三方 provider
-4. 系统凭据库或 `auth.json`
-5. App / Connector 单独授权
+在支持 GitHub PR 上下文的入口，先确认仓库、PR 号、源分支和基准分支。依赖 GitHub CLI 的流程可用 `gh auth status` 核对状态，不复制凭据内容。已连接应用或组织角色也要具备对应仓库权限。把建议补丁、接受修改、发送评论和提交 PR 审核分开处理，发送前确认接收对象和授权。
 
-必须记住：API key 能调用模型，不代表自动拥有 ChatGPT 套餐能力、Cloud tasks、插件目录、连接器或组织工作区权限。
+## 7. 选择看图、浏览器还是桌面控制
 
-出现“CLI 能用，App 某功能不可用”时，不要只检查模型名。还要看：
+| 入口 | 适合做什么 | 权限与验证 |
+|---|---|---|
+| 图片或窗口上下文（Appshots） | 给出某时刻的窗口、布局和可用文本 | 先裁掉敏感区域，只能说明采集时刻的状态 |
+| 内置浏览器 | 在获准范围预览、浏览和标注网页 | 确认当前浏览器身份，不假定继承日常浏览器登录 |
+| 浏览器扩展 | 使用用户选择的已有标签页和上下文 | 真实账号可能已登录，外部动作需单独确认 |
+| Site tools / WebMCP | 使用网站直接提供的结构化操作 | 需要支持的站点、账号和模型，发布说明限定在内置浏览器 |
+| Developer mode | 针对真实交互查看控制台、网络、DOM、样式或性能 | 仅在确有需要并获准时启用，额外调试访问可能受组织限制 |
+| Computer Use | 需要可视界面操作的桌面应用 | 按具体应用授权，留意前台、系统权限与隐私 |
 
-1. App 登录的是哪个账号
-2. 当前组织和工作区
-3. 插件或连接器是否单独授权
-4. App 与 CLI 是否使用同一 `CODEX_HOME`
-5. 当前功能是否按账号灰度开放
+0.180.0 CLI 的 `features list` 里某项显示 stable，无法证明 Windows App 正好有对应按钮。网页版插件、浏览器扩展、网站工具和桌面操作也是不同的授权链。
 
----
+### 7.1 Windows 的实际注意事项
 
-## 13. App 高频工作流
+按前台操作安排 Windows 桌面任务。保持目标会话可用，关闭无关的隐私窗口，避免同时抢用鼠标键盘。先用一个可回退的测试文件确认目标程序与焦点。不把 macOS 的锁屏使用说明套用到 Windows，不把操作系统授权和管理员确认交给自动点击。
 
-### 13.1 修一个普通 bug
+### 7.2 有网页验证授权时怎么做
 
-1. 用 Local 打开项目
-2. 让 Codex 先读取相关模块和项目规则
-3. 明确复现条件和完成标准
-4. 修改后在内置终端运行测试
-5. 在 Review pane 检查 diff
-6. 确认后再提交
+只打开故障相关的页面和状态，用最短步骤复现。优先看已知输入和异常结果，必要时才采集网络或控制台数据。记录最小证据，结束后清理测试资源。若项目规则要求单独授权，不能把“修前端问题”当作浏览器操作许可。
 
-### 13.2 同时处理两个独立任务
+同一段视频也能成为证据。2026 年 12 月 11 日发布记录介绍 GPT-6.3 Astra 的音频与视频理解。符合条件的用户可上传脱敏录屏，让它按时间点描述异常前后的可见变化。音频和视频权限会随入口、模型、工作区变化，输出可能不完整，重要细节应对照原始录制核实。
 
-1. 主目录保留当前开发
-2. 为任务 A 创建 Worktree
-3. 为任务 B 创建另一个 Worktree
-4. 分别验证，不共用未提交状态
-5. 完成后通过分支、提交或 handoff 汇总
-6. 清理不再使用的 worktree
+## 8. 语音、持续任务与日常重复工作
 
-### 13.3 前端页面问题
+**听写、Voice 和上传音频**分别解决输入文字、进行实时对话、分析已有录音。语音下达的任务照常受权限、审批和用量规则控制。适用灵活计费时，连接 Voice 的时间还可能另计。高影响的指令先核对转写内容、目标分支和范围。
 
-1. Local 或 Worktree 修改代码
-2. 使用 Local environment Action 启动服务
-3. 用 Built-in Browser 打开目标页面
-4. 先用 annotations 标问题，必要时开启 Developer mode 看 DOM、Console 和 Network
-5. 回到 Review pane 检查最终改动
+**目标、持续模式和计划任务**也有不同用途。一次大改造用目标列明验收项，GPT-6.3 Astra 支持的持续模式可以给复杂请求更长处理时间。每周汇总等重复工作再考虑 Scheduled tasks，先核对该入口的运行位置、可用触发器、账号和组织权限。
 
-### 13.4 处理 GitHub PR
+| 重复任务需要定义什么 | 低风险例子 |
+|---|---|
+| 输入和时间范围 | 本周项目里已经完成的提交 |
+| 执行环境 | 只读工作树、明确的基准分支和时区 |
+| 允许的操作 | 生成本地草稿，不发送消息、不部署 |
+| 成功条件 | 每项结论都能回到一个提交及验证记录 |
+| 失败处理 | 缺少仓库、登录或权限时记录原因，不猜测结果 |
 
-1. 在 PR 分支打开本地项目或 Worktree
-2. 确认 `gh auth status` 正常
-3. 在 PR Chat 阅读上下文和 reviewer feedback
-4. 只接受需要处理的 patch，拒绝越界修改
-5. 在 Review pane 查看最终 diff 并运行项目验证
-6. 确认后再 commit、push
+需要本地文件的任务仍依赖主机、项目目录和执行服务。事件触发、定时频率和共享能力以所在产品为准。旧文章把 ChatGPT Work 的某些事件触发直接当成所有 Codex 本地任务的能力，这类用法需要逐个核对。
 
-### 13.5 重复维护任务
+## 9. 插件、技能、MCP 和连接器排查
 
-1. 先手工跑通一次
-2. 把工作目录、命令、成功标准写清
-3. 再创建 Scheduled task
-4. 初期保留人工检查
-5. 确认稳定后再降低人工介入
+安装目录里出现一个插件，未必代表所有组件已经可以调用。先查安装与启用，再查工具发现、第三方登录、角色授权和目标资源范围。
 
----
+| 能看到的东西 | 下一项检查 |
+|---|---|
+| 插件显示 Available | 管理员允许适用角色安装，检查本人是否已装 |
+| 插件显示 Installed | 可能由组织按角色安装，关联应用仍需要相应许可 |
+| 有 Skill，找不到工具 | 检查是否只提供说明，实际 MCP 或应用是否启用 |
+| 服务已 connected，任务却失败 | 看工具名单、资源范围、是否需要 OAuth 或审批 |
+| CLI 可以，App 不行 | 比较主机、工作目录、配置根、进程环境和登录账号 |
 
-## 14. App 排障顺序
+Record & Replay 在官方最初发布时面向符合条件的 macOS 环境，依赖 Computer Use，可把演示整理成可复用技能。Windows 上有桌面控制不代表也有录制生成技能入口。长期规则仍适合写入 `AGENTS.md`，重复流程按需组织成技能或插件。
 
-1. 查看 App 安装包版本
-2. 查看 Help / What's New 是否出现版本变化
-3. 确认 Codex 当前账号、workspace、rollout 和管理员策略
-4. 确认项目的 primary folder、Local / Worktree / Cloud 目标
-5. 确认仓库、分支和 Git 状态
-6. 确认 Windows-native / WSL 与 `CODEX_HOME`
-7. 区分 App 内置 Codex 版本与系统 CLI 版本，不要假设二者相同
-8. 运行 `codex doctor --summary` 和 `codex login status`
-9. 检查 `codex plugin list`、`codex mcp list`
-10. 检查 plugin / connector / Browser / Computer Use 是否分别完成授权
-11. Windows Computer Use 失败时确认目标 App 位于 active desktop 前台
-12. 最后再考虑重启、重新配对或重装
+## 10. Remote、Cloud 与设备配对
 
-完整诊断命令：
+Remote 用来连接获准的目标主机。先确认两端登录身份、工作区、需要控制的设备，以及发现与控制设置。按当前产品给出的配对流程操作，二维码、验证码和授权链接都按敏感信息处理。完成后在目标主机核对允许的设备和实际控制范围。
 
-```powershell
-codex --version
-codex doctor --summary
-codex login status
-codex features list
-codex plugin list
-codex mcp list
-```
+| 故障 | 先检查 | 不要假定 |
+|---|---|---|
+| 设备不可见 | 主机是否在线、工作区是否相同、是否允许发现 | 能登录就一定允许远程控制 |
+| 只能看进度，无法操作 | 主机控制权限、目标应用、前台和锁屏状态 | 远程会话自动拥有全部系统权限 |
+| Cloud 能运行，本机文件没更新 | 任务使用的仓库和环境、差异有没有接回 | 云端文件系统与本地目录自动同步 |
+| 手机可以查看，合盖后任务停了 | 任务到底在 Cloud 还是个人主机 | 手机界面就代表云端执行 |
+| CLI 的远控帮助写着 experimental | 此处是命令行实现的发布阶段 | 用它判断全部桌面与移动产品的可用性 |
 
----
+CLI 0.171.0 增加 `/rc` 和 `/remote`。0.180.0 的 `codex remote-control` 与 `codex app-server` 根帮助仍标为实验。日常使用优先走平台提供的连接设置。请勿向公网暴露未认证的本地服务。
 
-## 15. Remote 已 GA，但 CLI 内部命令仍要区别看待
+## 11. 一份 Windows 实战验收单
 
-Codex Remote 已在 2026-06-25 达到 general availability。它可以让 ChatGPT iOS / Android 连接运行 ChatGPT desktop app 的 Mac 或 Windows host，并完成：
+1. 在本机 Local 读取目标代码，用 `git status --short --branch` 记下已有差异。核对需求和可写范围。
+2. 若要比较另一种实现，创建独立工作树，明确基线和测试资源。需要云端持续执行时，改为检查已授权的 Cloud 环境。
+3. 在实际工作目录运行项目要求的测试与构建，记录命令、退出结果和未验证项。不能从原目录测试成功推断另一工作树也成功。
+4. 用差异面板和 Git 对照文件。只暂存目标变更，保留其他人的修改。涉及 PR 或外部动作时确认权限与接收方。
+5. 进入 Settings → Usage 或对应的用量与计费页面，核对使用上限、重置时间和适用额度。ChatGPT 登录下自动审核安全检查本身不占套餐额度，模型任务仍会产生用量。API Key 的费用另计。
+6. 若要归档或关闭任务，先确认结果已保留、没有遗留进程或排队输入、目标机器可以安全离开。
 
-1. 在 host 项目里启动或继续 chat
-2. 发送 follow-up、回答问题和 steer 当前任务
-3. 审批命令或其他动作
-4. 查看 diff、测试结果、terminal output 和 screenshot
-5. 在多个已配对 host 和 chat 之间切换
+## 12. 官方资料和版本边界
 
-当前配对采用每台移动设备与每台 host 之间的一对一 QR 认证。手机和 host 需要使用相同 ChatGPT account 与 workspace，并满足 MFA、SSO、passkey 和组织策略。旧连接如果自 2026-06-08 后未使用，更新两端 App 后可能需要重新配对。
-
-远程任务使用 host 上的文件、凭据、权限、plugins、skills、MCP、Browser、Computer Use 和本地工具。Host 休眠、离线或关闭 App 后 Remote 会中断；Windows 上需要 Computer Use 时，还要保持 session 解锁，因为它仍在前台操作。
-
-系统 CLI 目前仍公开这些底层入口：
-
-```powershell
-codex remote-control --help
-codex app-server daemon --help
-```
-
-这里必须区分两个口径：**桌面产品的 Remote 已 GA**，但当前 CLI 的 `remote-control` help 仍把这条命令标成 experimental。日常远程使用应从 App 的 Remote / Connections 和移动端 QR 配对进入，不要把底层 app-server daemon 当成新手主入口，也不要自行暴露未认证监听端口。
-
----
-
-## 16. 每次 App 更新后怎么维护这篇文章
-
-建议只记录这些稳定证据：
-
-1. Windows Store 包版本
-2. `codex --version`
-3. `codex --help` 新增或移除的命令
-4. `codex features list` 的 stable / experimental / deprecated 变化
-5. App Help / What's New 的正式说明
-6. 官方 App 页面新增或移除的独立功能页
-
-不要仅凭按钮换位置就宣布功能被删除，也不要把灰度功能写成所有账号默认开放。
-
----
-
-## 17. 官方资料入口
-
-- ChatGPT desktop app：<https://developers.openai.com/codex/app>
-- Changelog：<https://learn.chatgpt.com/docs/changelog>
-- Worktrees：<https://developers.openai.com/codex/environments/git-worktrees>
-- Local environments：<https://developers.openai.com/codex/environments/local-environment>
-- Scheduled tasks：<https://developers.openai.com/codex/automations>
-- Code review / PR：<https://learn.chatgpt.com/docs/code-review?surface=app>
-- Browser / Developer mode：<https://learn.chatgpt.com/docs/browser?surface=app>
-- Computer Use：<https://learn.chatgpt.com/docs/computer-use>
-- Voice：<https://learn.chatgpt.com/docs/features/voice>
-- Remote connections：<https://learn.chatgpt.com/docs/remote-connections>
-- Record & Replay：<https://learn.chatgpt.com/docs/extend/record-and-replay>
-- Windows App：<https://learn.chatgpt.com/docs/windows/windows-app>
-- Troubleshooting：<https://learn.chatgpt.com/docs/reference/troubleshooting>
-- Plugins：<https://learn.chatgpt.com/docs/plugins?surface=app>
-- VS Code Marketplace 官方扩展：<https://marketplace.visualstudio.com/items?itemName=openai.chatgpt>
-- Codex CLI 稳定发布：<https://github.com/openai/codex/releases/tag/rust-v0.165.0>
-
-近期功能总览与 IDE/CLI 对照见[第九篇：Codex 近期功能雷达与三端快速上手](/console/articles/ai-agent-codex-current-feature-radar-20260913)。
-
-本次官方网页直接抓取返回 403，未启动浏览器；CLI 的事实采用稳定版发布记录、schema 和本机帮助，桌面版本采用 Get-AppxPackage。既有桌面功能说明参照官方文档索引保留，精确按钮、套餐和 rollout 状态尚未在本次运行中逐项实测，不据此承诺所有账号可见。
-
-
-## 17. 2026-10 开发者版本联动检查
-
-新版 App 的包版本与全局 CLI 版本分开记录。CLI 0.156 起引入 `/tui`、语音设置、`/usage`、`/daemon`；0.157 起自动启动共享后台 server 和默认全屏 transcript；0.162 改善工作树工具、复制和自定义 provider。它们属于 CLI/共享核心更新，不能把它们的发布号直接当成桌面 App 某按钮上线日期。
-
-如果“CLI 能用，App 不同步”，按第五篇检查项目目录、Windows/WSL、Codex home、登录态、内置 server 来源和模型目录。然后使用当前 App 设置提供的更新/重启入口；只在 CLI 层用 `/daemon` 管理对应后台 server，不自行删除 App 的状态数据库。
-
-作为日常跟进入口，第三篇给出全量配置与 lifecycle，第六篇给出完整命令，第九篇列出稳定版升级差异。本篇 Appshots、Site tools、Remote、Scheduled tasks 的平台/组织限制都需要继续在实际账号设置中核对，保留原功能说明不会等于已验证 26.1007 每一处界面。
+- [Codex 的账户、Windows、Cloud 与自动审核说明](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)、[ChatGPT 发布说明](https://help.openai.com/en/articles/6825453-chatgpt-release-notes)。可按 2026-12-18、12-14、12-11、09-29、08-31、06-18、05-29 和 05-21 查对应产品变化。
+- [GPT-6.3 Astra 与持续模式](https://openai.com/index/introducing-gpt-6-3-astra/)、[插件与应用权限](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt-and-codex)、[用量重置](https://help.openai.com/en/articles/20001498-how-resets-work-in-codex)。
+- [Microsoft WSL 扩展指南](https://code.visualstudio.com/docs/remote/wsl)、[Git worktree 手册](https://git-scm.com/docs/git-worktree)、[VS Code 官方扩展](https://marketplace.visualstudio.com/items?itemName=openai.chatgpt)。
+- OpenAI 发布说明　[0.171.0](https://github.com/openai/codex/releases/tag/rust-v0.171.0)、[0.174.0](https://github.com/openai/codex/releases/tag/rust-v0.174.0)、[0.175.0](https://github.com/openai/codex/releases/tag/rust-v0.175.0)、[0.178.0](https://github.com/openai/codex/releases/tag/rust-v0.178.0)、[0.180.0](https://github.com/openai/codex/releases/tag/rust-v0.180.0)
+- 0.180.0 固定版本　[终端斜杠命令](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/tui/src/slash_command.rs)
+- 桌面端个别操作沿用已有工作流说明，当前批次、平台专属按钮和权限需要在相应客户端确认。安装包、帮助页和公开发布记录均不能代替实际界面验收。与 IDE 和终端的衔接见 [第 05 篇：Codex CLI、插件、App 三端联动实战](/console/articles/ai-agent-codex-codex-cli-app-afad6d17)，逐版变化见 [第 09 篇：Codex 近期功能雷达与三端快速上手](/console/articles/ai-agent-codex-current-feature-radar-20260913)。
