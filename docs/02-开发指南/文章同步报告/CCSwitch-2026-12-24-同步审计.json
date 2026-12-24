@@ -1,0 +1,504 @@
+{
+  "date": "2026-12-24",
+  "scope": "CC Switch 辅助工具层 8 篇文章",
+  "research": {
+    "latest": "v4.0.61",
+    "publishedAt": "2026-12-23",
+    "codexSchema": "0.180.0",
+    "mimo": "V2.6 / Token Plan",
+    "note": "保留 2026-04-30 两份 Node 环境原始采样，仅补当前复核说明。CC Switch 当前文档与源码确认 v4.0.61 的 SQL 导入、WebDAV/S3 v2 同步、可选 AES-256-GCM 云端加密、设备级文件边界、MCP 连通检测及 Codex 聚合修复。",
+    "sources": [
+      {
+        "name": "add",
+        "sha256": "66d643a37f9c9b70874c9187af8f5db8cae769120bac7941d8b111e79b003d12",
+        "bytes": 41455
+      },
+      {
+        "name": "aggregation",
+        "sha256": "e46326d7aebb54e3b6076cf9f5a0082e3c1907ce7178e97bfc0e375a29819387",
+        "bytes": 17291
+      },
+      {
+        "name": "backup",
+        "sha256": "4f480a3a0ede25059611272fcb67e11cdb5f153b457268c948a19b3aeef5fbec",
+        "bytes": 59309
+      },
+      {
+        "name": "cli",
+        "sha256": "afa2b810c95c4290bc87cad8471c30a39e19f939f5fe63d3242ba9c1abb1a7a8",
+        "bytes": 3530
+      },
+      {
+        "name": "codexconfig",
+        "sha256": "822670ff6907cc9f7c41e15b879e29e52099d375ca70ff586f5be183c91cf9ca",
+        "bytes": 243604
+      },
+      {
+        "name": "env-conflict",
+        "sha256": "7351ce41a467013e4906d18ba77f1867febb3309da5b0226d4e35dd7553cfbef",
+        "bytes": 3328
+      },
+      {
+        "name": "failover",
+        "sha256": "79b3a96e42c691309e4f64705a15be2a63bba5b30b047e264d585fd339bfd431",
+        "bytes": 7421
+      },
+      {
+        "name": "faq",
+        "sha256": "5cfb3c4de084eda9d572424e1f8670543d474f6bfdcbb0a84be19d5a88fcd1e5",
+        "bytes": 27370
+      },
+      {
+        "name": "impex",
+        "sha256": "f919f37bfe64620784b3abe45a4b28778704bc9c4fe25a21e81ba56b05377ac0",
+        "bytes": 9792
+      },
+      {
+        "name": "impexui",
+        "sha256": "0e4e7a9ba899be69302158e4cb2ec87e62a56048975baf0add2538857ad58e87",
+        "bytes": 6597
+      },
+      {
+        "name": "installation",
+        "sha256": "11cc618b6b4ba5607b5a5aa97901bfe6c221cf8f42802915384b9c33ac46caab",
+        "bytes": 9003
+      },
+      {
+        "name": "interface",
+        "sha256": "fa21159892522086216adbce673e84a078b0e8f05de2e28c3f1d97b8bd05b786",
+        "bytes": 15190
+      },
+      {
+        "name": "introduction",
+        "sha256": "312ff7e184e3f38da46f2b4ba97c1e381f9909d6e2d7724e485f494642b329e4",
+        "bytes": 5157
+      },
+      {
+        "name": "llms",
+        "sha256": "7df4480af4d0f7517e4b59745da9b75f9eada4829f68d7b189c86c9cd829a8f8",
+        "bytes": 10654
+      },
+      {
+        "name": "main",
+        "sha256": "88009d27a0d4ae2cee867f5342e0a6d93cb2ae2ddfdb7c7493210948ac715f12",
+        "bytes": 567324
+      },
+      {
+        "name": "mcp",
+        "sha256": "040e8e781d311c2c55347c5c03d875f1a9d7b40a1441e06d9b1ea133c74ee2d1",
+        "bytes": 12988
+      },
+      {
+        "name": "mcpdetail",
+        "sha256": "b70082c42c3027cf11ef249881b3b5ea4612d1d5b8efd5e6b78c053c98bdfa71",
+        "bytes": 3190
+      },
+      {
+        "name": "mi",
+        "sha256": "028c817d2a9e538f9a23c85b0df992eb118d1d4a2cb31def2802053a9da01e65",
+        "bytes": 9296
+      },
+      {
+        "name": "miEn",
+        "sha256": "028c817d2a9e538f9a23c85b0df992eb118d1d4a2cb31def2802053a9da01e65",
+        "bytes": 9296
+      },
+      {
+        "name": "miGuideEN",
+        "sha256": "638394fdb3b1a02a13a1f452cbda9dfe8741be4cda28c29129a4c35981172530",
+        "bytes": 6549
+      },
+      {
+        "name": "mimo",
+        "sha256": "c3e64fe6b7eab0511764e7d76c80a867c2f740f9e2098be05ad170b8dc00c3db",
+        "bytes": 9140
+      },
+      {
+        "name": "miTeam",
+        "sha256": "38e41b47242b0d7cf76a043182d6ac7307ff53e8a1f193c41d11de313f6f4abb",
+        "bytes": 14182
+      },
+      {
+        "name": "miZh",
+        "sha256": "c1b6269118dcc228f305934e92a5dc055b2421eb0abb20099ad12defbdcbdedc",
+        "bytes": 133915
+      },
+      {
+        "name": "mnews",
+        "sha256": "507ab3c8db2a95c26bb4764c4c782fe8321f91ddb5a62f8ed3fd32dbb3fdcb5a",
+        "bytes": 15808
+      },
+      {
+        "name": "mplan",
+        "sha256": "7ab5ae9f20cf8cf70e35df79ba51f01bc2e5383d825e52b859b4a156f2aaa185",
+        "bytes": 13500
+      },
+      {
+        "name": "mquick",
+        "sha256": "05a1b2670979905658e23a8bf508e71080ad723fef6c9fcaa8ffb7c7e92604ab",
+        "bytes": 5248
+      },
+      {
+        "name": "msub",
+        "sha256": "57b1e91e7732499a1daed6d5136aa97c56c7004f8c37dcb39976b90bafd17389",
+        "bytes": 13835
+      },
+      {
+        "name": "node",
+        "sha256": "9c8360c55eb4cd6f893f090aad61eff56f5b88520d53f341ebd95883b327d2f0",
+        "bytes": 329033
+      },
+      {
+        "name": "npm",
+        "sha256": "9df4ea63c02851228a59a746faa6fb6cffa8f808e740951107939e835e7480c9",
+        "bytes": 558766
+      },
+      {
+        "name": "npmConfig",
+        "sha256": "1d13c2575cd5de93f2d9b80c526400146b4ccb296d46656c863668895c86e4ef",
+        "bytes": 1111815
+      },
+      {
+        "name": "pkg",
+        "sha256": "d926dc0d225e5a9fa7c16531ea10d81c489fc2bef4dc5cda025058ce7d597916",
+        "bytes": 3083
+      },
+      {
+        "name": "plan",
+        "sha256": "c3e64fe6b7eab0511764e7d76c80a867c2f740f9e2098be05ad170b8dc00c3db",
+        "bytes": 9140
+      },
+      {
+        "name": "plugins",
+        "sha256": "2e04d1fe41a5d477d66b6ec1519addf670686583783251a1433d1a9d7794d486",
+        "bytes": 4995
+      },
+      {
+        "name": "presets",
+        "sha256": "a706944f729b7462ab1a88f39749f767d0bc9fb5a42a860034e0450e72b7a703",
+        "bytes": 135895
+      },
+      {
+        "name": "q",
+        "sha256": "028c817d2a9e538f9a23c85b0df992eb118d1d4a2cb31def2802053a9da01e65",
+        "bytes": 9296
+      },
+      {
+        "name": "release",
+        "sha256": "d60ff9537cd3e6ab26cc54113c8e1ca89f934662e96090d85997a9c737d22442",
+        "bytes": 51466
+      },
+      {
+        "name": "releases",
+        "sha256": "2644ac7afb7095663c50b4f10a165d2b5b4fb38ecbd07844db4f1d6bae57ec0d",
+        "bytes": 2274148
+      },
+      {
+        "name": "routing",
+        "sha256": "0fdcbe5ea5705b7ec9faca13197f1f10239d24f3e7baeaf4523d5b5a7c97eb2b",
+        "bytes": 9651
+      },
+      {
+        "name": "sch",
+        "sha256": "e5ff90a8c1114935bd1d81ef0a1276d96b50a2238da56b1e3435a6c5484fe9da",
+        "bytes": 303789
+      },
+      {
+        "name": "service",
+        "sha256": "0323bfa305bca367663495be59a319a7c7afe277a856687333eb472f423708fa",
+        "bytes": 10427
+      },
+      {
+        "name": "sessions",
+        "sha256": "8bf2ab53fcfbc0f6f98056c4f034356cfed38f4e89cae6abbcc9d90b4b64333c",
+        "bytes": 10473
+      },
+      {
+        "name": "settings",
+        "sha256": "0754d73511628e3629f8ec878fb059ae163b45c9ce13e20554974c3d02542a1f",
+        "bytes": 29888
+      },
+      {
+        "name": "sub",
+        "sha256": "c3e64fe6b7eab0511764e7d76c80a867c2f740f9e2098be05ad170b8dc00c3db",
+        "bytes": 9140
+      },
+      {
+        "name": "switch",
+        "sha256": "5daa57f06448d5f62e00fb3f066cc43edee203aeaa7908a1b0104c7f1a2a9481",
+        "bytes": 12479
+      },
+      {
+        "name": "sync",
+        "sha256": "ea4ed48c5320e4bc1424955f433605c1860c3f2c4f0d224709899e668b56fc17",
+        "bytes": 13209
+      },
+      {
+        "name": "tag",
+        "sha256": "762cb3c94db537b92504395507cd8f089e6a9d8663b1b8445e3abaa7b891630a",
+        "bytes": 407853
+      },
+      {
+        "name": "tree",
+        "sha256": "593edc344d37b70524fe534ca5c48f528113f7db943d41fcd11b06c5aa2c8b73",
+        "bytes": 666697
+      },
+      {
+        "name": "usage",
+        "sha256": "c02c26d0390b87a0b9ffbb2849516b5d9c0219e84cebb5af52ab00bf621bf189",
+        "bytes": 20068
+      },
+      {
+        "name": "usage-query",
+        "sha256": "576c17d0cb354534de571888d480c5202d2bc81bb8d466142d132a37b0c02819",
+        "bytes": 15249
+      },
+      {
+        "name": "zh",
+        "sha256": "e7fa6f9221365f23dffceb3f0efc03d31519d37515292c59ce6a463b597fbcb7",
+        "bytes": 71036
+      }
+    ]
+  },
+  "sourceCommit": "7e3f5855",
+  "articles": [
+    {
+      "slug": "ai-ccswitch-ccswitch-2b997b92",
+      "originalId": "6a2d291d8a2b1c68f2cac070",
+      "afterHash": "04b3984f4e4f68d7e1202546f952e42f0b34a3d3dc982a3927e094748e6124db",
+      "title": "第 06 篇：CC Switch 跨机同步后绝对路径污染排障手册",
+      "summary": "从 chrome-devtools MCP 指向旧电脑 npm 缓存的实案出发，按 CC Switch v4.0.61 核对 MCP、应用配置目录、WSL、设备状态和进程环境，附只输出文件名与行号的 PowerShell 检查。",
+      "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-06-篇：CC-Switch-跨机同步后绝对路径污染排障手册.md",
+      "production": {
+        "hash": "fc5cc9ce08b318be6071a2c2843b35e2728c87593ab9cbb91c6cd7d3df15057f",
+        "updatedAt": "2026-11-14T16:01:11.682Z",
+        "ref": "33991477",
+        "pushFields": [
+          "contentHash",
+          "summary",
+          "title"
+        ]
+      },
+      "local": {
+        "hash": "1b4cf63e67c121f09f5dcbed7472d0fe3dac72f0f0365266de0bee8013a82236",
+        "updatedAt": "2026-10-28T15:48:26.907Z",
+        "ref": "b84ff68c",
+        "pushFields": [
+          "contentHash",
+          "summary",
+          "title"
+        ]
+      }
+    },
+    {
+      "slug": "ai-ccswitch-ccswitch-0c54d5c6",
+      "originalId": "6a2d291d8a2b1c68f2cac078",
+      "afterHash": "fa5d485152dd640c14dc77af820595abecdc5093a001fc65c9e2591666a694c0",
+      "title": "第 05 篇：CC Switch 跨电脑导出导入与云同步实战",
+      "summary": "按 CC Switch v4.0.61 手册和源码梳理 SQL 导入导出、数据库备份、WebDAV 与 S3 云同步，说明可选加密、覆盖方向、设备级设置、Skills 文件与多机验收。",
+      "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-05-篇：CC-Switch-跨电脑导出导入与云同步实战.md",
+      "production": {
+        "hash": "cad41c4575108c9a90968727f1a6768cd484dcb5950b04e05940b10b998453ec",
+        "updatedAt": "2026-11-14T16:01:11.728Z",
+        "ref": "33991477",
+        "pushFields": [
+          "contentHash",
+          "summary",
+          "title"
+        ]
+      },
+      "local": {
+        "hash": "b77a42d1b51134edfb100ae5a0a74430da945f1f633c0ade6b987e1d4c19c509",
+        "updatedAt": "2026-10-28T15:48:26.919Z",
+        "ref": "b84ff68c",
+        "pushFields": [
+          "contentHash",
+          "summary",
+          "title"
+        ]
+      }
+    },
+    {
+      "slug": "ai-ccswitch-ccswitch-4cff94a4",
+      "originalId": "6a2d291d8a2b1c68f2cac06a",
+      "afterHash": "af1d88dd259adaa526e9d3a17df2af6d3f71703706672ace9877b7520980b570",
+      "title": "第 03 篇：CC Switch 接入中转站与计费排查实战",
+      "summary": "用一条真实请求验证中转线路，区分地址可达、鉴权成功、模型与工具可用。按 CC Switch v4.0.61 核对聚合分发、缓存、Codex Fast 与长上下文、DeepSeek 分时估算及上游账单。",
+      "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-03-篇：CC-Switch-接入中转站与计费排查实战.md",
+      "production": {
+        "hash": "18649c6463d9167f1b983685d4d01b417d10e7d28636722cfb071ef3c625cbe1",
+        "updatedAt": "2026-11-14T16:01:11.745Z",
+        "ref": "33991477",
+        "pushFields": [
+          "contentHash",
+          "summary",
+          "title"
+        ]
+      },
+      "local": {
+        "hash": "3fb6c011cb1e506d7f90895a2c0757b3546d364b27b777810dd96441172bc88e",
+        "updatedAt": "2026-10-28T15:48:26.927Z",
+        "ref": "b84ff68c",
+        "pushFields": [
+          "contentHash",
+          "summary",
+          "title"
+        ]
+      }
+    },
+    {
+      "slug": "ai-ccswitch-ccswitch-82653641",
+      "originalId": "6a2d291d8a2b1c68f2cac05a",
+      "afterHash": "42e2d100cf020f5c5b058548a5f74269715ce86096851a67ca0f5f61f5cd90d2",
+      "title": "第 01 篇：CC Switch 快速上手与核心概念",
+      "summary": "从安装到第一条可验证请求，讲解 CC Switch v4.0.61 的 19 个受管应用、直连与路由、四种聚合入口、Claude Code 模型绑定、Codex 重启和安全回退。",
+      "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-01-篇：CC-Switch-快速上手与核心概念.md",
+      "production": {
+        "hash": "d13222890ce6d8464aaea209cb19191bae3dee47e6402ac974ba3b9be4d7f4a5",
+        "updatedAt": "2026-11-14T16:01:11.756Z",
+        "ref": "33991477",
+        "pushFields": [
+          "contentHash",
+          "summary",
+          "title"
+        ]
+      },
+      "local": {
+        "hash": "7a50e947c110882edec25b94c94b39c75c3584e6407451a9be97e202497bf072",
+        "updatedAt": "2026-10-28T15:48:26.935Z",
+        "ref": "b84ff68c",
+        "pushFields": [
+          "contentHash",
+          "summary",
+          "title"
+        ]
+      }
+    },
+    {
+      "slug": "ai-ccswitch-codex-node-ccswitch-codexprovider-node-5922efbb",
+      "originalId": "6a2d291d8a2b1c68f2cac050",
+      "afterHash": "fd4ab65682f84b507fbd8d267e45a3df9cc91be96a18b32a030094835c3f936f",
+      "title": "第 02 篇：CC Switch 切换 Codex Provider 后 Node 调用失败排查修复实录",
+      "summary": "还原一次 CC Switch 3.x 切换 Codex 后 Node 能显示版本却无法执行脚本的故障。对照两份 Windows 实测报告，按 v4.0.61 和 Codex 0.180.0 区分工具缺失、路径错误与环境继承问题。",
+      "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-02-篇：CC-Switch-切换-Codex-Provider-后-Node-调用失败排查修复实录.md",
+      "production": {
+        "hash": "aaa55b80ce294d8faf61dfce4a00f54db80110f7fa5ed7d9fbfa13b219caedcd",
+        "updatedAt": "2026-11-14T16:01:11.774Z",
+        "ref": "33991477",
+        "pushFields": [
+          "contentHash",
+          "summary"
+        ]
+      },
+      "local": {
+        "hash": "3a793b872cdde7c9b1e742132f9a2ed9059ad9f027a330923c92f41a7c201cff",
+        "updatedAt": "2026-10-28T15:48:26.946Z",
+        "ref": "b84ff68c",
+        "pushFields": [
+          "contentHash",
+          "summary"
+        ]
+      }
+    },
+    {
+      "slug": "ai-ccswitch-claudecode-mimotokenplan-736772f0",
+      "originalId": "6a2d291d8a2b1c68f2cac062",
+      "afterHash": "b101d442645693f41f674d0f0f17aee7938e9dec791588e64c7f3f44f088496f",
+      "title": "第 04 篇：Claude Code 对接小米 MiMo Token Plan 配置说明",
+      "summary": "按小米 MiMo 官方指南和 CC Switch v4.0.61 预设配置 Claude Code。区分个人版 tp-、团队版 ttp- 与按量 sk-，核对区域端点、MiMo-V2.6-Pro、1M 上下文和实际扣费来源。",
+      "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-04-篇：Claude-Code-对接小米-MiMo-Token-Plan-配置说明.md",
+      "production": {
+        "hash": "c6f94d78c4e7f8b08babcdf4ffd5206cfbf7dc04c0947d634f4730a2e6548a53",
+        "updatedAt": "2026-11-14T16:01:11.788Z",
+        "ref": "33991477",
+        "pushFields": [
+          "contentHash",
+          "summary",
+          "title"
+        ]
+      },
+      "local": {
+        "hash": "f714f73116e8723a8b9174d7ef07ea6a4506d8eee8501bfacfcdae34bca86dfd",
+        "updatedAt": "2026-10-28T15:48:26.956Z",
+        "ref": "b84ff68c",
+        "pushFields": [
+          "contentHash",
+          "summary",
+          "title"
+        ]
+      }
+    },
+    {
+      "slug": "ai-ccswitch-codex-node-node-desktop-oap8vid-2026-04-30-69678b25",
+      "originalId": "6a2d291d8a2b1c68f2cac04a",
+      "afterHash": "c8a2c1c4637341084ff02c8ce1628a9f2f4f130744fba6de339f82fc84598bfa",
+      "title": "第 07 篇：Node 环境对比报告（DESKTOP-OAP8VID）",
+      "summary": "公司电脑在 2026-04-30 的原始 Windows、Node 与 npm 采样。保留历史输出，补充版本建议、缓存路径、npm doctor 结果及与另一台机器对照时的判断边界。",
+      "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-07-篇：Node-环境对比报告（DESKTOP-OAP8VID）.md",
+      "production": {
+        "hash": "8c274d5a29babc90cbdc4570701201e8325fb65be1b90467a06e6267687f1111",
+        "updatedAt": "2026-08-16T14:39:48.203Z",
+        "ref": "e5e5e3a6",
+        "pushFields": [
+          "contentHash",
+          "summary"
+        ]
+      },
+      "local": {
+        "hash": "38bfb1820799c2b50a27a235508b505f4d39d5a8d95844d51833155e19c53435",
+        "updatedAt": "2026-10-28T15:48:26.962Z",
+        "ref": "b84ff68c",
+        "pushFields": [
+          "contentHash",
+          "summary"
+        ]
+      }
+    },
+    {
+      "slug": "ai-ccswitch-codex-node-node-laptop-5ap3767k-2026-04-30-525003e4",
+      "originalId": "6a2d291d8a2b1c68f2cac048",
+      "afterHash": "10a23d857d2f3cff662b164b59fada03e5ad703fc93e36c0fe606c9706d5d6e2",
+      "title": "第 08 篇：Node 环境对比报告（LAPTOP-5AP3767K）",
+      "summary": "个人电脑在 2026-04-30 的原始 Windows、Node 与 npm 采样。保留历史输出，补充版本建议、缓存路径、npm doctor 结果及与另一台机器对照时的判断边界。",
+      "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-08-篇：Node-环境对比报告（LAPTOP-5AP3767K）.md",
+      "production": {
+        "hash": "954a7a5f189810b6b664e3ab8dded9b6d0be1bad3fe156fa629d71844c393fc8",
+        "updatedAt": "2026-08-16T14:39:48.203Z",
+        "ref": "e5e5e3a6",
+        "pushFields": [
+          "contentHash",
+          "summary"
+        ]
+      },
+      "local": {
+        "hash": "0891d4c8e5b29db92c78e5e9bb7a840e39094ae81ac7f04b05f24516e379ceb9",
+        "updatedAt": "2026-10-28T15:48:26.971Z",
+        "ref": "b84ff68c",
+        "pushFields": [
+          "contentHash",
+          "summary"
+        ]
+      }
+    }
+  ],
+  "checks": {
+    "render": "项目 Markdown 渲染器核验 8 篇，目录和表格通过，代码块 69 个。",
+    "syntax": {
+      "json": 2,
+      "bash": 1,
+      "powershell": 8,
+      "toml": 2
+    },
+    "frontendMarkdownTests": 12,
+    "backendArticleTests": 7,
+    "encoding": "UTF-8 无 BOM",
+    "authority": "以生产 articles 集合的 title、summary、sourceHash、updatedAt 作为本轮 8 篇的发布前基线。分类、标签、排序、发布状态和访问范围未变。"
+  },
+  "production": {
+    "status": "待生产同步",
+    "scope": "8 个原始 slug",
+    "audience": "保留现有仅登录可读范围，不写入 audience",
+    "preflight": "待执行",
+    "backup": "待执行"
+  }
+}
