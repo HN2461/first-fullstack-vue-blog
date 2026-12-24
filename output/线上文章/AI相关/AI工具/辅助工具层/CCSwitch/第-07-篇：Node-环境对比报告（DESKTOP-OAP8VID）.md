@@ -1,7 +1,7 @@
 ---
 title: "第 07 篇：Node 环境对比报告（DESKTOP-OAP8VID）"
 slug: "ai-ccswitch-codex-node-node-desktop-oap8vid-2026-04-30-69678b25"
-summary: "公司电脑环境下采集的 Node / npm / PATH / PowerShell / 加密初始化对比报告，用于和个人电脑样本交叉比对 Codex 终端中的异常表现。"
+summary: "公司电脑在 2026-04-30 的原始 Windows、Node 与 npm 采样。保留历史输出，补充版本建议、缓存路径、npm doctor 结果及与另一台机器对照时的判断边界。"
 category: "CCSwitch"
 categoryPath:
   - "AI相关"
@@ -26,7 +26,28 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 07 篇：Node 环境对比报告（DESKTOP-OAP8VID）
 
-> 历史快照边界：本篇采样于 2026-04-30，只用于还原当时两台 Windows/Node 环境差异；不能把其中的 Node、npm、PATH、机器路径或 CC Switch 版本当作 2026-10 的当前环境结论。
+> 历史样本，采集日期 **2026-04-30**。2026-12-24 复核了报告中的证据和解读，未重新采集这台机器。下方版本号、用户目录、命令结果与升级建议都属于采样当日。
+
+[[toc]]
+
+## 一分钟读懂这份报告
+
+两台机器当时均为 Node v24.12.0、npm 11.6.2。这里的 `node -e` 返回了 `node-runtime-ok`，说明**该采样进程**能运行 JavaScript。仅凭这份报告，无法断言另一个 IDE、代理终端或 MCP 子进程也继承了相同的环境。
+
+- Node 命中 `D:\DevEnv\nodejs\node.exe`，npm 的缓存和全局目录也在 D 盘。另一台机器的目录在 E 盘，不要按公司电脑的路径模板批量替换。
+- `npm doctor` 中连接仓库和默认 registry 的检查通过，npm 与 Node 版本检查返回 `Not ok`。它给出的升级版本只代表采样日建议。
+- 用户级配置记录了 `strict-ssl=false`。这是当时机器的实际值，不建议复制。排查证书问题时应核对组织 CA 和代理信任链。
+- 该样本使用 Administrator 用户。即使同名工具在另一台普通用户电脑上安装成功，跨用户缓存目录仍可能不可写。
+
+## 如何用它复查今天的问题
+
+1. 先看 `where.exe` 和 `Get-Command` 实际命中的程序，再比对 `process.execPath` 与脚本退出码。不要把证书条数、随机字节内容或某个包的版本当成固定验收值。
+2. 在出现问题的同一个运行环境里，按[第二篇的双终端检查](/articles/ai-ccswitch-codex-node-ccswitch-codexprovider-node-5922efbb)复测。采集到的结果只与这次机器的另一份样本做直接对照。
+3. 如果只有 MCP 失败，按[第六篇](/articles/ai-ccswitch-ccswitch-2b997b92)查服务器独立配置。另一台电脑的采样见[第 08 篇](/articles/ai-ccswitch-codex-node-node-laptop-5ap3767k-2026-04-30-525003e4)。
+
+原始输出包含当时的用户名、目录、包列表和已经脱敏的配置。脚本位置是历史记录，不是当前仓库的下载路径。分享新报告前，另行移除身份信息、内部地址、凭据和不必要的本机路径。
+
+## 2026-04-30 原始采样
 
 生成时间：2026-04-30 09:30:55 +08:00
 用户名：Administrator
@@ -825,3 +846,10 @@ HKEY_CURRENT_USER\Software\Node.js\Components
     DocumentationShortcuts    REG_DWORD    0x1
     EnvironmentPathNpmModules    REG_DWORD    0x1
 ```
+
+## 资料与版本依据
+
+- [CC Switch v4.0.61 正式版（2026-12-23）](https://github.com/farion1231/cc-switch/releases/tag/v4.0.61)
+- [Node.js 版本与支持周期](https://nodejs.org/en/about/previous-releases)
+- [npm 配置项与优先级](https://docs.npmjs.com/cli/v11/using-npm/config/)
+- [npm doctor 检查项](https://docs.npmjs.com/cli/v11/commands/npm-doctor/)
