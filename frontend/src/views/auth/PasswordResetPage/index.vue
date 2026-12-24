@@ -1,6 +1,6 @@
 <template>
   <main class="password-reset-page" :class="`theme-${theme}`">
-    <AuthSettings v-model:theme="theme" v-model:lang="lang" v-model:layout="layout" />
+    <AuthSettings v-model:theme="theme" v-model:lang="lang" :show-layout="false" />
     <section class="password-reset-panel">
       <router-link to="/" class="password-reset-brand">
         <img src="/favicon.svg" alt="" aria-hidden="true">
@@ -49,7 +49,7 @@ import { useSiteStore } from '@/stores/site'
 
 const router = useRouter()
 const siteStore = useSiteStore()
-const { theme, lang, layout } = useAuthPageSettings()
+const { theme, lang } = useAuthPageSettings()
 const token = ref('')
 const loading = ref(true)
 const submitting = ref(false)

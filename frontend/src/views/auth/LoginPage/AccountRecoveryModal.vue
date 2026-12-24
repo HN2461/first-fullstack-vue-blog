@@ -13,7 +13,7 @@
         <div class="modal-title__icon"><SafetyCertificateOutlined /></div>
         <div>
           <strong>{{ lang === 'zh' ? '找回账号' : 'Recover your account' }}</strong>
-          <span>{{ lang === 'zh' ? '联系管理员完成身份核验' : 'Contact an administrator to verify your identity' }}</span>
+          <span class="modal-title__subtitle">{{ lang === 'zh' ? '联系管理员完成身份核验' : 'Contact an administrator to verify your identity' }}</span>
         </div>
       </div>
     </template>
@@ -156,9 +156,9 @@ function launchWechat() {
 .modal-title { display: flex; align-items: center; gap: 12px; }
 .modal-title__icon, .recovery-guide__mark { display: grid; place-items: center; border-radius: 8px; background: rgba(22, 119, 255, 0.12); color: #1677ff; }
 .modal-title__icon { width: 34px; height: 34px; font-size: 18px; }
-.modal-title strong, .modal-title span { display: block; }
+.modal-title strong, .modal-title__subtitle { display: block; }
 .modal-title strong { color: var(--text-primary, #1f2937); font-size: 16px; line-height: 1.35; }
-.modal-title span { margin-top: 2px; color: var(--text-secondary, #64748b); font-size: 12px; font-weight: 400; line-height: 1.4; }
+.modal-title__subtitle { margin-top: 2px; color: var(--text-secondary, #64748b); font-size: 12px; font-weight: 400; line-height: 1.4; }
 .recovery-layout { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 30px; align-items: start; }
 .recovery-guide { padding: 3px 8px 0 2px; }
 .recovery-guide__mark { width: 42px; height: 42px; margin-bottom: 18px; font-size: 20px; }
@@ -197,9 +197,7 @@ function launchWechat() {
 .channel-qr :deep(.ant-image) { width: 100px; height: 100px; overflow: hidden; border-radius: 6px; }
 .channel-qr :deep(.ant-image-img) { width: 100px; height: 100px; object-fit: contain; }
 .channel-card--email { padding-top: 14px; padding-bottom: 14px; }
-:global(.ant-modal-wrap.account-recovery-modal) { align-items: flex-start; padding: clamp(12px, 2vh, 24px) 16px clamp(48px, 8vh, 72px); }
-:global(.ant-modal-wrap.account-recovery-modal .ant-modal) { top: 0; max-width: calc(100vw - 24px); }
-:global(.account-recovery-modal .ant-modal-content) { overflow: hidden; border-radius: 10px; }
+:global(.account-recovery-modal .ant-modal-content) { padding: 0; }
 :global(.account-recovery-modal .ant-modal-body) { display: flex; flex-direction: column; min-height: 0; }
 :global(.account-recovery-modal .ant-modal-header) { padding: 20px 28px 16px; border-bottom: 1px solid var(--border-color, #e5e7eb); }
 :global(.account-recovery-modal.theme-dark .ant-modal-content) { --text-primary: #f1f5f9; --text-secondary: #94a3b8; --border-color: #334155; --surface-subtle: rgba(255, 255, 255, 0.035); background: #18202d; color: #f1f5f9; }
@@ -213,10 +211,10 @@ function launchWechat() {
   .recovery-guide { padding: 0; }
 }
 @media (max-width: 520px) {
-  .modal-title span { display: none; }
+  /* 只隐藏副标题，Ant 图标也使用 span 包裹。 */
+  .modal-title__subtitle { display: none; }
   :global(.account-recovery-modal .ant-modal-header) { padding: 16px 20px 14px; }
   .recovery-content { padding: 20px 16px 22px; }
-  :global(.ant-modal-wrap.account-recovery-modal) { padding: 16px 12px 36px; }
   .channel-card__body { grid-template-columns: minmax(0, 1fr) 88px; gap: 12px; }
   .channel-qr :deep(.ant-image), .channel-qr :deep(.ant-image-img) { width: 88px; height: 88px; }
   .channel-card__actions :deep(.ant-btn) { flex: 1 1 auto; }

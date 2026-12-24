@@ -20,8 +20,8 @@
         <span v-else class="check">✓</span>
       </div>
       <!-- 提示文字 -->
-      <div class="track-text">
-        {{ verified ? '验证成功' : '请按住滑块拖动到最右边' }}
+      <div class="track-text" role="status">
+        {{ verified ? (lang === 'zh' ? '验证成功' : 'Verified') : (lang === 'zh' ? '请按住滑块拖动到最右边' : 'Slide to the right') }}
       </div>
     </div>
   </div>
@@ -30,6 +30,7 @@
 <script setup>
 import { ref, onUnmounted } from 'vue'
 
+defineProps({ lang: { type: String, default: 'zh' } })
 const emit = defineEmits(['success'])
 
 // 圆球尺寸
@@ -58,6 +59,8 @@ function onDragStart(e) {
   document.addEventListener('mouseup', onDragEnd)
   document.addEventListener('touchmove', onDragMove, { passive: false })
   document.addEventListener('touchend', onDragEnd)
+  document.addEventListener('touchcancel', reset)
+  window.addEventListener('blur', reset)
 }
 
 function onDragMove(e) {
@@ -75,14 +78,19 @@ function onDragMove(e) {
   dragX.value = Math.max(0, Math.min(maxDrag, newX))
 }
 
-function onDragEnd() {
-  if (!isDragging.value) return
-
+function stopDragging() {
   isDragging.value = false
   document.removeEventListener('mousemove', onDragMove)
   document.removeEventListener('mouseup', onDragEnd)
   document.removeEventListener('touchmove', onDragMove)
   document.removeEventListener('touchend', onDragEnd)
+  document.removeEventListener('touchcancel', reset)
+  window.removeEventListener('blur', reset)
+}
+
+function onDragEnd() {
+  if (!isDragging.value) return
+  stopDragging()
 
   const maxDrag = trackWidth.value - THUMB_SIZE
 
@@ -98,18 +106,15 @@ function onDragEnd() {
 }
 
 function reset() {
+  // 系统手势或切出窗口会中断拖动，此时不能把停留在终点当作验证成功。
+  stopDragging()
   verified.value = false
   dragX.value = 0
 }
 
 defineExpose({ reset, THUMB_SIZE })
 
-onUnmounted(() => {
-  document.removeEventListener('mousemove', onDragMove)
-  document.removeEventListener('mouseup', onDragEnd)
-  document.removeEventListener('touchmove', onDragMove)
-  document.removeEventListener('touchend', onDragEnd)
-})
+onUnmounted(stopDragging)
 </script>
 
 <style scoped>
@@ -125,6 +130,14 @@ onUnmounted(() => {
   background: #e8e8e8;
   border-radius: 20px;
   overflow: hidden;
+}
+
+:global(.theme-dark .slide-captcha .track) {
+  background: #30363d;
+}
+
+:global(.theme-dark .slide-captcha .track:not(.success) .track-text) {
+  color: #c9d1d9;
 }
 
 /* 验证成功时轨道变绿 */
@@ -195,13 +208,13 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #999;
+  color: #595f69;
   font-size: 14px;
   pointer-events: none;
   z-index: 5;
 }
 
 .track.success .track-text {
-  color: #fff;
+  color: #133e16;
 }
 </style>

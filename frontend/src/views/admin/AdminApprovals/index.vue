@@ -223,6 +223,11 @@ async function submitReject() {
   min-height: 0;
 }
 
+/* 由表格内容区滚动宽列，避免外层最小宽度让空状态也偏到屏外。 */
+.approval-page :deep(.approval-table .ant-table) {
+  min-width: 0;
+}
+
 .approval-filter {
   width: 160px;
 }

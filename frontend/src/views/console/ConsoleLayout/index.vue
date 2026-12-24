@@ -1197,7 +1197,8 @@ watch(currentRootHasKnowledgeDirectory, async (hasDirectory) => {
 }, { immediate: true })
 
 watch(() => authStore.isAdmin, () => {
-  if (!authStore.isAdmin && route.path.includes('/console/manage')) {
+  // 只有仍登录的用户被降权时才切回知识库，退出和会话到期各自由认证流程跳转。
+  if (authStore.isLoggedIn && !authStore.isAdmin && route.path.includes('/console/manage')) {
     router.push('/console/articles')
   }
 })

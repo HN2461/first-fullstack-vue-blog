@@ -24,42 +24,50 @@
     </button>
 
     <!-- 布局切换 - 使用下拉菜单 -->
-    <div class="layout-dropdown" ref="dropdownRef">
+    <!-- 移动认证页始终是单列，布局选择仅在确实有左右分栏时提供。 -->
+    <div v-if="!embedded && showLayout" ref="dropdownRef" class="layout-dropdown" @keydown.esc="closeLayoutMenu">
       <button
+        ref="layoutButton"
         class="setting-btn"
         type="button"
-        aria-label="布局设置"
-        title="布局设置"
+        :aria-label="lang === 'zh' ? '布局设置' : 'Layout'"
+        :title="lang === 'zh' ? '布局设置' : 'Layout'"
         :aria-expanded="showLayoutMenu"
         @click="showLayoutMenu = !showLayoutMenu"
       >
         <LayoutOutlined />
       </button>
       <div v-if="showLayoutMenu" class="layout-menu">
-        <div
+        <button
+          type="button"
           class="layout-menu-item"
           :class="{ active: layout === 'left' }"
+          :aria-pressed="layout === 'left'"
           @click="setLayout('left')"
         >
           <AlignLeftOutlined />
           <span>{{ lang === 'zh' ? '居左' : 'Left' }}</span>
-        </div>
-        <div
+        </button>
+        <button
+          type="button"
           class="layout-menu-item"
           :class="{ active: layout === 'center' }"
+          :aria-pressed="layout === 'center'"
           @click="setLayout('center')"
         >
           <ColumnWidthOutlined />
           <span>{{ lang === 'zh' ? '居中' : 'Center' }}</span>
-        </div>
-        <div
+        </button>
+        <button
+          type="button"
           class="layout-menu-item"
           :class="{ active: layout === 'right' }"
+          :aria-pressed="layout === 'right'"
           @click="setLayout('right')"
         >
           <AlignRightOutlined />
           <span>{{ lang === 'zh' ? '居右' : 'Right' }}</span>
-        </div>
+        </button>
       </div>
     </div>
   </div>
@@ -79,6 +87,7 @@ const props = defineProps({
   theme: { type: String, default: 'dark' },
   lang: { type: String, default: 'zh' },
   layout: { type: String, default: 'right' },
+  showLayout: { type: Boolean, default: true },
   embedded: { type: Boolean, default: false }
 })
 
@@ -87,6 +96,7 @@ const emit = defineEmits(['update:theme', 'update:lang', 'update:layout'])
 const isDark = computed(() => props.theme === 'dark')
 const showLayoutMenu = ref(false)
 const dropdownRef = ref(null)
+const layoutButton = ref(null)
 
 function toggleTheme() {
   emit('update:theme', props.theme === 'dark' ? 'light' : 'dark')
@@ -98,7 +108,12 @@ function toggleLang() {
 
 function setLayout(value) {
   emit('update:layout', value)
+  closeLayoutMenu()
+}
+
+function closeLayoutMenu() {
   showLayoutMenu.value = false
+  layoutButton.value?.focus()
 }
 
 // 点击外部关闭下拉菜单
@@ -236,6 +251,9 @@ onUnmounted(() => {
 }
 
 .layout-menu-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
   display: flex;
   align-items: center;
   gap: 8px;

@@ -22,7 +22,7 @@
       <form class="mobile-auth__form" novalidate @submit.prevent="submitValidated">
         <div class="mobile-auth__field">
           <a-input v-model:value.trim="form.email" :placeholder="lang === 'zh' ? '请输入邮箱地址' : 'Email address'"
-                   name="email" autocomplete="username" :aria-label="lang === 'zh' ? '邮箱' : 'Email'" :status="fieldStatus('email')"
+                   name="email" autocomplete="username" inputmode="email" :aria-label="lang === 'zh' ? '邮箱' : 'Email'" :status="fieldStatus('email')"
                    :aria-describedby="fieldStatus('email') ? 'login-email-hint' : undefined" size="large" allow-clear>
             <template #prefix><MailOutlined /></template>
           </a-input>
@@ -39,7 +39,7 @@
         </div>
 
         <div class="mobile-auth__field mobile-auth__captcha">
-          <SlideCaptcha ref="slideCaptchaRef" @success="onCaptchaSuccess" />
+          <SlideCaptcha ref="slideCaptchaRef" :lang="lang" @success="onCaptchaSuccess" />
         </div>
 
         <div class="mobile-auth__options">
@@ -266,6 +266,7 @@ onMounted(() => {
 
 .mobile-auth__options {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -273,6 +274,7 @@ onMounted(() => {
 }
 
 .mobile-auth__options button {
+  font-size: 14px;
   min-height: 44px;
   border: 0;
   padding: 0;

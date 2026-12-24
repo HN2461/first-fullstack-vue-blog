@@ -80,7 +80,7 @@
                     <FolderOpenOutlined v-else-if="dataRef.children?.length && isTreeNodeExpanded(dataRef.id)" />
                     <FolderOutlined v-else />
                   </span>
-                  <span class="mg-tree-name">{{ dataRef.titleText }}</span>
+                  <span class="mg-tree-name" :title="dataRef.titleText">{{ dataRef.titleText }}</span>
                   <a-tag v-if="dataRef.isSystem" color="gold" class="mg-tree-tag">锁定</a-tag>
                   <a-tag v-else-if="dataRef.status === 'hidden'" class="mg-tree-tag mg-tree-tag--hidden">隐藏</a-tag>
                   <span
@@ -108,7 +108,7 @@
               </div>
               <div class="mg-panel-title-copy">
                 <strong class="mg-panel-title">当前分类</strong>
-                <span class="mg-panel-subtitle">{{ currentCategory ? currentCategory.name : '请从左侧选择一个分类' }}</span>
+                <span class="mg-panel-subtitle">{{ currentCategory ? currentCategory.name : '请从分类树选择一个分类' }}</span>
               </div>
             </div>
             <a-space :size="6" class="mg-panel-actions" wrap>
@@ -266,7 +266,7 @@
           <div v-else class="mg-empty-state">
             <FolderOpenOutlined class="mg-empty-icon" />
             <strong>选择一个分类开始管理</strong>
-            <span>从左侧分类树中选择节点，即可编辑属性；文章列表通过弹窗查看。</span>
+            <span>从分类树中选择节点即可编辑属性，点击“查看该分类文章”打开文章列表。</span>
           </div>
         </div>
       </div>
@@ -287,6 +287,7 @@
         :key="categoryArticlesModalVisible ? selectedCategoryId : 'closed'"
         :api-fn="loadBranchArticles"
         :columns="articleColumns"
+        :scroll="{ x: 860 }"
         :auto-load="categoryArticlesModalVisible && Boolean(selectedCategoryId)"
         :page-size="8"
         :page-sizes="['8', '15', '30']"
@@ -538,8 +539,13 @@ const articleColumns = [
 ]
 
 function cloneCategoryTree(nodes = []) {
+  // 树节点的 parent 是组件内部对象，后端返回的父级 ID 只用于编辑表单。
   return nodes.map((node) => ({
-    ...node,
+    id: node.id,
+    name: node.name,
+    slug: node.slug,
+    isSystem: node.isSystem,
+    status: node.status,
     titleText: node.name,
     key: node.id,
     value: node.id,
@@ -1129,6 +1135,7 @@ onMounted(() => {
   flex: 1 1 0;
   display: grid;
   grid-template-columns: 320px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--console-page-gap);
   min-height: 0;
 }
@@ -1363,6 +1370,8 @@ onMounted(() => {
   flex-direction: column;
   gap: var(--console-page-gap);
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 /* ── 面板通用 ── */
@@ -1685,16 +1694,6 @@ onMounted(() => {
    响应式
    ═══════════════════════════════════════════ */
 @media (max-width: 1280px) {
-  .mg-workspace {
-    grid-template-columns: 1fr;
-  }
-
-  .mg-tree-aside {
-    min-height: 420px;
-  }
-}
-
-@media (max-width: 1024px) {
   .mg-page {
     height: auto;
     overflow: visible;
@@ -1704,11 +1703,21 @@ onMounted(() => {
     /* 单列时分类树和编辑区都随页面滚动，底部字段可直接触达。 */
     flex-basis: auto;
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
   }
 
   .mg-tree-aside {
+    max-height: clamp(220px, 48dvh, 420px);
+  }
+
+  .mg-tree-body {
+    /* 单列没有固定剩余高度，按内容参与计算，节点多时再在树内滚动。 */
+    flex: 1 1 auto;
     min-height: 0;
-    max-height: min(58dvh, 420px);
+  }
+
+  .mg-main {
+    overflow: visible;
   }
 
   .mg-article-panel {

@@ -21,13 +21,13 @@
 
       <a-form :model="form" layout="vertical" class="mobile-auth__form" @finish="handleSubmit">
         <a-form-item name="username" :rules="usernameRules">
-          <a-input v-model:value.trim="form.username" :placeholder="lang === 'zh' ? '请输入昵称' : 'Username'" size="large" allow-clear>
+          <a-input v-model:value.trim="form.username" :placeholder="lang === 'zh' ? '请输入昵称' : 'Username'" size="large" autocomplete="nickname" allow-clear>
             <template #prefix><UserOutlined /></template>
           </a-input>
         </a-form-item>
 
         <a-form-item name="email" :rules="emailRules">
-          <a-input v-model:value.trim="form.email" :placeholder="lang === 'zh' ? '请输入邮箱地址' : 'Email address'" size="large" allow-clear>
+          <a-input v-model:value.trim="form.email" :placeholder="lang === 'zh' ? '请输入邮箱地址' : 'Email address'" size="large" autocomplete="email" inputmode="email" allow-clear>
             <template #prefix><MailOutlined /></template>
           </a-input>
         </a-form-item>
@@ -41,9 +41,9 @@
             option-filter-prop="label"
             :placeholder="lang === 'zh' ? '性别（可选）' : 'Gender (optional)'"
           >
-            <a-select-option value="male" label="男">男</a-select-option>
-            <a-select-option value="female" label="女">女</a-select-option>
-            <a-select-option value="unknown" label="未知">未知</a-select-option>
+            <a-select-option value="male" :label="lang === 'zh' ? '男' : 'Male'">{{ lang === 'zh' ? '男' : 'Male' }}</a-select-option>
+            <a-select-option value="female" :label="lang === 'zh' ? '女' : 'Female'">{{ lang === 'zh' ? '女' : 'Female' }}</a-select-option>
+            <a-select-option value="unknown" :label="lang === 'zh' ? '未知' : 'Unspecified'">{{ lang === 'zh' ? '未知' : 'Unspecified' }}</a-select-option>
           </a-select>
         </a-form-item>
 
@@ -130,6 +130,7 @@ const permissionReasonRules = computed(() => [
 ])
 
 async function handleSubmit() {
+  if (submitting.value) return
   submitting.value = true
   errorMessage.value = ''
 

@@ -86,28 +86,23 @@
 
         <a-form :model="form" @finish="handleSubmit" layout="vertical" class="login-form">
           <a-form-item name="email" :rules="emailRules">
-            <a-input v-model:value.trim="form.email" :placeholder="lang === 'zh' ? '请输入邮箱地址' : 'Email address'" size="large" allow-clear>
+            <a-input v-model:value.trim="form.email" :placeholder="lang === 'zh' ? '请输入邮箱地址' : 'Email address'" size="large" autocomplete="username" inputmode="email" allow-clear>
               <template #prefix><MailOutlined /></template>
             </a-input>
           </a-form-item>
 
           <a-form-item name="password" :rules="passwordRules">
-            <a-input-password v-model:value="form.password" :placeholder="lang === 'zh' ? '请输入密码' : 'Password'" size="large" autocomplete="current-password" @keyup.enter="handleSubmit">
+            <a-input-password v-model:value="form.password" :placeholder="lang === 'zh' ? '请输入密码' : 'Password'" size="large" autocomplete="current-password">
               <template #prefix><LockOutlined /></template>
             </a-input-password>
           </a-form-item>
 
           <a-form-item class="captcha-item">
-            <SlideCaptcha ref="slideCaptchaRef" @success="onCaptchaSuccess" />
+            <SlideCaptcha ref="slideCaptchaRef" :lang="lang" @success="onCaptchaSuccess" />
           </a-form-item>
 
           <div class="form-options">
-            <label class="remember-label" @click="form.remember = !form.remember">
-              <span class="checkbox" :class="{ checked: form.remember }">
-                <span v-if="form.remember" class="check-icon">✓</span>
-              </span>
-              <span>{{ lang === 'zh' ? '记住账号' : 'Remember me' }}</span>
-            </label>
+            <a-checkbox v-model:checked="form.remember" class="remember-label">{{ lang === 'zh' ? '记住账号' : 'Remember me' }}</a-checkbox>
             <button type="button" class="forgot-link" @click="openForgotPasswordModal">
               {{ lang === 'zh' ? '忘记密码？' : 'Forgot password?' }}
             </button>
@@ -202,6 +197,8 @@ function openForgotPasswordModal() {
 }
 
 async function handleSubmit() {
+  // 回车和点击都由表单校验后提交，避免并发创建两个登录会话。
+  if (submitting.value) return
   if (!captchaVerified.value) {
     message.warning(lang.value === 'zh' ? '请先完成滑块验证' : 'Please complete the captcha')
     return
@@ -774,41 +771,16 @@ onMounted(() => {
 
 .form-options {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 24px;
 }
 
 .remember-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
   font-size: 14px;
   color: var(--text-secondary);
-  user-select: none;
-}
-
-.checkbox {
-  width: 18px;
-  height: 18px;
-  border: 2px solid var(--input-border);
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s;
-}
-
-.checkbox.checked {
-  background: #1677ff;
-  border-color: #1677ff;
-}
-
-.check-icon {
-  color: #fff;
-  font-size: 12px;
-  font-weight: bold;
 }
 
 .forgot-link {
@@ -851,7 +823,9 @@ onMounted(() => {
 }
 
 .login-btn:disabled {
-  background: #d9d9d9;
+  color: var(--text-secondary);
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
   box-shadow: none;
 }
 

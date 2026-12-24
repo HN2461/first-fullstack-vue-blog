@@ -650,7 +650,8 @@ onBeforeRouteUpdate((to, from) => {
 <style scoped>
 .mobile-reader {
   min-height: 100vh;
-  overflow-x: hidden;
+  /* hidden 会把阅读器变为没有纵向滚动的容器，导致顶部返回和收藏按钮随正文滚走。 */
+  overflow-x: clip;
   color: var(--text-primary);
   background: var(--bg-primary);
 }

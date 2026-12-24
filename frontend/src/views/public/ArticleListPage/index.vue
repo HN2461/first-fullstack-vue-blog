@@ -1,5 +1,5 @@
 <template>
-  <section :class="inConsole ? 'enterprise-page csdn-index' : 'section-panel csdn-index csdn-index--public'">
+  <section ref="listRef" :class="inConsole ? 'enterprise-page csdn-index' : 'section-panel csdn-index csdn-index--public'">
     <header class="csdn-index__head">
       <h2>{{ pageTitle }}</h2>
       <div class="csdn-index__count">
@@ -55,7 +55,7 @@
 
     <div class="csdn-index__pagination" v-if="!loading && !errorMessage && result.total > result.pageSize">
       <a-pagination
-        v-model:current="currentPage"
+        :current="currentPage"
         :page-size="pageSize"
         :total="result.total"
         :page-size-options="['10', '20', '30']"
@@ -69,9 +69,10 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import RequestErrorState from '@/components/RequestErrorState.vue'
+import { useArticleListPagination } from '@/composables/useArticleListPagination'
 import { listPublicArticles } from '@/services/public'
 
 const route = useRoute()
@@ -79,8 +80,7 @@ const router = useRouter()
 
 const loading = ref(false)
 const errorMessage = ref('')
-const currentPage = ref(1)
-const pageSize = ref(10)
+const { listRef, currentPage, pageSize, replaceQuery, handlePageChange } = useArticleListPagination(500)
 const result = ref({
   items: [],
   total: 0,
@@ -93,10 +93,9 @@ const inConsole = computed(() => route.path.startsWith('/console'))
 const favorites = computed(() => inConsole.value && route.query.favorites === '1')
 const hasArticles = computed(() => result.value.items.length > 0)
 const pageTitle = computed(() => {
-  if (route.params.category) return `分类 / ${decodeURIComponent(route.params.category)}`
-  if (route.params.tag) {
-    return `标签 / ${decodeURIComponent(route.params.tag)}`
-  }
+  // Vue Router 已解码路径参数，重复解码会使含百分号的分类无法渲染。
+  if (route.params.category) return `分类 / ${route.params.category}`
+  if (route.params.tag) return `标签 / ${route.params.tag}`
   return '全部文章'
 })
 
@@ -109,18 +108,6 @@ function formatDate(value) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
-
-async function syncPageQuery() {
-  const nextQuery = { ...route.query }
-
-  if (currentPage.value > 1) nextQuery.page = String(currentPage.value)
-  else delete nextQuery.page
-
-  if (pageSize.value !== 10) nextQuery.pageSize = String(pageSize.value)
-  else delete nextQuery.pageSize
-
-  await router.replace({ query: nextQuery })
 }
 
 async function loadArticles() {
@@ -137,6 +124,12 @@ async function loadArticles() {
       pageSize: pageSize.value
     })
     if (requestId !== articleRequestId) return
+    // 收藏减少或旧链接页码越界时，转到最后一页，避免有文章却只看到空白页。
+    const lastPage = Math.max(1, Math.ceil(nextResult.total / pageSize.value))
+    if (currentPage.value > lastPage) {
+      await replaceQuery({}, lastPage)
+      return
+    }
     result.value = nextResult
   } catch (error) {
     if (requestId !== articleRequestId) return
@@ -153,23 +146,13 @@ function changeFavorites(event) {
   return router.push({ query })
 }
 
-async function refreshFromRoute() {
-  currentPage.value = Math.max(1, Number.parseInt(route.query.page || '1', 10))
-  pageSize.value = Math.max(1, Number.parseInt(route.query.pageSize || '10', 10))
-  await loadArticles()
-}
-
-async function handlePageChange(page, size) {
-  currentPage.value = page
-  pageSize.value = size
-  await syncPageQuery()
-}
-
-watch(() => route.fullPath, refreshFromRoute)
-
-onMounted(async () => {
-  await refreshFromRoute()
-})
+// 同一列表可复用于分类和标签。等路由视图切换完毕后，只有仍在页面上的实例才加载数据。
+onMounted(loadArticles)
+watch(() => route.fullPath, () => {
+  if (listRef.value?.isConnected) loadArticles()
+  else articleRequestId += 1
+}, { flush: 'post' })
+onBeforeUnmount(() => { articleRequestId += 1 })
 </script>
 
 <style scoped>
@@ -188,6 +171,8 @@ onMounted(async () => {
 
 .csdn-index__head h2 {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 24px;
   line-height: 1.2;
 }
@@ -285,6 +270,7 @@ onMounted(async () => {
 
 .csdn-index__category {
   color: #e65a4f;
+  overflow-wrap: anywhere;
 }
 
 .csdn-index__state {
@@ -301,6 +287,8 @@ onMounted(async () => {
   display: flex;
   justify-content: center;
   padding-top: 14px;
+  min-width: 0;
+  overflow-x: auto;
 }
 
 @media (max-width: 960px) {
@@ -311,6 +299,21 @@ onMounted(async () => {
 }
 
 @media (max-width: 720px) {
+  .csdn-index__pagination :deep(.ant-pagination) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 6px;
+  }
+
+  .csdn-index__pagination :deep(.ant-pagination-item),
+  .csdn-index__pagination :deep(.ant-pagination-prev),
+  .csdn-index__pagination :deep(.ant-pagination-next) {
+    min-width: 32px;
+    height: 32px;
+    line-height: 30px;
+  }
+
   :deep(.csdn-index__item) {
     grid-template-columns: 96px minmax(0, 1fr);
     gap: 12px;

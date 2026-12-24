@@ -4,6 +4,7 @@
       ref="tableRef"
       :api-fn="loadTrash"
       :columns="columns"
+      :scroll="{ x: 1020 }"
       :auto-load="true"
       :page-size="10"
       :page-sizes="['10', '20', '50']"
@@ -12,7 +13,7 @@
     >
       <template #toolbar>
         <a-tooltip title="回收站中的文章不会在前台显示，可恢复或彻底删除。">
-          <a-button shape="circle">
+          <a-button shape="circle" aria-label="查看回收站说明">
             <template #icon><QuestionCircleOutlined /></template>
           </a-button>
         </a-tooltip>
@@ -290,12 +291,13 @@ function confirmEmptyTrash() {
 
 .article-title {
   font-weight: 500;
-  color: #1a1a1a;
+  color: var(--console-text);
+  overflow-wrap: anywhere;
 }
 
 .article-summary {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--console-text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -310,16 +312,24 @@ function confirmEmptyTrash() {
 
 .time-cell span:first-child {
   font-size: 13px;
-  color: #333;
+  color: var(--console-text);
 }
 
 .time-ago {
   font-size: 11px;
-  color: #bfbfbf;
+  color: var(--console-text-secondary);
 }
 
 .text-muted {
-  color: #bfbfbf;
+  color: var(--console-text-secondary);
   font-size: 13px;
+}
+
+/* 窄屏表格随行数增高，交由外层工作区滚动，确保末行和分页都能到达。 */
+@media (max-width: 900px) {
+  .trash-page {
+    height: auto;
+    overflow: visible;
+  }
 }
 </style>

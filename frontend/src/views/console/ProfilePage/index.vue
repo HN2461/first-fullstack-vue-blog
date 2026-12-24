@@ -116,7 +116,7 @@
               <strong>个人头像</strong>
               <span>头像会同步展示在顶部用户区、个人中心和互动场景。</span>
             </div>
-            <a-space>
+            <a-space wrap>
               <a-button @click="triggerAvatarUpload">
                 <template #icon><CameraOutlined /></template>
                 更新头像
@@ -975,7 +975,7 @@ onMounted(async () => {
 <style scoped>
 .profile-page {
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: 280px minmax(0, 1fr);
   gap: 16px;
   height: calc(var(--console-page-available-height) - 16px);
   overflow: hidden;
@@ -984,6 +984,7 @@ onMounted(async () => {
 
 /* ========== 左侧卡片 ========== */
 .profile-sidebar {
+  min-width: 0;
   height: 100%;
   min-height: 0;
 }
@@ -1151,6 +1152,7 @@ onMounted(async () => {
 
 /* ========== 右侧卡片 ========== */
 .profile-main {
+  container-type: inline-size;
   min-width: 0;
   height: 100%;
   min-height: 0;
@@ -1454,10 +1456,33 @@ onMounted(async () => {
   line-height: 1.6;
 }
 
-/* 响应式 */
-@media (max-width: 768px) {
+/* 侧栏和桌面菜单也会占用可用宽度，按表单实际空间切换单列。 */
+@container (max-width: 580px) {
+  .profile-form > .ant-row > .ant-col {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+
+  .profile-avatar-panel,
+  .permission-header,
+  .permission-request-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .permission-request-item > div {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .permission-request-meta {
+    justify-items: start;
+  }
+}
+
+@media (max-width: 768px), (min-width: 1025px) and (max-width: 1150px) {
   .profile-page {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     height: auto;
     overflow: visible;
   }
@@ -1471,14 +1496,16 @@ onMounted(async () => {
   }
 
   .tab-list {
-    display: flex;
-    overflow-x: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(124px, 100%), 1fr));
+    gap: 4px;
     padding: 8px;
   }
 
   .tab-item {
-    width: auto;
-    flex-shrink: 0;
+    gap: 6px;
+    padding-inline: 8px;
+    min-height: 40px;
   }
 
   .tab-arrow {
@@ -1493,11 +1520,6 @@ onMounted(async () => {
     height: auto;
     min-height: 400px;
     padding: 20px 16px;
-  }
-
-  .profile-avatar-panel {
-    align-items: flex-start;
-    flex-direction: column;
   }
 }
 </style>

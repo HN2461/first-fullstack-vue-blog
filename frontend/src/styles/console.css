@@ -1418,7 +1418,8 @@ body:has(.enterprise-admin-shell) {
   }
 
   .enterprise-topnav-brand strong {
-    max-width: min(96px, 28vw);
+    /* 品牌优先使用网格分配的剩余空间，只有传输等按钮占用空间时才省略。 */
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1621,10 +1622,6 @@ body:has(.enterprise-admin-shell) {
     .enterprise-topnav-brand {
       gap: 6px;
       padding-inline: 4px;
-    }
-
-    .enterprise-topnav-brand strong {
-      max-width: 78px;
     }
 
     .enterprise-topnav-actions .ant-btn.enterprise-icon-action,

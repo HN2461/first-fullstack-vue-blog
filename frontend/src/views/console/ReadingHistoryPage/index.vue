@@ -1,5 +1,5 @@
 <template>
-  <section class="enterprise-page reading-history-page">
+  <section ref="listRef" class="enterprise-page reading-history-page">
     <div class="reading-history-toolbar">
       <a-segmented v-model:value="status" class="reading-history-filter" :options="statusOptions" />
       <span class="reading-history-toolbar__count">{{ result.total }} 条记录</span>
@@ -37,7 +37,8 @@
         :page-size="pageSize"
         :total="result.total"
         show-less-items
-        @change="loadRecords"
+        :show-size-changer="false"
+        @change="changePage"
       />
     </div>
   </section>
@@ -68,12 +69,19 @@ const statusOptions = [
   { label: '已完成', value: 'completed' }
 ]
 const currentPage = ref(1)
+const listRef = ref(null)
 const pageSize = 12
 const loading = ref(false)
 const hasLoaded = ref(false)
 const loadError = ref('')
 const result = ref({ items: [], total: 0, unfinishedCount: 0 })
 let requestId = 0
+
+function changePage(page) {
+  currentPage.value = page
+  listRef.value?.closest('.enterprise-content')?.scrollTo({ top: 0, behavior: 'auto' })
+  return loadRecords()
+}
 
 async function loadRecords() {
   const currentRequestId = ++requestId

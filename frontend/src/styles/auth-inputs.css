@@ -41,7 +41,7 @@
 
 /* 占位符 */
 .theme-dark .ant-input::placeholder {
-  color: #484f58 !important;
+  color: #98a2b3 !important;
 }
 
 /* 输入框前缀图标 */
@@ -203,4 +203,89 @@
 /* 输入框聚焦阴影 */
 .ant-input-affix-wrapper-focused {
   box-shadow: 0 0 0 3px rgba(9, 105, 218, 0.15) !important;
+}
+
+/* 登录和注册共用分栏边界。工具区固定在表单外，短屏滚动时不会盖住输入框。 */
+#app :is(.login-page, .register-page):is(.layout-left, .layout-right) > :is(.login-right, .register-right) {
+  min-width: 380px;
+}
+
+#app :is(.login-page, .register-page).layout-right > :is(.login-right, .register-right) {
+  height: calc(100% - 72px);
+  margin-top: 72px;
+  padding-top: 12px;
+  padding-bottom: 72px;
+}
+
+#app :is(.login-page, .register-page) > :is(.login-left, .register-left) {
+  min-width: 0;
+  padding-inline: clamp(36px, 5.5vw, 80px);
+  justify-content: flex-start;
+}
+
+#app :is(.login-page, .register-page) .left-content {
+  /* 长站点描述或浏览器放大时，只滚动中间内容，始终保留品牌和备案。 */
+  min-height: 0;
+  margin-block: auto;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+
+#app :is(.login-page, .register-page) .left-footer {
+  left: clamp(36px, 5.5vw, 80px);
+  right: 24px;
+  bottom: 14px;
+  color: var(--text-secondary);
+}
+
+#app :is(.login-page, .register-page) .brand-logo {
+  max-width: calc(100% - 184px);
+}
+
+#app :is(.login-page, .register-page) .logo-text {
+  min-width: 0;
+}
+
+#app :is(.login-page, .register-page) .logo-text :is(h3, p) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (max-height: 720px), (max-width: 1200px) {
+  #app :is(.login-page, .register-page) .hero-text .line {
+    font-size: clamp(28px, 5.6vh, 38px);
+  }
+
+  #app :is(.login-page, .register-page) .hero-text h1 {
+    margin-bottom: 12px;
+  }
+
+  #app :is(.login-page, .register-page) :is(.hero-text, .features) {
+    margin-bottom: 20px;
+  }
+
+  #app :is(.login-page, .register-page) .feature-item {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  #app :is(.login-page, .register-page).layout-right > :is(.login-right, .register-right) {
+    padding-bottom: 24px;
+  }
+}
+
+@media (max-height: 600px) {
+  #app :is(.login-page, .register-page) :is(.hero-text, .features) {
+    margin-bottom: 12px;
+  }
+
+  #app :is(.login-page, .register-page) .stat-num {
+    font-size: 24px;
+  }
+
+  #app :is(.login-page, .register-page) .hero-desc {
+    font-size: 14px;
+  }
 }

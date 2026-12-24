@@ -4,6 +4,7 @@
       ref="tableRef"
       :api-fn="fetchComments"
       :columns="columns"
+      :scroll="{ x: 1080 }"
       :params="filterParams"
       :auto-load="true"
       :page-size="15"
@@ -386,6 +387,17 @@ async function review(id, action) {
 }
 
 /* ===== 响应式 ===== */
+@media (max-width: 900px) {
+  .comment-review-page {
+    height: auto;
+    overflow: visible;
+  }
+
+  .comment-table {
+    flex-basis: auto;
+  }
+}
+
 @media (max-width: 768px) {
   .comment-topbar {
     flex-wrap: wrap;
@@ -394,7 +406,7 @@ async function review(id, action) {
 
   .comment-content {
     max-width: 200px;
-  -webkit-line-clamp: 2;
+    -webkit-line-clamp: 2;
   }
 }
 </style>

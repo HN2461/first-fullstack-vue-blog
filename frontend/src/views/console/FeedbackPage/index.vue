@@ -185,6 +185,10 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
   min-height: 0;
   flex: 1;
 }
+/* 列宽由 BlogTable 的 scroll.x 管理，外层额外的 720px 会把空状态和按钮推到屏外。 */
+.feedback-page :deep(.blog-table .ant-table) {
+  min-width: 0;
+}
 .feedback-page__search {
   width: 250px;
 }
@@ -220,6 +224,8 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
   gap: 12px;
   color: var(--console-text-secondary);
   padding: 24px;
+  white-space: normal;
+  text-align: center;
 }
 .feedback-page__empty > :first-child {
   font-size: 30px;
@@ -227,6 +233,15 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
 }
 .feedback-page__empty > strong {
   color: var(--console-text);
+}
+@media (max-width: 900px) {
+  .feedback-page {
+    height: auto;
+  }
+
+  .feedback-page > :deep(.blog-table) {
+    flex-basis: auto;
+  }
 }
 @media (max-width: 600px) {
   .feedback-page__search {

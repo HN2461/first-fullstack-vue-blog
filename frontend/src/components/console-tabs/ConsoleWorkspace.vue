@@ -15,7 +15,8 @@
         :class="['enterprise-content', { 'enterprise-content--immersive': immersive }]"
       >
         <div :class="['enterprise-content-inner', { 'enterprise-content-inner--immersive': immersive }]">
-          <router-view v-slot="{ Component, route: viewRoute }">
+          <!-- 退出时标签偏好随用户一起清空，不能用新的 key 重挂载受保护页面。 -->
+          <router-view v-if="authStore.isLoggedIn" v-slot="{ Component, route: viewRoute }">
             <keep-alive :max="10">
               <component
                 :is="Component"

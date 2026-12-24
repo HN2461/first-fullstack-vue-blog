@@ -1,16 +1,21 @@
 <template>
-  <section class="enterprise-page csdn-search">
+  <section ref="listRef" class="enterprise-page csdn-search">
     <div ref="searchInputWrapperRef" class="csdn-search__command">
       <a-input
         ref="searchInputRef"
         v-model:value.trim="query"
         size="large"
         placeholder="搜索文章标题、摘要、正文"
+        aria-label="搜索文章标题、摘要、正文"
+        role="combobox"
+        aria-autocomplete="list"
+        :aria-expanded="showDropdown && dropdownItems.length > 0"
+        :aria-controls="showDropdown ? 'article-search-suggestions' : undefined"
+        :aria-activedescendant="activeDropdownIndex >= 0 ? 'article-search-option-' + activeDropdownIndex : undefined"
         allow-clear
         @focus="handleInputFocus"
         @input="onInputChange"
         @keydown="handleSearchKeydown"
-        @pressEnter="submitSearch({ applyActive: true })"
       >
         <template #prefix>
           <SearchOutlined />
@@ -26,29 +31,35 @@
           <a-button v-if="!query && searchHistory.length > 0" type="link" size="small" danger @click="clearHistory">清空</a-button>
         </div>
 
-        <button
-          v-for="(item, index) in dropdownItems"
-          :key="item.slug || item.title || item"
-          type="button"
-          :class="['csdn-search__dropdown-item', { 'is-active': index === activeDropdownIndex }]"
-          :aria-selected="index === activeDropdownIndex"
-          @mousedown.prevent="applyDropdownItem(item)"
-        >
-          <SearchOutlined />
-          <span>{{ typeof item === 'string' ? item : item.title }}</span>
-          <small v-if="typeof item !== 'string' && item.category">{{ item.category.name }}</small>
-        </button>
+        <div id="article-search-suggestions" role="listbox" :aria-label="query ? '搜索建议' : '最近搜索'">
+          <button
+            v-for="(item, index) in dropdownItems"
+            :id="'article-search-option-' + index"
+            :key="item.slug || item.title || item"
+            type="button"
+            role="option"
+            tabindex="-1"
+            :class="['csdn-search__dropdown-item', { 'is-active': index === activeDropdownIndex }]"
+            :aria-selected="index === activeDropdownIndex"
+            @mousedown.prevent
+            @click.prevent.stop="applyDropdownItem(item)"
+          >
+            <SearchOutlined />
+            <span>{{ typeof item === 'string' ? item : item.title }}</span>
+            <small v-if="typeof item !== 'string' && item.category">{{ item.category.name }}</small>
+          </button>
+        </div>
       </div>
     </div>
 
-    <div v-if="searched" class="csdn-search__resultbar">
-      <span>共 {{ total }} 条结果</span>
+    <div v-if="searched && !loading && !errorMessage" class="csdn-search__resultbar">
+      <span role="status">共 {{ total }} 条结果</span>
       <span v-if="tookMs > 0">{{ tookMs }}ms</span>
-      <span v-if="activeCategory">分类筛选中</span>
-      <span v-if="activeTag">标签筛选中</span>
+      <a-button v-if="activeCategory" type="link" size="small" @click="toggleCategory('')">清除分类</a-button>
+      <a-button v-if="activeTag" type="link" size="small" @click="toggleTag('')">清除标签</a-button>
     </div>
 
-    <div v-if="searched && (facets.categories.length || facets.tags.length)" class="csdn-search__facet-strip">
+    <div v-if="searched && !loading && !errorMessage && (facets.categories.length || facets.tags.length)" class="csdn-search__facet-strip">
       <div v-if="facets.categories.length" class="csdn-search__facet-row">
         <strong>分类</strong>
         <button
@@ -102,8 +113,10 @@
       <div v-else-if="!searched" class="csdn-search__state">输入关键词后开始检索。</div>
       <a-empty v-else-if="searched && total === 0" description="没有找到相关文章">
         <template #description>
-          <p>没有找到与 “{{ query }}” 相关的文章</p>
+          <p>没有找到与“{{ searchQuery }}”相关的文章</p>
         </template>
+        <a-button v-if="activeCategory || activeTag" @click="replaceQuery({ category: undefined, tag: undefined })">清除筛选</a-button>
+        <a-button v-else @click="clearQuery">清除关键词</a-button>
       </a-empty>
 
       <template v-else>
@@ -136,9 +149,9 @@
       </template>
     </div>
 
-    <div class="csdn-search__pagination" v-if="searched && totalPages > 1">
+    <div class="csdn-search__pagination" v-if="searched && !loading && !errorMessage && totalPages > 1">
       <a-pagination
-        v-model:current="currentPage"
+        :current="currentPage"
         :page-size="pageSize"
         :total="total"
         :page-size-options="['10', '20', '30']"
@@ -153,25 +166,25 @@
 
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { SearchOutlined } from '@ant-design/icons-vue'
 import RequestErrorState from '@/components/RequestErrorState.vue'
+import { useArticleListPagination } from '@/composables/useArticleListPagination'
 import { getSearchSuggestions, searchPublicArticles } from '@/services/public'
 
 const route = useRoute()
-const router = useRouter()
-
+const { listRef, currentPage, pageSize, replaceQuery, handlePageChange } = useArticleListPagination(100)
 const query = ref('')
+// 输入中的文字与已提交的检索条件分开，返回结果页时按链接恢复筛选和页码。
+const searchQuery = computed(() => String(route.query.q || '').trim())
 const searched = ref(false)
 const loading = ref(false)
 const errorMessage = ref('')
 const matchMode = ref('AND')
 const sortBy = ref('relevance')
-const currentPage = ref(1)
-const pageSize = ref(10)
-const activeCategory = ref('')
-const activeTag = ref('')
+const activeCategory = computed(() => String(route.query.category || ''))
+const activeTag = computed(() => String(route.query.tag || ''))
 
 const searchInputRef = ref(null)
 const searchInputWrapperRef = ref(null)
@@ -208,10 +221,6 @@ const dropdownItems = computed(() => {
   return searchHistory.value
 })
 
-function resetDropdownIndex() {
-  activeDropdownIndex.value = dropdownItems.value.length > 0 ? 0 : -1
-}
-
 function articlePath(article) {
   const slug = encodeURIComponent(article.slug)
   return {
@@ -227,24 +236,12 @@ function formatDate(value) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
-async function syncRouteQuery() {
-  const nextQuery = { ...route.query }
-
-  if (query.value) nextQuery.q = query.value
-  else delete nextQuery.q
-
-  if (nextQuery.q === route.query.q) return
-
-  await router.replace({ query: nextQuery })
-}
-
-async function runSearch({ resetPage = false } = {}) {
+async function runSearch() {
   const currentSearchVersion = ++searchVersion
-  const searchQuery = query.value
+  const keyword = searchQuery.value
   clearSuggestions()
-  if (resetPage) currentPage.value = 1
 
-  if (!searchQuery) {
+  if (!keyword) {
     result.value = {
       items: [],
       total: 0,
@@ -258,19 +255,16 @@ async function runSearch({ resetPage = false } = {}) {
     searched.value = false
     loading.value = false
     errorMessage.value = ''
-    await syncRouteQuery()
     return
   }
 
   loading.value = true
   searched.value = true
   errorMessage.value = ''
-  await syncRouteQuery()
-  if (currentSearchVersion !== searchVersion) return
 
   try {
     const params = {
-      q: searchQuery,
+      q: keyword,
       mode: matchMode.value,
       sort: sortBy.value,
       page: currentPage.value,
@@ -282,8 +276,13 @@ async function runSearch({ resetPage = false } = {}) {
 
     const nextResult = await searchPublicArticles(params)
     if (currentSearchVersion !== searchVersion) return
+    const lastPage = Math.max(1, Math.ceil(nextResult.total / pageSize.value))
+    if (currentPage.value > lastPage) {
+      await replaceQuery({}, lastPage)
+      return
+    }
     result.value = nextResult
-    saveHistory(searchQuery)
+    saveHistory(keyword)
   } catch (error) {
     if (currentSearchVersion === searchVersion) errorMessage.value = error.message || '搜索失败'
   } finally {
@@ -291,21 +290,24 @@ async function runSearch({ resetPage = false } = {}) {
   }
 }
 
-function submitSearch({ applyActive = false } = {}) {
-  if (applyActive && showDropdown.value && activeDropdownIndex.value >= 0) {
-    const item = dropdownItems.value[activeDropdownIndex.value]
-    if (item) {
-      applyDropdownItem(item)
-      return
-    }
-  }
+async function submitSearch() {
+  const keyword = query.value.trim()
+  if (!keyword) return clearQuery()
+  query.value = keyword
+  clearSuggestions()
+  const changed = await replaceQuery({ q: keyword })
+  if (!changed) await runSearch()
+}
 
-  runSearch({ resetPage: true })
+function clearQuery() {
+  query.value = ''
+  clearSuggestions()
+  return replaceQuery({ q: undefined, category: undefined, tag: undefined })
 }
 
 function handleInputFocus() {
   showDropdown.value = dropdownItems.value.length > 0
-  resetDropdownIndex()
+  activeDropdownIndex.value = -1
 }
 
 function clearSuggestions() {
@@ -323,8 +325,7 @@ function onInputChange() {
   const suggestionQuery = query.value
 
   if (!suggestionQuery) {
-    showDropdown.value = searchHistory.value.length > 0
-    resetDropdownIndex()
+    if (searchQuery.value || activeCategory.value || activeTag.value) clearQuery()
     return
   }
 
@@ -334,7 +335,6 @@ function onInputChange() {
       if (currentSuggestionVersion !== suggestionVersion) return
       suggestions.value = response.items || []
       showDropdown.value = suggestions.value.length > 0
-      resetDropdownIndex()
     } catch {
       if (currentSuggestionVersion === suggestionVersion) clearSuggestions()
     }
@@ -342,10 +342,19 @@ function onInputChange() {
 }
 
 function handleSearchKeydown(event) {
-  if (event.key === 'Escape' && showDropdown.value) {
+  // 中文输入法的回车用于确认候选字。用户用方向键明确选中建议后才替换检索词。
+  if (event.isComposing || event.keyCode === 229) return
+  if (event.key === 'Enter') {
     event.preventDefault()
-    showDropdown.value = false
-    activeDropdownIndex.value = -1
+    const selected = showDropdown.value && dropdownItems.value[activeDropdownIndex.value]
+    if (selected) applyDropdownItem(selected)
+    else submitSearch()
+    return
+  }
+
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    clearSuggestions()
     return
   }
 
@@ -359,15 +368,9 @@ function handleSearchKeydown(event) {
 
   event.preventDefault()
 
-  if (!showDropdown.value) {
-    showDropdown.value = true
-    resetDropdownIndex()
-    return
-  }
-
-  const lastIndex = dropdownItems.value.length - 1
+  showDropdown.value = true
   const offset = event.key === 'ArrowDown' ? 1 : -1
-  const current = activeDropdownIndex.value < 0 ? (offset > 0 ? -1 : 0) : activeDropdownIndex.value
+  const current = activeDropdownIndex.value < 0 ? (offset > 0 ? -1 : dropdownItems.value.length) : activeDropdownIndex.value
   activeDropdownIndex.value = (current + offset + dropdownItems.value.length) % dropdownItems.value.length
 
   nextTick(() => {
@@ -387,31 +390,27 @@ function applyDropdownItem(item) {
   submitSearch()
 }
 
-function handlePageChange(page, size) {
-  currentPage.value = page
-  pageSize.value = size
-  runSearch()
-}
-
 function toggleCategory(slug) {
-  activeCategory.value = activeCategory.value === slug ? '' : slug
+  return replaceQuery({ category: activeCategory.value === slug ? undefined : slug || undefined })
 }
 
 function toggleTag(slug) {
-  activeTag.value = activeTag.value === slug ? '' : slug
+  return replaceQuery({ tag: activeTag.value === slug ? undefined : slug || undefined })
 }
 
 function onDocumentClick(event) {
   if (!searchInputWrapperRef.value?.contains(event.target)) {
-    showDropdown.value = false
-    activeDropdownIndex.value = -1
+    clearSuggestions()
   }
 }
 
 function loadHistory() {
   try {
     const data = localStorage.getItem(historyKey.value)
-    searchHistory.value = data ? JSON.parse(data) : []
+    const items = data ? JSON.parse(data) : []
+    searchHistory.value = Array.isArray(items)
+      ? items.filter(item => typeof item === 'string' && item.trim()).slice(0, HISTORY_LIMIT)
+      : []
   } catch {
     searchHistory.value = []
   }
@@ -439,42 +438,24 @@ function clearHistory() {
   activeDropdownIndex.value = -1
 }
 
-watch([activeCategory, activeTag], () => {
-  if (searched.value && query.value) {
-    runSearch({ resetPage: true })
-  }
-})
-
-watch(() => route.query.q, async (nextValue) => {
-  const nextQuery = String(nextValue || '')
-  if (nextQuery === query.value) return
-
-  query.value = nextQuery
-  if (nextQuery) {
-    await runSearch({ resetPage: true })
+watch(() => route.fullPath, () => {
+  if (route.name !== 'ConsoleSearch') {
+    searchVersion += 1
+    clearSuggestions()
     return
   }
-
-  await runSearch()
-})
+  query.value = searchQuery.value
+  runSearch()
+}, { immediate: true })
 
 watch(historyKey, () => {
   clearSuggestions()
   loadHistory()
 }, { immediate: true })
 
-onMounted(async () => {
+onMounted(() => {
   document.addEventListener('click', onDocumentClick)
-
-  const initialQuery = String(route.query.q || '')
-  if (initialQuery) {
-    query.value = initialQuery
-    await runSearch({ resetPage: true })
-  }
-
-  nextTick(() => {
-    searchInputRef.value?.focus?.()
-  })
+  if (!searchQuery.value) searchInputRef.value?.focus?.()
 })
 
 onUnmounted(() => {
@@ -576,13 +557,16 @@ onUnmounted(() => {
   color: var(--console-text-secondary);
 }
 
-.csdn-search__dropdown-item span {
+.csdn-search__dropdown-item span,
+.csdn-search__dropdown-item small {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .csdn-search__dropdown-item small {
+  max-width: min(28vw, 240px);
   color: var(--text-muted);
 }
 
@@ -637,6 +621,7 @@ onUnmounted(() => {
 
 .csdn-search__facet-chip {
   flex: 0 0 auto;
+  min-height: 32px;
   border: none;
   padding: 0;
   color: var(--text-secondary);
@@ -735,6 +720,11 @@ onUnmounted(() => {
 
 .csdn-search__category {
   color: #e65a4f;
+  overflow-wrap: anywhere;
+}
+
+.csdn-search__list :deep(.ant-empty-description) {
+  overflow-wrap: anywhere;
 }
 
 .csdn-search__state {
@@ -750,6 +740,8 @@ onUnmounted(() => {
   display: flex;
   justify-content: center;
   padding-top: 14px;
+  min-width: 0;
+  overflow-x: auto;
 }
 
 @media (max-width: 960px) {
@@ -759,6 +751,21 @@ onUnmounted(() => {
 }
 
 @media (max-width: 720px) {
+  .csdn-search__pagination :deep(.ant-pagination-item),
+  .csdn-search__pagination :deep(.ant-pagination-prev),
+  .csdn-search__pagination :deep(.ant-pagination-next) {
+    min-width: 32px;
+    height: 32px;
+    line-height: 30px;
+  }
+
+  .csdn-search__pagination :deep(.ant-pagination) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 6px;
+  }
+
   :deep(.csdn-search__item) {
     grid-template-columns: 96px minmax(0, 1fr);
     gap: 12px;

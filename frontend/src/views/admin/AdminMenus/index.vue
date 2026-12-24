@@ -142,12 +142,12 @@
             <a-row :gutter="16">
               <a-col :xs="24" :lg="12">
                 <a-form-item label="菜单名称" name="name">
-                  <a-input v-model:value="form.name" maxlength="40" />
+                  <a-input v-model:value="form.name" :maxlength="40" />
                 </a-form-item>
               </a-col>
               <a-col :xs="24" :lg="12">
                 <a-form-item label="菜单编码" name="code">
-                  <a-input v-model:value="form.code" maxlength="80" :disabled="selectedMenuIsSystem" />
+                  <a-input v-model:value="form.code" :maxlength="80" :disabled="selectedMenuIsSystem" />
                 </a-form-item>
               </a-col>
             </a-row>
@@ -396,7 +396,7 @@ function selectMenu(id) {
 
 function scrollToMenuForm() {
   // 上下排列时，树上的新增和叶子编辑需要把目标表单带入视野。
-  if (!window.matchMedia('(max-width: 1100px)').matches) return
+  if (!window.matchMedia('(max-width: 1200px)').matches) return
   nextTick(() => formHeadingRef.value?.scrollIntoView({ block: 'start' }))
 }
 
@@ -919,9 +919,25 @@ watch(expandedKeys, () => {
   border-top: 1px dashed color-mix(in srgb, var(--console-border, #d9d9d9) 86%, transparent);
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
   .menu-workbench-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .menu-form-panel :deep(.ant-card-head-wrapper) {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-block: 10px;
+  }
+
+  .menu-form-panel :deep(.ant-card-head-title) {
+    flex: 1 0 100%;
+  }
+
+  .menu-form-panel :deep(.ant-card-extra) {
+    margin-left: 0;
   }
 }
 </style>
