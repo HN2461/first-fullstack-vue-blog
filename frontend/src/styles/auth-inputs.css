@@ -224,12 +224,16 @@
 }
 
 #app :is(.login-page, .register-page) .left-content {
-  /* 长站点描述或浏览器放大时，只滚动中间内容，始终保留品牌和备案。 */
+  /* 隐藏介绍区的滚动条，长站点描述或浏览器放大时仍可滚动，始终保留品牌和备案。 */
   min-height: 0;
   margin-block: auto;
   overflow-y: auto;
   overflow-wrap: anywhere;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+
+#app :is(.login-page, .register-page) .left-content::-webkit-scrollbar {
+  display: none;
 }
 
 #app :is(.login-page, .register-page) .left-footer {
