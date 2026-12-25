@@ -436,13 +436,14 @@
       "summary": "公司电脑在 2026-04-30 的原始 Windows、Node 与 npm 采样。保留历史输出，补充版本建议、缓存路径、npm doctor 结果及与另一台机器对照时的判断边界。",
       "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-07-篇：Node-环境对比报告（DESKTOP-OAP8VID）.md",
       "production": {
-        "hash": "8c274d5a29babc90cbdc4570701201e8325fb65be1b90467a06e6267687f1111",
+        "hash": "4b30e95ed5a5137aa685663de42bfc7955b3feb4e4b1de6f5c886e47e686fa3c",
         "updatedAt": "2026-08-16T14:39:48.203Z",
         "ref": "e5e5e3a6",
         "pushFields": [
           "contentHash",
           "summary"
-        ]
+        ],
+        "storedSourceHash": "8c274d5a29babc90cbdc4570701201e8325fb65be1b90467a06e6267687f1111"
       },
       "local": {
         "hash": "38bfb1820799c2b50a27a235508b505f4d39d5a8d95844d51833155e19c53435",
@@ -462,13 +463,14 @@
       "summary": "个人电脑在 2026-04-30 的原始 Windows、Node 与 npm 采样。保留历史输出，补充版本建议、缓存路径、npm doctor 结果及与另一台机器对照时的判断边界。",
       "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-08-篇：Node-环境对比报告（LAPTOP-5AP3767K）.md",
       "production": {
-        "hash": "954a7a5f189810b6b664e3ab8dded9b6d0be1bad3fe156fa629d71844c393fc8",
+        "hash": "9b3fa191fc124ca5eba1b0260fbfcfae80887cbbbc3775b6ae57cac42704f380",
         "updatedAt": "2026-08-16T14:39:48.203Z",
         "ref": "e5e5e3a6",
         "pushFields": [
           "contentHash",
           "summary"
-        ]
+        ],
+        "storedSourceHash": "954a7a5f189810b6b664e3ab8dded9b6d0be1bad3fe156fa629d71844c393fc8"
       },
       "local": {
         "hash": "0891d4c8e5b29db92c78e5e9bb7a840e39094ae81ac7f04b05f24516e379ceb9",
@@ -492,7 +494,7 @@
     "frontendMarkdownTests": 12,
     "backendArticleTests": 7,
     "encoding": "UTF-8 无 BOM",
-    "authority": "以生产 articles 集合的 title、summary、sourceHash、updatedAt 作为本轮 8 篇的发布前基线。分类、标签、排序、发布状态和访问范围未变。"
+    "authority": "逐篇比对标题、摘要和正文。第 7、8 篇旧库 sourceHash 按 CRLF 计算，三方比较基线按脚本统一 LF 重算。原始采样保留。"
   },
   "production": {
     "status": "待生产同步",
