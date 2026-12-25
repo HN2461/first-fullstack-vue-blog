@@ -9,7 +9,7 @@ import sys
 
 TARGETS = {'frontend': ('frontend',), 'backend': ('backend',), 'full': ('frontend', 'backend')}
 MARKER = 'release-success.json'
-FRONT = {'frontend-before', 'frontend-current'}
+FRONT = {'frontend-before', 'frontend-current', 'frontend.nginx.before-release.conf'}
 BACK = {'backend-before', 'backend.env.before-release', 'mongodb-before',
         'personal-blog.nginx.before-release.conf', 'uploads-before',
         'uploads-private-before', 'work-journal-private-before'}

@@ -3,7 +3,6 @@ import { computed, createApp, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import 'dayjs/locale/zh-cn'
-import Antd from 'ant-design-vue'
 import App from './App.vue'
 import { router } from './router'
 import { useAuthStore } from './stores/auth'
@@ -30,7 +29,6 @@ const pinia = createPinia()
 
 app.use(pinia)
 app.use(router)
-app.use(Antd)
 
 const authStore = useAuthStore()
 const appStore = useAppStore()
@@ -59,14 +57,11 @@ setAuthExpiredHandler(() => {
   }
 })
 
-Promise.allSettled([
-  // 首次导航守卫已经恢复会话，等它完成再挂载即可，同时保留站点配置的并行请求。
-  router.isReady(),
-  siteStore.loadProfile()
-]).then(() => {
-  appStore.initializeTheme({
-    defaultTheme: siteStore.profile.defaultTheme,
-    user: authStore.user
-  })
-  app.mount('#app')
+// 先挂载外壳和导航反馈。受保护组件仍由守卫放行，站点资料与账号主题由 App 同步。
+appStore.initializeTheme({
+  defaultTheme: siteStore.profile.defaultTheme,
+  user: authStore.user
 })
+// 站点请求失败时保留缓存资料，后续页面可重试。
+siteStore.loadProfile().catch(() => {})
+app.mount('#app')

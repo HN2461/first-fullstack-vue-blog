@@ -58,7 +58,7 @@ watch(isHome, () => {
 }, { flush: 'sync' })
 
 onMounted(async () => {
-  const profile = await siteStore.loadProfile()
+  const profile = await siteStore.loadProfile().catch(() => siteStore.profile)
   appStore.setSiteDefaultTheme(profile.defaultTheme)
 })
 

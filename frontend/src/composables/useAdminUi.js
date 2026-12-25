@@ -1,5 +1,5 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import { useConsoleTabsStore } from '@/stores/consoleTabs'
 import { buildConsoleTabKey } from '@/utils/consoleTabs'
@@ -99,7 +99,10 @@ export function useUnsavedChanges(options) {
   const baseline = ref('')
   const ready = ref(false)
   const route = useRoute()
+  const router = useRouter()
   const tabsStore = useConsoleTabsStore()
+  let trackedRoute = router.currentRoute.value
+  let discardTarget
 
   const currentSnapshot = computed(() => serializeSnapshot(getSnapshot?.()))
   const isDirty = computed(() => ready.value && resolveEnabled() && currentSnapshot.value !== baseline.value)
@@ -127,15 +130,26 @@ export function useUnsavedChanges(options) {
   })
 
   watch(isDirty, (dirty) => {
-    tabsStore.setDirty(route, dirty)
+    // 当前路由会随其他标签变化。清理操作只影响最初登记了修改的标签。
+    if (dirty) trackedRoute = router.currentRoute.value
+    tabsStore.setDirty(trackedRoute, dirty)
   }, { immediate: true })
 
-  onUnmounted(() => {
-    window.removeEventListener('beforeunload', handleBeforeUnload)
-    tabsStore.setDirty(route, false)
+  // 等路由完成切换后再淘汰旧实例，确保返回标签时按“丢弃修改”重新加载。
+  // 目标资源下载失败或被另一个守卫拦截时，原表单仍须保留离开保护。
+  const stop = router.afterEach((to, from, failure) => {
+    if (discardTarget !== to) return
+    discardTarget = null
+    if (!failure) tabsStore.invalidate(buildConsoleTabKey(from))
   })
 
-  onBeforeRouteLeave(() => {
+  onUnmounted(() => {
+    stop()
+    window.removeEventListener('beforeunload', handleBeforeUnload)
+    tabsStore.setDirty(trackedRoute, false)
+  })
+
+  onBeforeRouteLeave((to) => {
     if (!isDirty.value) {
       return true
     }
@@ -154,12 +168,8 @@ export function useUnsavedChanges(options) {
         okType: 'default',
         centered: true,
         onOk() {
-          pauseTracking()
-          tabsStore.setDirty(route, false)
+          discardTarget = to
           resolve(true)
-          // 等路由完成切换后再淘汰旧实例，确保返回标签时按“丢弃修改”重新加载。
-          const leavingTabKey = buildConsoleTabKey(route)
-          setTimeout(() => tabsStore.invalidate(leavingTabKey), 0)
         },
         onCancel() {
           resolve(false)

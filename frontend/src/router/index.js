@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { installNavigationFeedback } from './navigationFeedback'
 import { useAuthStore } from '@/stores/auth'
 import { useSiteStore } from '@/stores/site'
 import { registrationClosedTarget } from '@/utils/authRedirect'
@@ -623,6 +624,8 @@ function isImplementedConsolePath(path) {
   return matched.some((record) => record.name && record.name !== 'NotFound' && record.name !== 'ConsoleUnavailable')
 }
 
+installNavigationFeedback(router)
+
 router.beforeEach(async (to) => {
   const authStore = useAuthStore()
 
@@ -685,6 +688,6 @@ router.beforeEach(async (to) => {
   return true
 })
 
-router.afterEach((to) => {
-  document.title = buildDocumentTitle(to.meta.title)
+router.afterEach((to, from, failure) => {
+  if (!failure) document.title = buildDocumentTitle(to.meta.title)
 })

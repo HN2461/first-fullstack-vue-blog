@@ -4,6 +4,10 @@ import { createApp, defineComponent, h, nextTick, reactive } from 'vue'
 import { Tree } from 'ant-design-vue'
 import MediaCategoryWorkspace from './MediaCategoryWorkspace.vue'
 
+// 按需导入从模块取得组件。保留每个用例传入真实树或尺寸替身的能力。
+const controls = vi.hoisted(() => ({}))
+vi.mock('ant-design-vue/es', () => controls)
+
 let app
 let host
 let emitted
@@ -55,12 +59,6 @@ function mountModal(props, handlers = {}, treeComponent = Tree) {
       return () => h('div', slots.default?.())
     }
   })
-  const modalStub = defineComponent({
-    props: { open: Boolean },
-    setup(_props, { slots }) {
-      return () => h('div', [slots.title?.(), slots.default?.()])
-    }
-  })
   const inputStub = defineComponent({
     props: { value: String, autofocus: Boolean },
     emits: ['update:value'],
@@ -82,12 +80,12 @@ function mountModal(props, handlers = {}, treeComponent = Tree) {
       onDelete: (value) => emitted.delete?.(value)
     })
   })
-  for (const name of ['a-button']) app.component(name, buttonStub)
-  for (const name of ['a-tooltip', 'a-empty', 'a-form', 'a-form-item', 'a-tag', 'a-select', 'a-textarea']) app.component(name, passthrough)
-  app.component('a-modal', modalStub)
-  app.component('a-input', inputStub)
-  // 分组、标题点击和受控展开使用真实树组件，只有视口尺寸测试需要截取传入参数。
-  app.component('a-tree', treeComponent)
+  Object.assign(controls, {
+    Button: buttonStub, Tooltip: passthrough, Empty: passthrough, Form: passthrough,
+    FormItem: passthrough, Tag: passthrough, Select: passthrough, Textarea: passthrough,
+    // 分组、标题点击和受控展开使用真实树组件，只有视口尺寸测试需要截取传入参数。
+    Tree: treeComponent, Input: inputStub
+  })
   host = document.createElement('div')
   document.body.appendChild(host)
   app.mount(host)

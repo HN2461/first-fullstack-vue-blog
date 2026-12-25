@@ -1,8 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h } from 'vue'
-import { Tag } from 'ant-design-vue'
 import MediaFolderCard from './MediaFolderCard.vue'
+
+// 浮层实际挂载到页面外部，这里只检查卡片交给浮层的完整内容。
+vi.mock('ant-design-vue/es', async original => ({
+  ...await original(),
+  Tooltip: {
+    props: { title: String },
+    setup(props, { slots }) {
+      return () => h('span', { 'data-tooltip': props.title }, slots.default())
+    }
+  }
+}))
 
 let app
 
@@ -10,14 +20,6 @@ function renderCard(folder) {
   const host = document.createElement('div')
   const open = vi.fn()
   app = createApp(MediaFolderCard, { folder, onOpen: open })
-  app.component('a-tag', Tag)
-  // 浮层实际挂载到页面外部，这里只检查卡片交给浮层的完整内容。
-  app.component('a-tooltip', {
-    props: { title: String },
-    setup(props, { slots }) {
-      return () => h('span', { 'data-tooltip': props.title }, slots.default())
-    }
-  })
   app.mount(host)
   const card = host.querySelector('.media-folder-card')
   return {

@@ -66,6 +66,7 @@
 </template>
 
 <script setup>
+import { navigateMenu } from '@/utils/menuNavigation'
 import { computed, ref, watch } from 'vue'
 import { Modal, message } from 'ant-design-vue'
 import { useRouter } from 'vue-router'
@@ -125,7 +126,7 @@ async function loadRecords() {
 
 function closeAndNavigate(path) {
   drawerOpen.value = false
-  router.push(path)
+  navigateMenu(router, path)
 }
 
 function continueReading(item) {
@@ -171,7 +172,7 @@ function removeRecord(item) {
 
 function openAllRecords() {
   drawerOpen.value = false
-  router.push('/console/reading-history')
+  navigateMenu(router, '/console/reading-history')
 }
 
 watch(

@@ -11,11 +11,13 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts' / 'recovery'))
+import frontend_assets as assets
 import release_retention as retention
 import snapshot
 
@@ -128,6 +130,105 @@ def render(target, directory=ROOT, **flags):
         return runpy.run_path(str(ROOT / 'scripts/deploy_remote.py'))
 
 
+class FrontendAssetsTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.conf = self.root / 'site.conf'
+        self.original = ('    root /www/personal-blog/frontend;\n'
+                         '    add_header Strict-Transport-Security "max-age=31536000" always;\n'
+                         '    location / {\n        try_files $uri $uri/ /index.html;\n    }\n'
+                         '    location = /builtin-media.json { return 404; }\n')
+        self.conf.write_text(self.original, encoding='utf-8')
+        self.live = self.root / 'frontend'
+        self.history = self.root / 'runtime/frontend-history/assets'
+        self.build(self.live, 0)
+
+    def build(self, front, version):
+        directory = front / 'assets'
+        directory.mkdir(parents=True)
+        (front / 'index.html').write_text('<script src="/assets/index-%08d.js"></script>' % version)
+        (front / 'builtin-media.json').write_text('private')
+        (directory / ('index-%08d.js' % version)).write_text('entry' + str(version))
+        (directory / ('MemoPage-%08d.js' % version)).write_text('page' + str(version))
+        (directory / 'shared-12345678.css').write_text('style')
+        (directory / 'worker-abcdefgh.js').write_text('worker')
+
+    def prepare(self, version):
+        release = self.root / ('backups/release-20261226-1000%02d' % version)
+        self.build(release / 'frontend-next', version)
+        return release
+
+    @staticmethod
+    def simulate_exchange(left, right):
+        # 在 Windows 临时目录模拟 Linux 的交换结果，不写入真实站点。
+        temp = left.with_name('holding')
+        left.rename(temp)
+        right.rename(left)
+        temp.rename(right)
+
+    def test_four_releases_keep_two_previous_versions_and_no_private_files(self):
+        with patch.object(assets, 'exchange', self.simulate_exchange), patch.object(subprocess, 'check_call') as service:
+            for version in range(1, 5):
+                release = self.prepare(version)
+                prior = assets.previous_frontend(release)
+                assets.switch_frontend(self.root, release, prior, self.conf)
+                self.assertIn('index-%08d.js' % version, (self.live / 'index.html').read_text())
+                self.assertFalse((self.live / ('assets/MemoPage-%08d.js' % (version - 1))).exists())
+                if version >= 3:
+                    self.assertTrue((self.history / ('MemoPage-%08d.js' % (version - 3))).exists())
+                assets.finish_history(self.root, [self.live, release / 'frontend-before'] + prior)
+                retention.rotate(release.parent, release.name[8:], 'frontend')
+                self.assertEqual(len(list(self.history.glob('MemoPage-*.js'))), min(version + 1, 3))
+                self.assertFalse((self.history / 'builtin-media.json').exists())
+                self.assertTrue((self.history / 'worker-abcdefgh.js').exists())
+                for age in range(min(version, 2) + 1):
+                    self.assertEqual((self.history / ('MemoPage-%08d.js' % (version - age))).read_text(),
+                                     'page' + str(version - age))
+            self.assertEqual(service.call_count, 2)
+            self.assertEqual(len(list(release.parent.glob('release-*'))), 2)
+            content = self.conf.read_text(encoding='utf-8')
+            self.assertEqual(assets.static_config(content), content)
+            self.assertEqual(content.replace(assets.STATIC_BLOCK, ''), self.original)
+            self.assertIn('try_files $uri =404;', content)
+            self.assertIn('expires -1;', content)
+            self.assertNotIn('/backups', content)
+
+    def test_conflicting_files_and_unverified_material_are_rejected(self):
+        release = self.prepare(1)
+        new = release / 'frontend-next'
+        self.assertEqual(assets.previous_frontend(self.prepare(2)), [])
+        (new / 'assets/shared-12345678.css').write_text('changed')
+        with self.assertRaises(ValueError):
+            assets.stage_history(self.root, [self.live, new])
+        (new / 'assets/shared-12345678.css').write_text('style')
+        (new / 'assets/secret.json').write_text('not public')
+        with self.assertRaises(ValueError):
+            assets.stage_history(self.root, [new])
+        (new / 'assets/secret.json').unlink()
+        assets.stage_history(self.root, [self.live, new])
+        (self.history / 'unknown.txt').write_text('do not remove')
+        with self.assertRaises(ValueError):
+            assets.stage_history(self.root, [new])
+        self.assertTrue((self.history / 'unknown.txt').exists())
+        (new / 'assets/index-00000001.js').unlink()
+        with self.assertRaises(ValueError):
+            assets.public_files(new)
+
+    def test_config_failure_keeps_original_site_and_blocks_switch(self):
+        release = self.prepare(1)
+        with self.assertRaises(ValueError):
+            assets.static_config(self.original + '    location /assets/ { }\n')
+        with patch.object(assets, 'exchange') as exchange, patch.object(
+                subprocess, 'check_call', side_effect=[RuntimeError('nginx -t'), None, None]):
+            with self.assertRaises(RuntimeError):
+                assets.switch_frontend(self.root, release, [], self.conf)
+            exchange.assert_not_called()
+        self.assertEqual(self.conf.read_text(encoding='utf-8'), self.original)
+        self.assertTrue((self.live / 'assets/index-00000000.js').exists())
+
+
 class ScriptTest(unittest.TestCase):
     def test_templates(self):
         bash = shutil.which('bash')
@@ -145,7 +246,7 @@ class ScriptTest(unittest.TestCase):
             for shell in [cfg['script'], cfg['finalize']]:
                 self.assertNotRegex(shell, r'__[A-Z_]+__')
                 subprocess.run([bash, '-n'], input=shell, encoding='utf-8', check=True)
-                for name, source in re.findall(r"<<'(PY|ROTATE)'\n(.*?)\n\1\n", shell, re.S):
+                for name, source in re.findall(r"<<'(PY|ROTATE|ASSETS)'\n(.*?)\n\1\n", shell, re.S):
                     ast.parse(source, filename=name, feature_version=(3, 6))
         special = render('backend', DEPLOY_RUN_DATABASE_TASKS='1', DEPLOY_RUN_FEEDBACK_MIGRATION='1')
         self.assertIn('npm run question-bank:seed:apply', special['script'])
@@ -190,12 +291,21 @@ class ScriptTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             work = Path(temp)
             (work / 'release').mkdir()
+            index = b'<script type="module" src="/assets/index-ABCDEFGH.js"></script>'
+            sample = {'/assets/index-ABCDEFGH.js': b'entry', '/assets/MemoPage-abc12345.js': b'page',
+                      '/assets/MemoPage-abc12345.css': b'css'}
+            previous = {'/assets/MemoPage-efg12345.js': b'old-js', '/assets/MemoPage-efg12345.css': b'old-css'}
             with ZipFile(work / 'release/frontend-dist.zip', 'w') as archive:
-                archive.writestr('index.html', b'expected')
+                archive.writestr('index.html', index)
+                for name, contents in sample.items():
+                    archive.writestr(name[1:], contents)
             cfg = render('full')
             verify = cfg['verify_site']
             responses = {'/api/health': b'{"data":{"service":"personal-fullstack-blog-api","status":"ok"}}',
-                         '/api/ready': b'{"data":{"status":"ready"}}', '/': b'expected'}
+                         '/api/ready': b'{"data":{"status":"ready"}}', '/': index, '/console/articles': index,
+                         **sample, **previous}
+            content_types = {name: 'text/css' if name.endswith('.css') else 'application/javascript'
+                             for name in [*sample, *previous]}
 
             class Reply:
                 status = 200
@@ -203,6 +313,10 @@ class ScriptTest(unittest.TestCase):
                 def __init__(self, request, timeout):
                     self.url = request.full_url
                     self.path = request.selector
+                    if self.path.startswith('/assets/missing-') and self.path not in responses:
+                        raise HTTPError(self.url, 404, 'missing', {}, None)
+                    self.headers = {'Content-Type': content_types.get(self.path, 'text/html'),
+                                    'Cache-Control': 'max-age=31536000' if self.path in content_types else 'no-cache'}
 
                 def __enter__(self):
                     return self
@@ -214,7 +328,15 @@ class ScriptTest(unittest.TestCase):
                     return responses[self.path]
 
             with patch.dict(verify.__globals__, urlopen=Reply, packages=[(work / 'release/frontend-dist.zip',)]):
-                verify()
+                verify(previous)
+                # 即使首页和 API 正常，任一新旧分块错误都不能登记成功。
+                for path in [*sample, *previous, '/console/articles']:
+                    with patch.dict(responses, {path: b'wrong'}), self.assertRaises(ValueError):
+                        verify(previous)
+                with patch.dict(content_types, {'/assets/MemoPage-abc12345.js': 'text/html'}), self.assertRaises(ValueError):
+                    verify(previous)
+                with patch.dict(responses, {'/assets/missing-20261222-120000.js': index}), self.assertRaises(ValueError):
+                    verify(previous)
                 responses['/'] = b'old'
                 with self.assertRaises(ValueError):
                     verify()

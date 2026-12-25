@@ -4,18 +4,22 @@ import { createApp, defineComponent, h, nextTick, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import BlogTable from './BlogTable.vue'
 
+// 在模块导入处提供测试替身，保留真实的请求状态机与插槽交互。
+const controls = vi.hoisted(() => ({}))
+vi.mock('ant-design-vue/es', () => controls)
+
 let app
 let host
 let tableRef
 
-function registerStub(appInstance, name, render) {
-  appInstance.component(name, defineComponent({
+function registerStub(name, render) {
+  controls[name] = defineComponent({
     inheritAttrs: false,
     props: ['dataSource', 'description', 'loading', 'message', 'title'],
     setup(props, { attrs, slots }) {
       return () => render(props, attrs, slots)
     }
-  }))
+  })
 }
 
 function mountTable(apiFn, autoLoad = false) {
@@ -33,25 +37,25 @@ function mountTable(apiFn, autoLoad = false) {
     }
   }))
 
-  registerStub(app, 'a-table', (props, _attrs, slots) => h('div', { class: 'stub-table' },
+  registerStub('Table', (props, _attrs, slots) => h('div', { class: 'stub-table' },
     props.dataSource?.length
       ? props.dataSource.map((record) => h('div', { class: 'stub-row', key: record.id }, record.title))
       : slots.empty?.()
   ))
-  registerStub(app, 'a-alert', (props, _attrs, slots) => h('div', { class: 'stub-alert', role: 'alert' }, [
+  registerStub('Alert', (props, _attrs, slots) => h('div', { class: 'stub-alert', role: 'alert' }, [
     h('strong', props.message || props.title),
     h('p', props.description),
     ...(slots.action?.() || [])
   ]))
-  registerStub(app, 'a-button', (_props, attrs, slots) => h('button', {
+  registerStub('Button', (_props, attrs, slots) => h('button', {
     ...attrs,
     onClick: attrs.onClick
   }, slots.default?.()))
-  registerStub(app, 'a-empty', (props, _attrs, slots) => h('div', { class: 'stub-empty' }, slots.description?.() || props.description))
-  registerStub(app, 'a-tooltip', (_props, _attrs, slots) => h('span', slots.default?.()))
-  registerStub(app, 'a-popover', (_props, _attrs, slots) => h('span', slots.default?.()))
-  registerStub(app, 'a-pagination', () => h('div'))
-  registerStub(app, 'a-checkbox', (_props, _attrs, slots) => h('span', slots.default?.()))
+  registerStub('Empty', (props, _attrs, slots) => h('div', { class: 'stub-empty' }, slots.description?.() || props.description))
+  registerStub('Tooltip', (_props, _attrs, slots) => h('span', slots.default?.()))
+  registerStub('Popover', (_props, _attrs, slots) => h('span', slots.default?.()))
+  registerStub('Pagination', () => h('div'))
+  registerStub('Checkbox', (_props, _attrs, slots) => h('span', slots.default?.()))
   app.mount(host)
 }
 

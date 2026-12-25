@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createApp, defineComponent, h, nextTick } from 'vue'
+import { createApp, h, nextTick } from 'vue'
 import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
@@ -9,6 +9,13 @@ import { getPublicHome, getPublicHomeGallery } from '@/services/public'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useSiteStore } from '@/stores/site'
+
+// 模板现按需导入组件，直接在导入边界替换，保持原首页布局和请求测试的范围。
+vi.mock('ant-design-vue/es', async () => {
+  const { h } = await import('vue')
+  const names = ['Button', 'Alert', 'Spin', 'Tag', 'Row', 'Col', 'Card', 'Space', 'Empty', 'Pagination', 'Drawer']
+  return Object.fromEntries(names.map(name => [name, { render() { return h('div', this.$slots.default?.()) } }]))
+})
 
 vi.mock('@/services/public', () => ({ getPublicHome: vi.fn(), getPublicHomeGallery: vi.fn(), getPublicSiteProfile: vi.fn() }))
 vi.mock('./HomeGalleryPlayer.vue', () => ({
@@ -50,10 +57,6 @@ async function mount({ count = 0, gallery = true, width = 1280 } = {}) {
   app.use(router)
   useAppStore(pinia).viewportWidth = width
   useSiteStore(pinia).setProfile({ homeGalleryEnabled: gallery, siteTitle: '测试站', defaultTheme: 'light' })
-  const passthrough = defineComponent({ setup(_, { slots }) { return () => h('div', slots.default?.()) } })
-  for (const name of ['a-button', 'a-alert', 'a-spin', 'a-tag', 'a-row', 'a-col', 'a-card', 'a-space', 'a-empty', 'a-pagination', 'a-drawer']) {
-    app.component(name, passthrough)
-  }
   host = document.createElement('div')
   document.body.appendChild(host)
   app.mount(host)

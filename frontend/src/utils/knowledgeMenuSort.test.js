@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import {
   compareKnowledgeMenuArticles,
+  groupKnowledgeArticles,
   isUncategorizedKnowledgeArticle
 } from './knowledgeMenuSort'
 
@@ -56,5 +57,21 @@ describe('compareKnowledgeMenuArticles', () => {
     expect(isUncategorizedKnowledgeArticle({
       category: { id: 'active-category', slug: 'active' }
     }, categoryIds)).toBe(false)
+  })
+
+  it('目录分组复用原编号和排序，独立排序不影响原表，失效分类仍能回收', () => {
+    const list = [
+      { category: { id: 'a' }, sortOrder: 2 },
+      { category: { id: 'b' } },
+      { category: { id: 'a' }, sortOrder: 1 },
+      { category: null },
+      { category: { id: 'gone' } }
+    ]
+    const groups = groupKnowledgeArticles(list)
+    expect(groups.get('a').sort(compareKnowledgeMenuArticles)).toEqual([list[2], list[0]])
+    expect(groups.get('b')).toEqual([list[1]])
+    expect(list.filter(item => isUncategorizedKnowledgeArticle(item, new Set(['a', 'b']))))
+      .toEqual([list[3], list[4]])
+    expect(groupKnowledgeArticles().size).toBe(0)
   })
 })

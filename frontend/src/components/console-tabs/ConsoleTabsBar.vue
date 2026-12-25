@@ -106,8 +106,9 @@
 </template>
 
 <script setup>
+import { navigateMenu } from '@/utils/menuNavigation'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { isNavigationFailure, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Modal } from 'ant-design-vue'
 import Sortable from 'sortablejs'
 import {
@@ -176,14 +177,13 @@ function confirmDiscard(count = 1) {
 
 async function openTab(tab) {
   if (!tab || tab.key === activeKey.value) return
-  await router.push(tab.fullPath)
+  await navigateMenu(router, tab.fullPath)
 }
 
 async function activateTab(tab) {
   if (!tab) return false
   if (tab.key === activeKey.value) return true
-  const failure = await router.push(tab.fullPath)
-  return !isNavigationFailure(failure)
+  return navigateMenu(router, tab.fullPath)
 }
 
 function ensureHomeTab() {
@@ -209,8 +209,7 @@ async function closeTab(tab) {
       tabsStore.setAffix(tab.key, true)
       return
     }
-    const failure = await router.push(fallback.fullPath)
-    if (isNavigationFailure(failure)) return
+    if (!(await navigateMenu(router, fallback.fullPath))) return
   }
   tabsStore.remove(tab.key)
 }
@@ -223,15 +222,13 @@ async function closeTabSet(targetTabs, preferredTab = null) {
 
   const removingActive = closableTabs.some((tab) => tab.key === activeKey.value)
   if (preferredTab && preferredTab.key !== activeKey.value) {
-    const failure = await router.push(preferredTab.fullPath)
-    if (isNavigationFailure(failure)) return
+    if (!(await navigateMenu(router, preferredTab.fullPath))) return
   } else if (removingActive) {
     let fallback = tabsStore.tabs.find((tab) => !closableTabs.some((item) => item.key === tab.key))
     if (!fallback) fallback = ensureHomeTab()
     if (!fallback) return
     if (fallback.key !== activeKey.value) {
-      const failure = await router.push(fallback.fullPath)
-      if (isNavigationFailure(failure)) return
+      if (!(await navigateMenu(router, fallback.fullPath))) return
     }
   }
   tabsStore.removeMany(closableTabs.map((tab) => tab.key))
@@ -243,8 +240,7 @@ async function clearOtherTabs(tab) {
   const dirtyCount = removingTabs.filter((item) => tabsStore.isDirty(item.key)).length
   if (dirtyCount > 0 && !(await confirmDiscard(dirtyCount))) return
   if (tab.key !== activeKey.value) {
-    const failure = await router.push(tab.fullPath)
-    if (isNavigationFailure(failure)) return
+    if (!(await navigateMenu(router, tab.fullPath))) return
   }
   tabsStore.keepOnly(tab.key)
 }

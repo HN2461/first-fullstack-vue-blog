@@ -52,6 +52,7 @@ function Get-ReleaseTree {
   $paths = @('scripts')
   $inputs = @('scripts/deploy-release.ps1', 'scripts/deploy_remote.py', 'scripts/package-release.ps1', 'scripts/release-checks.ps1', 'scripts/check-encoding.ps1', 'scripts/recovery/release_retention.py')
   if ($Target -in 'frontend', 'full') {
+    $inputs += 'scripts/recovery/frontend_assets.py'
     $paths += 'frontend'
     $inputs += @('frontend/src', 'frontend/public', 'frontend/scripts', 'frontend/index.html', 'frontend/package*.json', 'frontend/vite.config.js')
   }

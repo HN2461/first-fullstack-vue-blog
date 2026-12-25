@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
-import Antd, { theme } from 'ant-design-vue'
+import { theme } from 'ant-design-vue/es'
 import { useAuthStore } from '@/stores/auth'
 import { useConsoleTabsStore } from '@/stores/consoleTabs'
 import ToolsPage from './index.vue'
@@ -59,7 +59,6 @@ beforeEach(async () => {
   app = createApp({ render: () => h(RouterView) })
   app.use(pinia)
   app.use(router)
-  app.use(Antd)
   app.mixin({
     mounted() {
       if (['AModal', 'ASelect', 'APopover'].includes(this.$options.name)) {
@@ -70,6 +69,7 @@ beforeEach(async () => {
     }
   })
   app.mount(host)
+  await vi.dynamicImportSettled()
   await vi.waitFor(() => expect(host.querySelector('.tools-switcher')).not.toBeNull())
   await vi.waitFor(() => expect(host.querySelector('.developer-tool-workspace')).not.toBeNull())
 })

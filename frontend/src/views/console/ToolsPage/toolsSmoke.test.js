@@ -3,7 +3,9 @@ import { webcrypto } from 'node:crypto'
 import { TextDecoder, TextEncoder } from 'node:util'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
-import Antd from 'ant-design-vue'
+// 首次转换组件库属于测试环境准备，避免全量并发测试时挤占第一个工具的交互时限。
+// 不做全局注册，仍验证各工具按需引入的真实控件。
+import 'ant-design-vue/es'
 import { EditorView } from '@codemirror/view'
 import { TOOL_CATALOG } from './toolCatalog'
 import { processJson } from './logic/json'
@@ -245,9 +247,11 @@ describe('工具目录真实组件接线', () => {
     host = document.createElement('div')
     document.body.appendChild(host)
     app = createApp({ render: () => h(tool.component) })
-    app.use(Antd)
     app.config.errorHandler = (cause) => errors.push(cause)
     app.mount(host)
+    // 自动导入后首个工具按需解析控件，先等真实模块落地，加载失败直接报告原错误。
+    await vi.dynamicImportSettled()
+    expect(errors).toEqual([])
     await vi.waitFor(() => expect(host.querySelector('.tool-panel, .tool-text-workspace, .developer-tool-workspace')).not.toBeNull())
     await exercise(tool.key)
     await flush()

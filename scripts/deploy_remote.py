@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from zipfile import ZipFile
 import os
@@ -158,39 +159,21 @@ if [ "$PUBLISH_FRONTEND" = "1" ]; then
   unzip -oq /www/personal-blog/backups/.incoming-__RELEASE_ID__/frontend-dist.zip -d "$FRONTEND_NEXT"
   test -s "$FRONTEND_NEXT/index.html"
   test -d "$FRONTEND_NEXT/assets"
-  python3 - "$FRONTEND_NEXT" <<'PY'
-from pathlib import Path
-import re
-import sys
-
-root = Path(sys.argv[1])
-html = (root / 'index.html').read_text(encoding='utf-8')
-assets = re.findall(r'(?:src|href)="([^" ]+\.(?:js|css))"', html)
-missing = [asset for asset in assets if not asset.startswith(('http://', 'https://', '//', 'data:')) and not (root / asset.lstrip('/')).is_file()]
-if missing:
-    raise SystemExit('Frontend release references missing assets: ' + ', '.join(missing))
-if not assets:
-    raise SystemExit('Frontend index.html does not reference any JS or CSS assets')
-print(f'FRONTEND_ASSETS_VERIFIED={len(assets)}')
-PY
-
-  # 入口和静态资源已核验。旧目录直接改名为回退副本，无需事先复制整棵目录。
+  # 入口和静态资源先核验。原子交换让旧目录直接成为回退副本，无需复制整棵目录。
   echo "[18/20] Switch frontend with rollback copy"
   rollback_frontend() {
     code=$?
     if [ "$code" -ne 0 ] && [ -d "$FRONTEND_BEFORE" ]; then
       echo "Frontend deployment failed; restoring the previous frontend"
-      rm -rf /www/personal-blog/frontend
+      mv /www/personal-blog/frontend "$FRONTEND_NEXT"
       mv "$FRONTEND_BEFORE" /www/personal-blog/frontend
     fi
     exit "$code"
   }
   trap rollback_frontend EXIT
-  mv /www/personal-blog/frontend "$FRONTEND_BEFORE"
-  if ! mv "$FRONTEND_NEXT" /www/personal-blog/frontend; then
-    mv "$FRONTEND_BEFORE" /www/personal-blog/frontend
-    exit 1
-  fi
+  python3 - switch "__RELEASE_ID__" <<'PY'
+__FRONTEND_ASSETS__
+PY
   test -s /www/personal-blog/frontend/index.html
 fi
 
@@ -211,6 +194,9 @@ bookmark_reset_step = 'npm run bookmark:reset:apply' if reset_bookmark_data else
 script = script.replace('__BOOKMARK_RESET_STEP__', bookmark_reset_step)
 question_bank_history_step = 'npm run question-bank:history:clear:apply' if clear_question_bank_history else "echo 'Question bank history cleanup skipped'"
 script = script.replace('__QUESTION_BANK_HISTORY_STEP__', question_bank_history_step)
+# 在同一条已校验的 SSH 连接内运行，不把发布工具或版本清单写进网站。
+asset_script = (Path(__file__).parent / 'recovery' / 'frontend_assets.py').read_text(encoding='utf-8') if publish_frontend else ''
+script = script.replace('__FRONTEND_ASSETS__', asset_script)
 script = script.replace('__PUBLISH_FRONTEND__', '1' if publish_frontend else '0')
 script = script.replace('__RELEASE_ID__', release_id)
 checks = '\n'.join(f"echo '{value}  {remote}' | sha256sum -c -" for _, remote, value in packages)
@@ -366,6 +352,7 @@ finalize = r"""set -euo pipefail
 export RELEASE_TARGET='__TARGET__'
 export RELEASE_ID='__RELEASE_ID__'
 export RELEASE_COMMIT='__RELEASE_COMMIT__'
+__FINISH_ASSETS__
 python3 - <<'PY'
 from datetime import datetime, timezone
 from pathlib import Path
@@ -421,6 +408,8 @@ python3 - "$RELEASE_ID" "$RELEASE_TARGET" <<'ROTATE'
 __ROLLBACK_RETENTION__
 ROTATE
 """
+finish_assets = ("python3 - finish \"$RELEASE_ID\" <<'ASSETS'\n" + asset_script + "\nASSETS") if publish_frontend else ''
+finalize = finalize.replace('__FINISH_ASSETS__', finish_assets)
 finalize = finalize.replace('__TARGET__', target).replace('__RELEASE_ID__', release_id)
 finalize = finalize.replace('__RELEASE_COMMIT__', commit)
 rotation = Path(os.environ['DEPLOY_PROJECT_ROOT']) / 'scripts' / 'recovery' / 'release_retention.py'
@@ -454,30 +443,92 @@ def run_remote(client, command, title, seconds):
         raise RuntimeError(title + '失败，停止后续操作')
 
 
-def verify_site():
-    """从开发机访问实际站点，防止 SPA 兜底页或旧版首页被当成成功。"""
+def bundle_samples(archive):
+    """提取构建入口与按需页面样本。切换前确认样本可用，避免上线后才发现发布包缺件。"""
+    index = archive.read('index.html')
+    entry = re.search(rb'<script[^>]+src="(/assets/[^"]+\.js)"', index)
+    if not entry:
+        raise ValueError('缺少入口脚本')
+    name = entry.group(1).decode()
+    samples = {name: archive.read(name[1:])}
+    for ext in ('.js', '.css'):
+        matches = [n for n in archive.namelist() if n.startswith('assets/MemoPage-') and n.endswith(ext)]
+        if len(matches) != 1:
+            raise ValueError('未找到唯一的个人记录页样本 ' + ext)
+        samples['/' + matches[0]] = archive.read(matches[0])
+    return samples
+
+
+def previous_samples(sftp):
+    """在切换前取线上旧 JS 和 CSS 样本。优先选新包中缺失的懒加载资源，以验证历史回退。"""
+    path = '/www/personal-blog/frontend/assets/'
+    files = sftp.listdir(path)
+    with ZipFile(packages[0][0]) as archive:
+        bundle_samples(archive)
+        current = set(archive.namelist())
+    samples = {}
+    for ext in ('.js', '.css'):
+        names = [n for n in files if n.endswith(ext) and re.fullmatch(r'[\w.~+-]+-[\w-]{8}\.(?:js|css)', n)]
+        name = min(names, key=lambda n: ('assets/' + n in current, not n.startswith('MemoPage-'), n))
+        with sftp.open(path + name, 'rb') as stream:
+            samples['/assets/' + name] = stream.read(2 * 1024 * 1024)
+    return samples
+
+
+def verify_site(previous=None):
+    """从开发机核对公网响应。只对临时网络异常重读，验收失败不重新部署或登记成功。"""
     base = os.environ.get('DEPLOY_PUBLIC_URL', 'https://haonan.online').rstrip('/')
     if not base.startswith('https://'):
         raise ValueError('请提供有效的 HTTPS 公网站点地址')
 
-    def read(path):
-        with urlopen(Request(base + path, headers={'Cache-Control': 'no-cache'}), timeout=12) as response:
-            if response.status != 200 or not response.url.startswith(base + '/'):
-                raise ValueError('公网验收地址或状态异常')
-            return response.read(1024 * 1024)
+    def read(path, types=(), cache=''):
+        for attempt in range(3):
+            try:
+                request = Request(base + path, headers={'Cache-Control': 'no-cache', 'Accept-Encoding': 'identity'})
+                with urlopen(request, timeout=15) as response:
+                    if response.status != 200 or response.url != base + path:
+                        raise ValueError('公网验收地址或状态异常 ' + path)
+                    if types and response.headers.get('Content-Type', '').split(';')[0].strip() not in types:
+                        raise ValueError('公网资源类型不符 ' + path)
+                    if cache and cache not in response.headers.get('Cache-Control', ''):
+                        raise ValueError('公网缓存策略未生效 ' + path)
+                    return response.read(2 * 1024 * 1024 + 1)
+            except HTTPError:
+                raise
+            except (TimeoutError, URLError, ConnectionError):
+                if attempt == 2:
+                    raise
+                time.sleep(attempt + 1)
 
     health = json.loads(read('/api/health'))['data']
     if health.get('status') != 'ok' or health.get('service') != 'personal-fullstack-blog-api':
         raise ValueError('公网 API 健康检查失败')
     if publish_backend and json.loads(read('/api/ready'))['data'].get('status') != 'ready':
         raise ValueError('公网 API 未就绪')
-    home = read('/')
+    home = read('/', ('text/html',), 'no-cache') if publish_frontend else read('/')
     if not home:
         raise ValueError('网站首页为空')
     if publish_frontend:
         with ZipFile(packages[0][0]) as archive:
             if archive.read('index.html') != home:
                 raise ValueError('公网首页与本次构建不符，请核对实际版本或缓存')
+            if read('/console/articles', ('text/html',), 'no-cache') != home:
+                raise ValueError('控制台直达未返回本次入口')
+            samples = dict(previous or {})
+            samples.update(bundle_samples(archive))
+            for name, expected in samples.items():
+                types = ('text/css',) if name.endswith('.css') else ('application/javascript', 'text/javascript')
+                if not expected or read(name, types, 'max-age=31536000') != expected:
+                    raise ValueError('页面分块内容不符 ' + name)
+            # 路由和静态文件必须走不同的兜底分支，缺失脚本不能再返回首页 HTML。
+            try:
+                read('/assets/missing-' + release_id + '.js')
+            except HTTPError as error:
+                if error.code != 404:
+                    raise
+            else:
+                raise ValueError('缺失静态资源未返回 404')
+            print('PUBLIC_FRONTEND_FILES_VERIFIED=' + str(len(samples)), flush=True)
     print('PUBLIC_SITE_VERIFIED=1', flush=True)
 
 
@@ -508,8 +559,9 @@ def deploy():
                     started = time.monotonic()
                     sftp.put(str(local), remote)
                     print(f'UPLOAD {local.name} ({time.monotonic() - started:.2f}s)', flush=True)
+                previous = previous_samples(sftp) if publish_frontend else None
                 run_remote(client, script, 'REMOTE_EXIT', 1800)
-                verify_site()
+                verify_site(previous)
                 run_remote(client, finalize, 'RELEASE_METADATA_EXIT', 600)
             finally:
                 # SSH 失联时宁可留下可识别的传输目录，禁止递归删除未知文件。

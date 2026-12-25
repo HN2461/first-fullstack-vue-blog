@@ -235,10 +235,11 @@ function handleSitePreview(event) {
 onMounted(() => {
   window.addEventListener('entrance-effect-preview', handlePreview)
   window.addEventListener('site-entrance-preview', handleSitePreview)
-  Promise.all([
+  // 页面外壳可以早于站点配置挂载。请求暂时失败时仍按已有配置判断是否展示。
+  Promise.allSettled([
     authStore.ready ? Promise.resolve() : authStore.restoreSession(),
     siteStore.loadProfile()
-  ]).finally(() => {
+  ]).then(() => {
     tryAutoPlay()
   })
 })

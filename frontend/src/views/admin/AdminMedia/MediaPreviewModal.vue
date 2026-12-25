@@ -170,7 +170,7 @@
               <p>{{ textError }}</p>
               <a-button size="small" @click="loadTextPreview(record)">重新加载</a-button>
             </div>
-            <MediaMarkdownPreview v-else :content="textContent" :asset-base="markdownAssetBase" />
+            <DeferredPanel v-else label="Markdown 预览" :loader="loadMarkdownPreview" :content="textContent" :asset-base="markdownAssetBase" />
           </template>
 
           <template v-else-if="previewType === 'text'">
@@ -239,10 +239,13 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { LoadingOutlined, CheckOutlined, CloseOutlined, ColumnWidthOutlined, CompressOutlined, CopyOutlined, CustomerServiceOutlined, DownloadOutlined, ExportOutlined, FileUnknownOutlined, FileZipOutlined, FullscreenExitOutlined, FullscreenOutlined, InfoCircleOutlined, LinkOutlined, ReloadOutlined, RotateLeftOutlined, RotateRightOutlined, ZoomInOutlined, ZoomOutOutlined } from '@ant-design/icons-vue'
 import MediaDocxPreview from './MediaDocxPreview.vue'
-import MediaMarkdownPreview from './MediaMarkdownPreview.vue'
+import DeferredPanel from '@/components/DeferredPanel.vue'
 import MediaPptxPreview from './MediaPptxPreview.vue'
 import MediaSpreadsheetPreview from './MediaSpreadsheetPreview.vue'
 import { getMediaThumbnailUrl } from './mediaThumbnailUrl'
+
+// 只浏览文件夹时不下载正文解析和高亮模块，预览内容仍按原授权流程读取。
+const loadMarkdownPreview = () => import('./MediaMarkdownPreview.vue')
 
 const props = defineProps({ open: { type: Boolean, default: false }, record: { type: Object, default: null } })
 const emit = defineEmits(['update:open', 'download'])

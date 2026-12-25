@@ -11,7 +11,7 @@
         <MenuOutlined />
       </button>
 
-      <button class="enterprise-topnav-brand" type="button" @click="router.push(brandTargetPath(siteStore.profile.brandClickTarget, authStore, router))">
+      <button class="enterprise-topnav-brand" type="button" @click="navigateMenu(router, brandTargetPath(siteStore.profile.brandClickTarget, authStore, router))">
         <SiteLogo class="enterprise-brand-icon" />
         <div>
           <strong class="product-name" :title="siteStore.profile.brandName">{{ siteStore.profile.brandName }}</strong>
@@ -285,9 +285,10 @@ import {
 } from '@/utils/knowledgeMenuCache'
 import {
   compareKnowledgeMenuArticles,
+  groupKnowledgeArticles,
   isUncategorizedKnowledgeArticle
 } from '@/utils/knowledgeMenuSort'
-import { openMenuRoute } from '@/utils/menuNavigation'
+import { navigateMenu, openMenuRoute } from '@/utils/menuNavigation'
 import { isRoutePathMatched } from '@/utils/routeMatch'
 import ConsoleWorkspace from '@/components/console-tabs/ConsoleWorkspace.vue'
 
@@ -661,12 +662,13 @@ const ConsoleMenuContent = defineComponent({
   }
 })
 const categoryTree = computed(() => {
+  const byCategory = groupKnowledgeArticles(articles.value)
   const categoryMap = new Map(categories.value.map((category) => [
     category.id,
     {
       ...category,
       children: [],
-      articles: articles.value.filter((article) => article.category?.id === category.id)
+      articles: byCategory.get(category.id) || []
     }
   ]))
   const roots = []
@@ -721,11 +723,11 @@ function handleSecondaryClick({ key }) {
       openMenuRoute(router, targetMenu, childTarget)
       return
     }
-    router.push({ name: 'ConsoleUnavailable', query: { menu: menu.code || menu.id || clickedMenuKey.value } })
+    navigateMenu(router, { name: 'ConsoleUnavailable', query: { menu: menu.code || menu.id || clickedMenuKey.value } })
     return
   }
 
-  router.push(key)
+  navigateMenu(router, key)
 }
 
 function handleMobileSecondaryClick(payload) {
@@ -799,7 +801,7 @@ function switchRootMenu(rootId) {
     return
   }
 
-  router.push({ name: 'ConsoleUnavailable', query: { menu: root.code || root.id || '' } })
+  navigateMenu(router, { name: 'ConsoleUnavailable', query: { menu: root.code || root.id || '' } })
 }
 
 function handleMenuOpenChange(nextKeys) {
@@ -872,7 +874,7 @@ function openKnowledgeDirectoryEntry() {
     return
   }
 
-  router.push(ARTICLE_DIRECTORY_PATH)
+  navigateMenu(router, ARTICLE_DIRECTORY_PATH)
 }
 
 function findKnowledgeRootMenu() {
@@ -1201,7 +1203,7 @@ watch(currentRootHasKnowledgeDirectory, async (hasDirectory) => {
 watch(() => authStore.isAdmin, () => {
   // 只有仍登录的用户被降权时才切回知识库，退出和会话到期各自由认证流程跳转。
   if (authStore.isLoggedIn && !authStore.isAdmin && route.path.includes('/console/manage')) {
-    router.push('/console/articles')
+    navigateMenu(router, '/console/articles')
   }
 })
 
@@ -1210,7 +1212,8 @@ watch(siderFullLabels, (value) => {
 })
 
 onMounted(() => {
-  siteStore.loadProfile()
+  // 配置离线时沿用缓存，不能让引用同一在途请求的页面抛出未处理拒绝。
+  siteStore.loadProfile().catch(() => {})
   if (appStore.isMobile) {
     siderCollapsed.value = true
   }

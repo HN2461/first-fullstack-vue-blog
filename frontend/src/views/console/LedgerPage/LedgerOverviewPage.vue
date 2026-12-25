@@ -1,13 +1,17 @@
 <template>
   <section class="ledger-overview-page">
-    <LedgerDashboard
+    <DeferredPanel
+      label="账本概览"
+      :loader="loadDashboard"
       :summary="summary"
       :group-by="groupBy"
       :range="range"
       :loading="loading"
       @update:group-by="handleGroupByChange"
     />
-    <LedgerInsights
+    <DeferredPanel
+      label="账本分析"
+      :loader="loadInsights"
       :data="insights"
       :loading="loading"
       :book-id="bookId"
@@ -26,10 +30,13 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
-import LedgerDashboard from './LedgerDashboard.vue'
-import LedgerInsights from './LedgerInsights.vue'
+import DeferredPanel from '@/components/DeferredPanel.vue'
 import WeekdayDetailModal from './WeekdayDetailModal.vue'
 import { getLedgerInsights, getLedgerSummary } from '@/services/ledger'
+
+// 网络较慢时先完成路由切换，图表引擎下载与账本数据请求可以并行。
+const loadDashboard = () => import('./LedgerDashboard.vue')
+const loadInsights = () => import('./LedgerInsights.vue')
 
 const props = defineProps({
   bookId: { type: String, default: '' },

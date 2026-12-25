@@ -1,9 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import request from 'supertest'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { USER_ROLES } from '#constants/domain'
 import { Media } from '#modules/media/models/Media.js'
+import { MediaEvent } from '#modules/media/models/MediaManagement.js'
 import { MediaVaultSession } from '#modules/media/models/MediaVaultSession.js'
 import { ensureUserVaultCategory } from '#modules/media/services/mediaCategory.service.js'
 import { getVaultStorageRoot } from '#modules/media/services/mediaVault.service.js'
@@ -308,5 +309,11 @@ describe('media vault protection', () => {
       .send({ name: '不应公开', mode: 'public', mediaIds: [media._id.toString()] })
       .expect(404)
     expect(response.body.code).toBe('SHARE_MEDIA_NOT_FOUND')
+    // 等待响应结束后的异步审计落库再拆除测试库，同时确认日志不包含密码箱文件名。
+    await vi.waitFor(async () => {
+      const event = await MediaEvent.findOne({ action: '管理分享', method: 'POST' }).lean()
+      expect(event?.status).toBe(404)
+      expect(event.subject).not.toContain('share-blocked.txt')
+    }, { timeout: 3000 })
   })
 })

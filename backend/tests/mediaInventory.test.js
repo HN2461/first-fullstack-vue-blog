@@ -1,11 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import request from 'supertest'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../src/app.js'
 import { USER_ROLES } from '#constants/domain'
 import { User } from '#modules/user/models/User.js'
 import { Media } from '#modules/media/models/Media.js'
+import { MediaEvent } from '#modules/media/models/MediaManagement.js'
 import { inferInventorySource } from '#modules/media/utils/mediaInventory.util.js'
 import { signAccessToken } from '../src/utils/jwt.js'
 import { resolveUploadRoot } from '../src/utils/uploadPath.js'
@@ -185,5 +186,10 @@ describe('media inventory source rules', () => {
 
     expect(response.body.data).toMatchObject({ deletedCount: 1, skippedCount: 0 })
     expect(fs.existsSync(targetPath)).toBe(false)
+    // 清理审计在响应结束后异步写入，先验证落库，避免测试拆库时中断最后一条日志。
+    await vi.waitFor(async () => {
+      const event = await MediaEvent.findOne({ action: '清理未登记文件', method: 'DELETE' }).lean()
+      expect(event?.status).toBe(200)
+    }, { timeout: 3000 })
   })
 })

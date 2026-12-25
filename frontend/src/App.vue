@@ -1,5 +1,6 @@
 <template>
   <a-config-provider :locale="zhCN" :theme="antThemeConfig">
+    <NavigationFeedback />
     <router-view />
     <template v-if="accountHostsNeeded">
       <DiscussionRealtimeBridge />
@@ -19,6 +20,7 @@ import zhCN from 'ant-design-vue/es/locale/zh_CN'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useSiteStore } from '@/stores/site'
+import NavigationFeedback from '@/components/NavigationFeedback.vue'
 import MediaUploadHost from '@/components/media-upload/MediaUploadHost.vue'
 import MediaDownloadHost from '@/components/media-upload/MediaDownloadHost.vue'
 import '@/styles/festival.css'
@@ -38,7 +40,12 @@ watch(() => authStore.isLoggedIn, (active) => {
 // 展览页自带动态背景，首次取图时也要避免全屏欢迎或节日彩纸盖住作品。
 const visitorExhibition = computed(() => route.name === 'Home' && !authStore.isLoggedIn && siteStore.profile.homeGalleryEnabled)
 const showEffects = ref(false)
-watch([visitorExhibition, () => route.path], ([exhibition, path], _, onCleanup) => {
+watch([visitorExhibition, () => route.path, () => route.name, () => siteStore.ready], ([exhibition, path, name, ready], _, onCleanup) => {
+  // 首次路由和站点配置尚未确认时不启动特效，避免先于展览页下载无关模块。
+  if (!route.matched.length || (!ready && name === 'Home')) {
+    showEffects.value = false
+    return
+  }
   if (exhibition || path !== '/login' || showEffects.value) {
     showEffects.value = !exhibition
     return
@@ -161,7 +168,7 @@ watch(
 )
 
 watch(
-  () => authStore.user?.themePreference,
+  () => [authStore.user?.id, authStore.user?.themePreference],
   () => appStore.syncUserThemePreference(authStore.user)
 )
 </script>

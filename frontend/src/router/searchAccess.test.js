@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { router } from './index'
 import { useAuthStore } from '@/stores/auth'
 import { useSiteStore } from '@/stores/site'
@@ -11,9 +11,13 @@ vi.mock('@/views/console/ConsoleLayout/index.vue', () => ({ default: {} }))
 vi.mock('@/views/public/SearchPage/index.vue', () => ({ default: {} }))
 
 beforeEach(() => {
+  // 这里验证真实路由守卫和回跳。jsdom 不支持浏览器的页面滚动。
+  vi.stubGlobal('scrollTo', vi.fn())
   setActivePinia(createPinia())
   useAuthStore().ready = true
 })
+
+afterEach(() => vi.unstubAllGlobals())
 
 it('游客从旧搜索地址进入登录，登录后的检索保留原关键词和锚点', async () => {
   await router.push('/search?q=Vue#matches')

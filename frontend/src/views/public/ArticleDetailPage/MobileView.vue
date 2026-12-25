@@ -187,14 +187,15 @@
         :initial-anchor="correctionAnchor"
         :source-path="route.path"
       />
-      <ArticleShareCreateModal v-model:open="shareModalVisible" :article="article" />
+      <component :is="shareModal" v-if="shareModal" v-model:open="shareModalVisible" :article="article" />
     </template>
   </section>
 </template>
 
 <script setup>
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { useArticlePageActivity } from './useArticlePageActivity'
 import { message } from 'ant-design-vue'
 import {
   ArrowLeftOutlined,
@@ -208,7 +209,7 @@ import {
 } from '@ant-design/icons-vue'
 import ArticleContentRenderer from '@/components/ArticleContentRenderer.vue'
 import RequestErrorState from '@/components/RequestErrorState.vue'
-import ArticleShareCreateModal from '@/components/article-share/ArticleShareCreateModal.vue'
+import { useArticleShareModal } from './useArticleShareModal'
 import FeedbackCreateModal from '@/views/console/FeedbackPage/FeedbackCreateModal.vue'
 import { revealArticlePassage } from '@/utils/articlePassage'
 import ReadingToolbar from '@/components/ReadingToolbar.vue'
@@ -252,7 +253,7 @@ const IMMERSIVE_QUERY_KEY = 'immersive'
 
 const loading = ref(false)
 const errorMessage = ref('')
-const pageActive = ref(true)
+const pageActive = useArticlePageActivity(authStore, cacheCurrentReadingPosition)
 let cachedReadingPosition = null
 let loadSequence = 0
 const readingToolbarRef = ref(null)
@@ -268,7 +269,6 @@ const likedByCurrentUser = ref(false)
 const favoritedByCurrentUser = ref(false)
 const footerSessionVisible = ref(sessionStorage.getItem(FOOTER_ACTIONS_SESSION_KEY) !== 'true')
 const footerVisibilityOverride = ref(false)
-const shareModalVisible = ref(false)
 const correctionOpen = ref(false)
 const correctionAnchor = ref('')
 const isImmersiveReading = ref(route.query[IMMERSIVE_QUERY_KEY] === '1')
@@ -301,6 +301,9 @@ const isAdminPreview = computed(() => route.meta.adminArticlePreview === true)
 const backLabel = computed(() => (isAdminPreview.value ? '返回文章管理' : (inConsole.value ? '返回知识库文章列表' : '返回首页')))
 const commentsEnabled = computed(() => siteStore.profile.commentEnabled !== false)
 const canCreateArticleShare = computed(() => inConsole.value && authStore.isAdmin && (authStore.canAccessPath('/console/manage/article-shares') || authStore.canAccessPath('/console/manage/articles')))
+const { shareModal, shareModalVisible, openShareModal } = useArticleShareModal(() =>
+  pageActive.value && canCreateArticleShare.value && !isAdminPreview.value && !loading.value ? article.value.id : ''
+)
 const actionBarVisible = computed(() => shouldShowArticleFooter({
   isAdminPreview: isAdminPreview.value,
   isImmersiveReading: isImmersiveReading.value,
@@ -561,7 +564,7 @@ async function reportCurrentComment(id) {
 
 async function shareArticle() {
   if (canCreateArticleShare.value && !isAdminPreview.value) {
-    shareModalVisible.value = true
+    await openShareModal()
     return
   }
   const payload = {
@@ -629,22 +632,6 @@ watch(
     if (pageActive.value) loadArticle()
   }
 )
-
-// keep-alive 实例离开当前路由后仍会收到全局 route 变化，冻结旧实例避免其误加载新文章。
-onBeforeRouteLeave(() => {
-  cacheCurrentReadingPosition()
-  pageActive.value = false
-})
-
-onBeforeRouteUpdate((to, from) => {
-  const switchingCachedArticle = inConsole.value && authStore.user?.consoleTabsEnabled && (
-    to.params.slug !== from.params.slug || to.params.id !== from.params.id
-  )
-  if (switchingCachedArticle) {
-    cacheCurrentReadingPosition()
-    pageActive.value = false
-  }
-})
 </script>
 
 <style scoped>

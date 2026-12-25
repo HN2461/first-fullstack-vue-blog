@@ -1,7 +1,7 @@
 <template>
   <div class="enterprise-topnav-actions">
     <a-tooltip v-if="!compact" title="全文检索">
-      <a-button class="enterprise-icon-action" aria-label="全文检索" @click="router.push('/console/search')">
+      <a-button class="enterprise-icon-action" aria-label="全文检索" @click="navigateMenu(router, '/console/search')">
         <template #icon><SearchOutlined /></template>
       </a-button>
     </a-tooltip>
@@ -97,6 +97,7 @@
 </template>
 
 <script setup>
+import { navigateMenu } from '@/utils/menuNavigation'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Menu, message } from 'ant-design-vue'
@@ -147,9 +148,9 @@ const createActions = computed(() => quickActions.filter(item => authStore.canAc
 const compact = computed(() => appStore.viewportWidth <= 480 && createActions.value.length > 0)
 
 function handleQuickAction({ key }) {
-  if (key === 'search') return router.push('/console/search')
+  if (key === 'search') return navigateMenu(router, '/console/search')
   const action = createActions.value.find(item => item.key === key)
-  if (action) return router.push({ path: action.path, query: action.query })
+  if (action) return navigateMenu(router, { path: action.path, query: action.query })
 }
 
 async function handleProfileAction({ key }) {
@@ -167,18 +168,18 @@ async function handleProfileAction({ key }) {
     return
   }
 
-  if (key === 'profile') return router.push('/console/profile')
+  if (key === 'profile') return navigateMenu(router, '/console/profile')
   if (key === 'reading-history') return emit('reading-history')
   if (key === 'downloads') return transferCenter.value?.showDownloadHistory()
-  if (key === 'home') return router.push('/')
+  if (key === 'home') return navigateMenu(router, '/')
   if (key === 'feedback' && authStore.canAccessPath('/console/feedback')) {
-    return router.push({ path: '/console/feedback', query: { create: '1', from: route.path } })
+    return navigateMenu(router, { path: '/console/feedback', query: { create: '1', from: route.path } })
   }
   // 菜单扩展或权限变化时，未知操作不能触发退出。
   if (key === 'logout') {
     await authStore.logout()
     appStore.resetToSiteDefault()
-    router.push('/')
+    navigateMenu(router, '/')
   }
 }
 </script>
