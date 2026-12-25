@@ -45,7 +45,7 @@ publicRouter.get('/knowledge-menu', asyncHandler(async (req, res) => {
 }))
 
 publicRouter.get('/site/profile', asyncHandler(async (req, res) => {
-  res.json(ok(await getPublicSiteProfile()))
+  res.set('Cache-Control', 'no-store').json(ok(await getPublicSiteProfile()))
 }))
 
 publicRouter.get('/festival-effect', asyncHandler(async (req, res) => {

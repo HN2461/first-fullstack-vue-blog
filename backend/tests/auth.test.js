@@ -8,6 +8,11 @@ import {
   registerUser
 } from '#modules/auth/services/auth.service.js'
 import { User } from '#modules/user/models/User.js'
+import { Menu } from '#modules/rbac/models/Menu.js'
+import { PermissionRequest } from '#modules/rbac/models/PermissionRequest.js'
+import { Role } from '#modules/rbac/models/Role.js'
+import { ensureRbacSeed } from '#modules/rbac/services/rbac.service.js'
+import { Setting } from '#modules/settings/models/Setting.js'
 import {
   clearTestDatabase,
   connectTestDatabase,
@@ -169,6 +174,57 @@ describe('auth routes', () => {
 
   afterAll(async () => {
     await disconnectTestDatabase()
+  })
+
+  it('关闭公开注册后保留现有账号登录，重新启用后可单独关闭注册时的角色申请', async () => {
+    const app = createApp()
+    const member = { username: '原成员', email: 'old@example.com', password: 'password123' }
+    const data = { ...member, username: '新成员', email: 'new@example.com' }
+    await request(app).post('/api/auth/register').send(member).expect(201)
+    const registration = await Setting.create({ key: 'registrationEnabled', value: false })
+    const closed = await request(app).post('/api/auth/register').send(data).expect(403)
+    expect(closed.body.code).toBe('REGISTRATION_DISABLED')
+    expect(await User.countDocuments()).toBe(1)
+    await request(app).post('/api/auth/login').send({ email: member.email, password: member.password }).expect(200)
+
+    await Setting.updateOne({ _id: registration._id }, { $set: { value: true } })
+    await Setting.create({ key: 'registrationRoleRequestEnabled', value: false })
+    const denied = await request(app).post('/api/auth/register')
+      .send({ ...data, permissionRequestReason: '希望帮忙编辑文章' }).expect(403)
+    expect(denied.body.code).toBe('REGISTRATION_ROLE_REQUEST_DISABLED')
+    expect(await PermissionRequest.countDocuments()).toBe(0)
+    await request(app).post('/api/auth/register').send(data).expect(201)
+  })
+
+  it('注册时默认角色或申请目标已停用，不留下无法按原流程完成的新账号', async () => {
+    await ensureRbacSeed()
+    const input = { username: '示例访客', email: 'visitor@example.com', password: 'password123' }
+    await Role.updateOne({ code: 'admin-base' }, { $set: { status: 'disabled' } })
+    await expect(registerUser({ ...input, permissionRequestReason: '参与编辑' }))
+      .rejects.toMatchObject({ code: 'REGISTRATION_ROLE_REQUEST_DISABLED' })
+    await Role.updateOne({ code: 'visitor' }, { $set: { status: 'disabled' } })
+    await expect(registerUser(input)).rejects.toMatchObject({ code: 'REGISTRATION_ROLE_UNAVAILABLE' })
+    expect(await User.countDocuments()).toBe(0)
+  })
+
+  it('个人首页只接受当前可见菜单的编号，支持清空且不改变用户授权', async () => {
+    const app = createApp()
+    const result = await registerUser({ username: '示例读者', email: 'reader-home@example.com', password: 'password123' })
+    const auth = { Authorization: 'Bearer ' + result.token }
+    const menu = await Menu.findOne({ code: 'knowledge.articles' })
+    const management = await Menu.findOne({ code: 'governance.users' })
+    const menuId = String(menu._id)
+    const setHome = id => request(app).put('/api/profile').set(auth).send({ consoleHomeMenuId: id })
+    expect(result.user.consoleHomeMenuId).toBe('')
+    const saved = await setHome(menuId).expect(200)
+    expect(saved.body.data.consoleHomeMenuId).toBe(menuId)
+    expect(saved.body.data.permissions.menuPaths).toEqual(result.user.permissions.menuPaths)
+    await setHome('/console/articles').expect(400)
+    await setHome(String(management._id)).expect(400)
+    await Menu.updateOne({ _id: menu.parentId }, { $set: { hidden: true } })
+    await setHome(menuId).expect(400)
+    expect((await request(app).get('/api/profile').set(auth)).body.data.consoleHomeMenuId).toBe(menuId)
+    expect((await setHome('').expect(200)).body.data.consoleHomeMenuId).toBe('')
   })
 
   it('registers through POST /api/auth/register', async () => {

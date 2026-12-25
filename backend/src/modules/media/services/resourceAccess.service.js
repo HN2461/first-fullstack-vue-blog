@@ -21,7 +21,7 @@ async function canAccessMenu(actor, route) {
  */
 export async function authorizeResourceUpload(scene, targetId, actor) {
   getResourceScene(scene)
-  if (['home-gallery-image', 'weather-gallery-image'].includes(scene)) {
+  if (['home-gallery-image', 'weather-gallery-image', 'site-icon'].includes(scene)) {
     const safe = await hydrateUserPermissions(actor)
     if (!safe?.isSuperAdmin && actor?.role !== 'super_admin') throw resourceError(403, 'RESOURCE_SCENE_FORBIDDEN', '只有超级管理员可以管理站点图库')
     return

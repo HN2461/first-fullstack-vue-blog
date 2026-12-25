@@ -38,7 +38,7 @@ function validateEntry(item, dev, server) {
   } else {
     // 只允许已审查的静态资源目录和扩展名。前端清单永远无法选择后端文件。
     const file = dev ? item.file?.replace(/^public\//, '').replace(/^src\/assets\/weather\//, 'assets/') : item.file
-    if (!/^(?:(?:home-gallery|assets)\/[\w-]+\.(?:webp|webm)|default-avatars\/[\w-]+\.svg|fonts\/[\w-]+\.woff2|beian-police\.png|favicon\.svg)$/.test(file) ||
+    if (!/^(?:(?:home-gallery|assets)\/[\w-]+\.(?:webp|webm)|default-avatars\/[\w-]+\.svg|fonts\/[\w-]+\.woff2|beian-police\.png|site-pages\.png|favicon\.svg)$/.test(file) ||
       path.extname(file) !== path.extname(item.filename) || item.svg) throw unavailable()
   }
   for (const value of [item.sourceUrl, item.licenseUrl]) {

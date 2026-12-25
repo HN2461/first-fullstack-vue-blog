@@ -78,7 +78,7 @@
       <!-- 左侧 -->
       <div class="content-left">
         <!-- 待办事项 -->
-        <div class="content-card">
+        <div v-if="todoItems.length" class="content-card">
           <div class="card-header">
             <h3>待办事项</h3>
             <a-tag color="red" v-if="totalPending > 0">{{ totalPending }}</a-tag>
@@ -351,6 +351,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { openMenuRoute } from '@/utils/menuNavigation'
+import { dashboardPendingItems, dashboardQuickRoutes } from './dashboardItems'
 import {
   PlusOutlined, BookOutlined,
   FileTextOutlined, FileDoneOutlined, EditOutlined,
@@ -443,15 +444,9 @@ const statCards = computed(() => [
 ])
 
 const canManageArticles = computed(() => authStore.canAccessPath('/console/manage/articles'))
-const canManageComments = computed(() => authStore.canAccessPath('/console/manage/comments'))
-const canManageMedia = computed(() => authStore.canAccessPath('/console/manage/media'))
 const canManageNotifications = computed(() => authStore.canAccessPath('/console/manage/notifications'))
 
-const todoItems = computed(() => [
-  { label: '草稿文章', desc: '待发布确认', count: stats.value.draftCount || 0, icon: EditOutlined, color: '#faad14', route: '/console/manage/articles', visible: canManageArticles.value },
-  { label: '待审评论', desc: '待审核公开', count: stats.value.pendingCommentCount || 0, icon: CommentOutlined, color: '#f5222d', route: '/console/manage/comments', visible: canManageComments.value },
-  { label: '媒体文件', desc: '已上传文件', count: stats.value.mediaCount || 0, icon: PictureOutlined, color: '#1890ff', route: '/console/manage/media', visible: canManageMedia.value }
-].filter((item) => item.visible))
+const todoItems = computed(() => dashboardPendingItems(stats.value, authStore.canAccessPath))
 const totalPending = computed(() => todoItems.value.reduce((sum, item) => sum + Number(item.count || 0), 0))
 
 const rootMenuCards = computed(() => {
@@ -554,12 +549,7 @@ function openRootMenu(item) {
 }
 
 function loadQuickRoutes() {
-  const availableRoutes = availableQuickActions.value.map((item) => item.route)
-
-  const saved = authStore.user?.quickActions || []
-  quickRoutes.value = Array.isArray(saved) && saved.length
-    ? saved.filter((route) => availableRoutes.includes(route))
-    : availableRoutes.slice(0, 8)
+  quickRoutes.value = dashboardQuickRoutes(authStore.user, availableQuickActions.value)
 }
 
 function handleQuickActionClick(route) {
@@ -702,7 +692,8 @@ async function saveQuickConfig(nextRoutes = draftQuickRoutes.value) {
     draftQuickRoutes.value = [...savedRoutes]
     authStore.user = {
       ...authStore.user,
-      quickActions: savedRoutes
+      quickActions: savedRoutes,
+      quickActionsConfigured: true
     }
     return savedRoutes
   } catch (error) {

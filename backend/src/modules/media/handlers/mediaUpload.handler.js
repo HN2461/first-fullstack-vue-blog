@@ -1,11 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import multer, { MulterError } from 'multer'
-import { getMediaFileExtension, isMediaExtensionAllowed, normalizeAllowedMediaExtensions } from '#modules/media/constants/mediaUpload.constants.js'
+import { getMediaFileExtension, isMediaExtensionAllowed } from '#modules/media/constants/mediaUpload.constants.js'
 import { createMediaFromFiles } from '#modules/media/services/media.service.js'
 import { resolveUploadRoot } from '#utils/uploadPath.js'
 import { acquireMediaUpload, assertMediaUploadTotalSize, cleanupMediaUploadPaths } from '#modules/media/services/mediaUploadGuard.service.js'
-import { getSettings } from '#modules/settings/services/setting.service.js'
+import { getMediaUploadRules } from '../services/uploadPolicy.service.js'
 import { ok } from '#utils/apiResponse.js'
 import { buildSafeStoredFilename } from '#utils/uploadFilename.js'
 
@@ -51,15 +51,6 @@ function getUploadedFiles(req) {
     ...(req.files?.files || []),
     ...(req.files?.file || [])
   ]
-}
-
-async function getMediaUploadRules() {
-  const settings = await getSettings()
-  return {
-    maxFiles: Number(settings.mediaMaxFilesPerUpload) || 5,
-    maxFileSizeMB: Number(settings.mediaMaxFileSizeMB) || 20,
-    allowedExtensions: normalizeAllowedMediaExtensions(settings.mediaAllowedExtensions)
-  }
 }
 
 function normalizeMulterError(error) {

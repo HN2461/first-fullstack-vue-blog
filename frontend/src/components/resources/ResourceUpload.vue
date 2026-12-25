@@ -34,7 +34,7 @@ const props = defineProps({
   showList: { type: Boolean, default: true },
   buttonText: { type: String, default: '上传文件' }
 })
-const emit = defineEmits(['update:modelValue', 'uploaded', 'error'])
+const emit = defineEmits(['update:modelValue', 'uploaded', 'error', 'uploading'])
 const uploading = ref(false)
 const percent = ref(0)
 const progress = ref({ loaded: 0, total: 0, speed: 0, remainingSeconds: 0 })
@@ -61,6 +61,8 @@ async function send(file) {
   if (props.multiple && props.modelValue.length >= props.maxCount) return message.warning(`最多选择 ${props.maxCount} 个文件`)
   controller = new AbortController()
   uploading.value = true
+  // 独立保存的设置弹窗需要等待上传完成，避免把上一次选择误存为新图。
+  emit('uploading', true)
   percent.value = 0
   progress.value = { loaded: 0, total: file.size, speed: 0, remainingSeconds: 0 }
   const track = createTransferTracker((value) => { progress.value = value })
@@ -83,6 +85,7 @@ async function send(file) {
     }
   } finally {
     uploading.value = false
+    if (!disposed) emit('uploading', false)
   }
 }
 

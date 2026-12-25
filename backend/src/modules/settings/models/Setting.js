@@ -16,6 +16,8 @@ const settingSchema = new mongoose.Schema(
       type: String,
       default: 'site'
     },
+    // 每个配置项单独比较版本，避免保存一组时阻塞无关页面。
+    revision: { type: Number, default: 0 },
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

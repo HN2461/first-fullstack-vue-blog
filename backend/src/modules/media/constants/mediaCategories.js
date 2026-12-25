@@ -5,6 +5,7 @@ export const SYSTEM_MEDIA_CATEGORIES = Object.freeze([
   { name: '文章资源', description: '文章关联的附件', sortOrder: 12 },
   { name: '首页展览图片', description: '首页展示作品及作品链接封面', sortOrder: 13 },
   { name: '天气背景图片', description: '工作台天气横条和预报详情使用的风景照片', sortOrder: 14 },
+  { name: '网站图标', description: '站点标识和浏览器标签页使用的公开图片', sortOrder: 15 },
   {
     name: '文章封面',
     description: '文章封面专用资源分类',

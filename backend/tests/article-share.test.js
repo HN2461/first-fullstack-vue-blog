@@ -50,6 +50,44 @@ describe('article shared reading', () => {
     await disconnectTestDatabase()
   })
 
+  it('超过 500 篇时可继续加载、检索和回显首批之外的文章，过滤未发布和已删除记录', async () => {
+    const category = await Category.create({
+      name: '来源目录', slug: 'source-category', status: 'active', createdBy: admin._id, updatedBy: admin._id
+    })
+    const at = new Date('2026-10-01T12:00:00Z')
+    const articles = await Article.insertMany(Array.from({ length: 573 }, (_, index) => ({
+      title: index === 0 ? '较早的文章 [首篇]' : '同批文章 ' + index,
+      slug: 'article-source-' + index, category: category._id,
+      createdBy: admin._id, updatedBy: admin._id, status: ARTICLE_STATUS.PUBLISHED,
+      updatedAt: index === 0 ? new Date('2026-09-01T12:00:00Z') : at, publishedAt: at
+    })))
+    const draft = await createArticle(admin, '草稿 [首篇]', category._id, { status: ARTICLE_STATUS.DRAFT })
+    const deleted = await createArticle(admin, '已删除 [首篇]', category._id, { deletedAt: new Date() })
+    const url = '/api/admin/article-shares/sources'
+    const sources = async (params, status = 200) => {
+      const response = await request(app).get(url).set('Authorization', 'Bearer ' + token).query(params).expect(status)
+      return response.body.data
+    }
+    const first = await sources({})
+    expect(first).toMatchObject({ page: 1, pageSize: 500, hasMore: true })
+    expect(first.categories[0].id).toBe(category.id)
+    expect(first.articles).toHaveLength(500)
+    expect(first.articles.some(item => item.id === articles[0].id)).toBe(false)
+    const last = await sources({ page: 2, includeCategories: false })
+    expect(last).toMatchObject({ hasMore: false, categories: [] })
+    expect(last.articles).toHaveLength(73)
+    expect(new Set([...first.articles, ...last.articles].map(item => item.id)).size).toBe(573)
+    const result = await sources({ keyword: '[首篇]', pageSize: 40 })
+    expect(result.articles.map(item => item.id)).toEqual([articles[0].id])
+    const selectedIds = [articles[0].id, draft.id, deleted.id].join(',')
+    const backfill = await sources({ keyword: '同批', pageSize: 10, selectedIds })
+    expect(backfill.selectedArticles.map(item => item.id)).toEqual([articles[0].id])
+    expect(backfill.articles).toHaveLength(10)
+    await sources({ selectedIds: 'invalid' }, 400)
+    await sources({ selectedIds: articles.slice(0, 101).map(item => item.id).join(',') }, 400)
+    await request(app).get(url).expect(401)
+  })
+
   it('creates a single article share and gates article content behind access', async () => {
     const article = await createArticle(admin, '匿名阅读文章')
     const created = await request(app)

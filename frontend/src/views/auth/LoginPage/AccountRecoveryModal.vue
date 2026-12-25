@@ -25,7 +25,7 @@
           <aside class="recovery-guide">
             <div class="recovery-guide__mark"><SafetyCertificateOutlined /></div>
             <h2>{{ lang === 'zh' ? '需要帮助？' : 'Need help?' }}</h2>
-            <p>{{ instructions }}</p>
+            <p v-if="instructions">{{ instructions }}</p>
 
             <ol class="recovery-steps">
               <li><span>1</span><div><strong>{{ lang === 'zh' ? '提供账号信息' : 'Share your account' }}</strong><small>{{ lang === 'zh' ? '告知注册邮箱或用户名' : 'Provide your email or username' }}</small></div></li>
@@ -113,7 +113,7 @@ const siteStore = useSiteStore()
 const loading = computed(() => !siteStore.ready)
 const recovery = computed(() => siteStore.profile.accountRecovery || {})
 const enabled = computed(() => recovery.value.enabled !== false)
-const instructions = computed(() => recovery.value.instructions || '请联系站点管理员核验身份，核验通过后将获得一次性密码重置链接。')
+const instructions = computed(() => recovery.value.instructions ?? '请联系站点管理员核验身份，核验通过后将获得一次性密码重置链接。')
 const hasContacts = computed(() => Boolean(recovery.value.qq?.enabled || recovery.value.wechat?.enabled || recovery.value.email?.enabled))
 const contactCount = computed(() => [recovery.value.qq, recovery.value.wechat, recovery.value.email].filter(item => item?.enabled).length)
 const bodyStyle = { maxHeight: 'min(calc(100vh - 140px), 700px)', overflow: 'hidden', padding: '0' }

@@ -3,7 +3,7 @@
     <AuthSettings v-model:theme="theme" v-model:lang="lang" :show-layout="false" />
     <section class="password-reset-panel">
       <router-link to="/" class="password-reset-brand">
-        <img src="/favicon.svg" alt="" aria-hidden="true">
+        <SiteLogo />
         <span>{{ siteStore.siteTitle }}</span>
       </router-link>
 
@@ -38,6 +38,7 @@
 </template>
 
 <script setup>
+import SiteLogo from '@/components/SiteLogo.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'

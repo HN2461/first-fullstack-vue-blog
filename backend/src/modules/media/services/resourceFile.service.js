@@ -4,7 +4,8 @@ import crypto from 'node:crypto'
 import mongoose from 'mongoose'
 import { Media } from '../models/Media.js'
 import { inferMediaFileClass } from '../constants/mediaUpload.constants.js'
-import { getResourceScene, resourceError } from '../constants/resourceScenes.js'
+import { resolveUploadPolicy } from './uploadPolicy.service.js'
+import { resourceError } from '../constants/resourceScenes.js'
 import { assertMediaCategoryExists, resolveManualMediaCategory, withCategoryMutationLock } from './mediaCategory.service.js'
 import { MediaCategory } from '../models/MediaCategory.js'
 import { validateResourceFile } from './resourceValidation.service.js'
@@ -25,15 +26,11 @@ export const RESOURCE_PENDING_TTL = 24 * 60 * 60 * 1000
  */
 export async function createResource(file, actor, options = {}) {
   const { scene, targetId = '', retained = false, categoryId, category: categoryName, mediaId, accessScope, ...business } = options
-  const policy = { ...getResourceScene(scene) }
-  let prebuild = false
-  if (scene.startsWith('article-') || ['admin-library', 'home-gallery-image', 'weather-gallery-image'].includes(scene)) {
-    const settings = await getSettings()
-    prebuild = settings.mediaPrebuildThumbnail === true && scene === 'admin-library'
-    policy.maxBytes = Math.min(policy.maxBytes, (Number(settings.mediaMaxFileSizeMB) || 20) * 1024 * 1024)
-    if (!isMediaExtensionAllowed(file?.originalname, settings.mediaAllowedExtensions)) {
-      throw resourceError(400, 'MEDIA_UPLOAD_EXTENSION_NOT_ALLOWED', '当前上传设置不允许该文件类型')
-    }
+  const settings = await getSettings()
+  const policy = resolveUploadPolicy(scene, settings)
+  const prebuild = settings.mediaPrebuildThumbnail === true && scene === 'admin-library'
+  if (policy.allowedExtensions && !isMediaExtensionAllowed(file?.originalname, policy.allowedExtensions)) {
+    throw resourceError(400, 'MEDIA_UPLOAD_EXTENSION_NOT_ALLOWED', '当前上传设置不允许该文件类型')
   }
   const validated = await validateResourceFile(file, policy)
   const owner = actor?._id || actor?.id || actor

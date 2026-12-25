@@ -12,10 +12,12 @@ import { WorkLog } from '#modules/workJournal/models/WorkLog.js'
 import { MediaCategory } from '../models/MediaCategory.js'
 import { resolveResourcePath, describeResourcePath } from './resourceStorage.service.js'
 import { resolveUploadRoot } from '#utils/uploadPath.js'
-import { getResourceScene, galleryImageQuery } from '../constants/resourceScenes.js'
+import { getResourceScene, galleryImageQuery, siteIconQuery } from '../constants/resourceScenes.js'
 import { Setting } from '#modules/settings/models/Setting.js'
 import { HOME_GALLERY_BINDING } from '#modules/settings/constants/homeGallery.js'
 import { WEATHER_GALLERY_BINDING } from '#modules/settings/constants/weatherGallery.js'
+import { SITE_ICON_BINDING, siteIconMediaIds } from '#modules/settings/constants/siteIcons.js'
+import { siteIconsValueSchema } from '#modules/settings/validators/siteIcons.validator.js'
 import { inferMimeType, inferFileClass } from '../utils/mediaInventory.util.js'
 import { extractArticleContentMediaUrls } from './articleContentMedia.service.js'
 import { getResourceId, getResourcePath, getResourceAliases } from './resourceIdentity.service.js'
@@ -211,6 +213,18 @@ export async function reconcileResources({ apply = false } = {}) {
       })
     }
   }
+  await attempt('站点图标', async () => {
+    const { targetId, targetType, field } = SITE_ICON_BINDING
+    const settings = await Setting.findOne({ key: targetId }).select('value updatedBy').lean()
+    if (!settings) return
+    const saved = siteIconsValueSchema.safeParse(settings.value)
+    if (!saved.success) throw new Error('站点图标配置异常，保留原引用')
+    for (const id of siteIconMediaIds(saved.data)) {
+      const media = await Media.findOne({ _id: id, ...siteIconQuery(true) }).select('_id').lean()
+      if (!media) throw new Error('站点图标原件不可用，保留原引用')
+      await bind(media, targetType, targetId, field, settings.updatedBy)
+    }
+  })
   async function bindArticleContent(article, source, field) {
     const urls = [article.cover, ...extractArticleContentMediaUrls(article.contentMarkdown), ...(article.resources || []).map((item) => item.url), article.document?.originalUrl, article.document?.previewUrl]
     const ids = [...(article.resources || []).map((item) => item.mediaId), article.document?.originalMediaId, article.document?.previewMediaId].filter(Boolean).map(String)
@@ -246,7 +260,7 @@ export async function reconcileResources({ apply = false } = {}) {
   }
   // 只有完整读取所有来源且没有异常时才移除过时索引，避免把未知状态当成未引用。
   if (!result.errors.length) {
-    const reconciledTypes = ['media-version', 'user', 'resume', 'discussion-message', 'feedback', 'work-log', 'article', ...galleries.map(row => row.targetType)]
+    const reconciledTypes = ['media-version', 'user', 'resume', 'discussion-message', 'feedback', 'work-log', 'article', SITE_ICON_BINDING.targetType, ...galleries.map(row => row.targetType)]
     for (const ref of refs) {
       if (!reconciledTypes.includes(ref.targetType)) continue
       if (!expectedKeys.has(`${ref.mediaId}:${ref.targetType}:${ref.targetId}:${ref.field}`)) {

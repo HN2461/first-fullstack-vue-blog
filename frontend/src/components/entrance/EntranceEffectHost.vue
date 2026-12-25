@@ -19,7 +19,8 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { resolveConsoleHome } from '@/utils/consoleHome'
 import { useAuthStore } from '@/stores/auth'
 import { useSiteStore } from '@/stores/site'
 import EntranceEffectPlayer from './EntranceEffectPlayer.vue'
@@ -38,6 +39,7 @@ import {
 import { EFFECT_PRIORITIES, enqueueEffect } from '@/utils/effects/effectQueue'
 
 const route = useRoute()
+const router = useRouter()
 const authStore = useAuthStore()
 const siteStore = useSiteStore()
 const currentEffect = ref(null)
@@ -69,7 +71,7 @@ function getTriggerPage(path) {
   if (path === '/login') return 'login'
   if (path === '/register') return 'register'
   if (path === '/') return 'home'
-  if (path === '/console') return 'consoleHome'
+  if (authStore.isLoggedIn && path === resolveConsoleHome(authStore, router)) return 'consoleHome'
   return ''
 }
 

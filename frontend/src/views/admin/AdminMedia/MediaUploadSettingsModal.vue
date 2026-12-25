@@ -7,7 +7,7 @@
       message="网关上限需要大于这里的容量，并预留 multipart 请求开销；否则大文件会在进入后端前返回 413。"
     />
 
-    <a-form layout="vertical">
+    <a-form layout="vertical" :inert="submitting">
       <a-form-item label="单次最大上传文件数量">
         <a-input-number
           v-model:value="draft.mediaMaxFilesPerUpload"

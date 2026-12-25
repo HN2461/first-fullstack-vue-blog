@@ -26,7 +26,7 @@
 
       <!-- Logo -->
       <div class="brand-logo">
-        <img class="logo-icon" src="/favicon.svg" alt="" aria-hidden="true">
+        <SiteLogo class="logo-icon" />
         <div class="logo-text">
           <h3>{{ siteStore.siteTitle }}</h3>
           <p v-if="siteStore.profile.authorName">{{ siteStore.profile.authorName }}</p>
@@ -36,17 +36,13 @@
       <!-- 主内容 -->
       <div class="left-content">
         <div class="hero-text">
-          <h1>
-            <span class="line">{{ lang === 'zh' ? '加入你的' : 'Join Your' }}</span>
-            <span class="line highlight">{{ lang === 'zh' ? '个人超级工作台' : 'Personal Workspace' }}</span>
-            <span class="line">{{ lang === 'zh' ? '把想法持续留下来' : 'Keep Ideas Moving' }}</span>
-          </h1>
-          <p class="hero-desc">
+          <h1 v-if="heading"><span class="line">{{ heading }}</span></h1>
+          <p v-if="siteStore.siteDescription" class="hero-desc">
             {{ siteStore.siteDescription }}
           </p>
         </div>
 
-        <div class="features">
+        <div v-if="featureItems.length" class="features">
           <div class="feature-item" v-for="(item, i) in featureItems" :key="i">
             <div class="feature-icon">
               <component :is="item.icon" />
@@ -58,7 +54,7 @@
           </div>
         </div>
 
-        <div class="stats">
+        <div v-if="showStats" class="stats">
           <div class="stat-item">
             <span class="stat-num">{{ formatStat(publicStats.articleCount) }}</span>
             <span class="stat-label">{{ lang === 'zh' ? '已发布文章' : 'Published articles' }}</span>
@@ -121,13 +117,13 @@
             </a-input-password>
           </a-form-item>
 
-          <a-form-item class="permission-apply-item">
+          <a-form-item v-if="canApply" class="permission-apply-item">
             <a-checkbox v-model:checked="form.applyAdmin">
               {{ lang === 'zh' ? '注册时申请管理员权限' : 'Apply for admin access' }}
             </a-checkbox>
           </a-form-item>
 
-          <a-form-item v-if="form.applyAdmin" name="permissionRequestReason" :rules="permissionReasonRules">
+          <a-form-item v-if="canApply && form.applyAdmin" name="permissionRequestReason" :rules="permissionReasonRules">
             <a-textarea
               v-model:value="form.permissionRequestReason"
               :rows="3"
@@ -162,14 +158,16 @@
 </template>
 
 <script setup>
+import SiteLogo from '@/components/SiteLogo.vue'
 import { getReturnPath } from '@/utils/authRedirect'
+import { afterAuthPath } from '@/utils/consoleHome'
 import { reactive, ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
-  UserOutlined, MailOutlined, LockOutlined, HomeOutlined,
-  ReadOutlined, CommentOutlined, StarOutlined, SafetyOutlined
+  UserOutlined, MailOutlined, LockOutlined, HomeOutlined
 } from '@ant-design/icons-vue'
+import { usePortalDisplay } from '@/composables/usePortalDisplay'
 import { useAuthStore } from '@/stores/auth'
 import AuthSettings from '@/components/AuthSettings.vue'
 import SiteBeianLinks from '@/components/SiteBeianLinks.vue'
@@ -181,10 +179,12 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const siteStore = useSiteStore()
+const canApply = computed(() => siteStore.profile.registrationRoleRequestEnabled !== false)
 
 // 设置状态
 const { theme, lang, layout } = useAuthPageSettings()
-const { stats: publicStats, formatStat } = usePublicHomeStats()
+const { heading, featureItems, showStats } = usePortalDisplay('register', lang)
+const { stats: publicStats, formatStat } = usePublicHomeStats(computed(() => showStats.value && layout.value !== 'center'))
 
 const form = reactive({ username: '', email: '', password: '', gender: undefined, applyAdmin: false, permissionRequestReason: '' })
 const submitting = ref(false)
@@ -212,13 +212,6 @@ const permissionReasonRules = computed(() => [
   { max: 500, message: lang.value === 'zh' ? '申请说明不能超过500个字符' : 'No more than 500 characters' }
 ])
 
-const featureItems = computed(() => [
-  { icon: ReadOutlined, title: lang.value === 'zh' ? '知识阅读' : 'Reading', desc: lang.value === 'zh' ? '文章、目录与全文检索' : 'Articles, directories and search' },
-  { icon: CommentOutlined, title: lang.value === 'zh' ? '互动交流' : 'Discussion', desc: lang.value === 'zh' ? '评论、反馈与内容共建' : 'Comments, feedback and sharing' },
-  { icon: StarOutlined, title: lang.value === 'zh' ? '个人沉淀' : 'Personal Space', desc: lang.value === 'zh' ? '收藏、备忘与阅读记录' : 'Bookmarks, memos and history' },
-  { icon: SafetyOutlined, title: lang.value === 'zh' ? '安全账户' : 'Security', desc: lang.value === 'zh' ? '权限清晰，资料可控' : 'Clear access and control' }
-])
-
 async function handleSubmit() {
   if (submitting.value) return
   submitting.value = true
@@ -230,12 +223,13 @@ async function handleSubmit() {
       email: form.email,
       password: form.password,
       gender: form.gender || 'unknown',
-      permissionRequestReason: form.applyAdmin ? form.permissionRequestReason : ''
+      permissionRequestReason: canApply.value && form.applyAdmin ? form.permissionRequestReason : ''
     })
     message.success(lang.value === 'zh' ? '注册成功，正在跳转...' : 'Registration successful!')
-    await router.push(getReturnPath(route.query.redirect))
+    await router.push(afterAuthPath(route.query.redirect, authStore, router))
   } catch (error) {
     errorMessage.value = error.message || (lang.value === 'zh' ? '注册失败' : 'Registration failed')
+    if (error.code?.startsWith('REGISTRATION_')) await siteStore.loadProfile(true).catch(() => {})
   } finally {
     submitting.value = false
   }
@@ -550,6 +544,7 @@ async function handleSubmit() {
 }
 
 .hero-text .line {
+  overflow-wrap: anywhere;
   display: block;
   color: #fff;
   font-size: 44px;
@@ -616,6 +611,11 @@ async function handleSubmit() {
   font-size: 20px;
   color: #69b1ff;
   flex-shrink: 0;
+}
+
+.feature-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .feature-body h4 {

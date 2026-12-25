@@ -50,7 +50,7 @@
         <a-space wrap>
           <a-button v-if="record.downloadable" type="primary" :href="url + '&download=1'" :download="record.filename">下载原件</a-button>
           <a-tag v-else :bordered="false">仅供预览</a-tag>
-          <a-button v-if="canConfigure" @click="configure">前往{{ work ? '首页展览' : '天气设置' }}</a-button>
+          <a-button v-if="canConfigure" @click="configure">前往{{ work ? '首页展览' : siteIcon ? '站点图标设置' : '天气设置' }}</a-button>
         </a-space>
       </aside>
     </section>
@@ -79,10 +79,13 @@ const failed = ref(false)
 const fontReady = ref(false)
 const work = computed(() => props.record.section === 'home' && BUILTIN_HOME_WORKS.find(item => item.id === props.record.workId))
 const variants = computed(() => work.value ? ['主图', work.value.portraitImageUrl && '竖屏图', work.value.videoUrl && '视频'].filter(Boolean) : [])
-const canConfigure = computed(() => auth.isSuperAdmin && auth.canAccessPath('/console/manage/settings') && (work.value || props.record.section === 'weather'))
+const siteIcon = computed(() => props.record.folder === 'site:logo')
+const canConfigure = computed(() => auth.isSuperAdmin && auth.canAccessPath('/console/manage/settings') && (work.value || siteIcon.value || props.record.section === 'weather'))
 
 function configure() {
-  const query = { section: 'experience', settingKey: work.value ? 'homeGallery' : 'weatherGallery' }
+  const query = siteIcon.value
+    ? { section: 'site', settingKey: 'siteIcons' }
+    : { section: 'experience', settingKey: work.value ? 'homeGallery' : 'weatherGallery' }
   if (!work.value && props.record.workId) query.photo = props.record.workId
   emit('close')
   router.push({ path: '/console/manage/settings', query })

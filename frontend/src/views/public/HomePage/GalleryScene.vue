@@ -2,7 +2,7 @@
   <section class="gallery-scene" :class="{ 'gallery-scene--preview': preview }" :aria-label="siteTitle">
     <div class="scene-sheet" :class="'scene-sheet--' + layout" :data-layout="layout">
       <header class="scene-brand">
-        <img class="scene-brand__mark" :src="siteIcon" width="32" height="32" alt="">
+        <SiteLogo class="scene-brand__mark" width="32" height="32" />
         <span>{{ siteTitle }}</span>
       </header>
 
@@ -99,6 +99,7 @@
 </template>
 
 <script setup>
+import SiteLogo from '@/components/SiteLogo.vue'
 import { computed } from 'vue'
 import { GALLERY_PORTRAIT_MEDIA } from '@/utils/homeGalleryCatalog'
 import GalleryMotion from './GalleryMotion.vue'
@@ -113,7 +114,6 @@ const props = defineProps({
   preview: { type: Boolean, default: false }
 })
 
-const siteIcon = '/favicon.svg'
 const categoryLayouts = { 名画: 'museum', 绘画: 'museum', 星空: 'orbit', 像素艺术: 'pixel', 生成艺术: 'print', 版画: 'print' }
 // 自定义作品可沿用同类构图。只有链接或封面失效时，用扉页排版保留原站入口。
 const layout = computed(() => {

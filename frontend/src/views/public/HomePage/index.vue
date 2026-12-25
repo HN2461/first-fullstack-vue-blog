@@ -10,7 +10,7 @@
   />
   <section v-if="galleryPhase === 'loading'" class="gallery-wait">
     <span role="status">正在加载作品…</span>
-    <router-link to="/login?redirect=/console">登录知识库</router-link>
+    <router-link to="/login?redirect=/console">登录工作台</router-link>
   </section>
   <component :is="appStore.isMobile ? MobileView : PcView" v-else-if="galleryPhase === 'classic'"
     :home="home" :loading="loading" :error-message="errorMessage" @retry="loadHome" />

@@ -7,6 +7,10 @@
         <a-button type="link" size="small" @click="loadSettings">重新加载</a-button>
       </div>
       <div v-else-if="loading && activeSection !== 'calendar'" class="settings-alert">正在读取站点设置…</div>
+      <a-alert v-if="conflictSection === activeSection" type="warning" show-icon
+               message="其他窗口已更新这组设置。当前草稿已保留，重新读取将放弃本组未保存的修改。">
+        <template #action><a-button size="small" :loading="loading" @click="reloadSection">重新读取本组</a-button></template>
+      </a-alert>
       <a-tabs v-model:active-key="activeSection" class="settings-tabs">
         <a-tab-pane v-if="authStore.isSuperAdmin" key="site" tab="站点资料">
           <section class="settings-section" :inert="loading || !!loadError">
@@ -31,7 +35,7 @@
                 >
                   <template #prefix><FontColorsOutlined /></template>
                 </a-input>
-                <span class="form-hint">显示在浏览器标题栏和公开站点页眉</span>
+                <span class="form-hint">同步显示在浏览器标题栏、门户页眉和控制台品牌下方</span>
               </div>
 
               <div class="form-item" id="setting-brandName">
@@ -39,6 +43,15 @@
                 <a-input id="brandName" v-model:value.trim="form.brandName" :maxlength="24" placeholder="用于控制台和共享阅读" />
               </div>
 
+              <SiteIconSettings id="setting-siteIcons" />
+              <div id="setting-brandClickTarget" class="form-item">
+                <label>点击控制台品牌后前往</label>
+                <a-radio-group v-model:value="form.brandClickTarget">
+                  <a-radio value="home">个人默认首页</a-radio>
+                  <a-radio value="articles">全部文章</a-radio>
+                  <a-radio value="portal">门户首页</a-radio>
+                </a-radio-group>
+              </div>
               <div id="setting-siteDescription" class="form-item">
                 <div class="field-header">
                   <label for="siteDescription">站点描述</label>
@@ -54,7 +67,7 @@
                   :maxlength="200"
                   show-count
                 />
-                <span class="form-hint">显示在经典首页及登录、注册页</span>
+                <span class="form-hint">显示在经典首页、浏览器描述和电脑端认证介绍区，留空则隐藏</span>
               </div>
 
               <div class="form-row">
@@ -155,11 +168,31 @@
           </section>
         </a-tab-pane>
 
+        <a-tab-pane v-if="authStore.isSuperAdmin" key="portal" tab="门户与认证页">
+          <section id="setting-portalDisplay" class="settings-section" :inert="loading || !!loadError">
+            <PortalDisplaySettings v-model:value="form.portalDisplay" />
+          </section>
+        </a-tab-pane>
+
         <a-tab-pane v-if="authStore.isSuperAdmin" key="recovery" tab="互动与账号服务">
           <section class="settings-section" :inert="loading || !!loadError">
             <div class="settings-section__header">
               <h3>互动与账号服务</h3>
-              <span>管理全站评论规则和登录页找回渠道</span>
+              <span>管理公开注册、评论审核和登录页找回渠道</span>
+            </div>
+            <div id="setting-registrationEnabled" class="form-item toggle-field">
+              <div class="toggle-field__copy">
+                <strong>允许公开注册</strong>
+                <span>关闭后已有用户仍可登录，管理员仍可创建账号。</span>
+              </div>
+              <a-switch v-model:checked="form.registrationEnabled" aria-label="允许公开注册" />
+            </div>
+            <div id="setting-registrationRoleRequestEnabled" class="form-item toggle-field">
+              <div class="toggle-field__copy">
+                <strong>注册时允许申请管理员权限</strong>
+                <span>申请仍需审批，已注册用户可在个人中心提交申请。</span>
+              </div>
+              <a-switch v-model:checked="form.registrationRoleRequestEnabled" :disabled="!form.registrationEnabled" aria-label="注册时允许申请管理员权限" />
             </div>
             <div id="setting-commentEnabled" class="form-item">
               <div class="field-header">
@@ -175,6 +208,13 @@
                 </div>
                 <a-switch v-model:checked="form.commentEnabled" />
               </div>
+            </div>
+            <div id="setting-commentReviewMode" class="form-item">
+              <label>新评论审核方式</label>
+              <a-radio-group v-model:value="form.commentReviewMode" :disabled="!form.commentEnabled">
+                <a-radio value="links">包含链接时先审核</a-radio>
+                <a-radio value="all">全部先审核</a-radio>
+              </a-radio-group>
             </div>
             <div id="setting-accountRecovery">
               <AccountRecoverySettings v-model:value="form.accountRecovery" />
@@ -224,6 +264,8 @@ import { useSettingsDraft } from '@/composables/useSettingsDraft'
 import { defaultSiteProfile } from '@/utils/siteProfile'
 import { useSiteStore } from '@/stores/site'
 import { useAuthStore } from '@/stores/auth'
+import SiteIconSettings from './components/SiteIconSettings.vue'
+import PortalDisplaySettings from './components/PortalDisplaySettings.vue'
 import HomeGallerySettings from './components/HomeGallerySettings.vue'
 import WeatherGallerySettings from './components/WeatherGallerySettings.vue'
 import SiteEntranceEffectSettings from './components/SiteEntranceEffectSettings.vue'
@@ -235,16 +277,22 @@ import {
 } from '@/utils/entranceEffects/siteEntranceEffect'
 
 const groups = {
-  site: ['siteTitle', 'siteDescription', 'authorName', 'brandName', 'systemVersion', 'icpRegistration', 'policeRegistration'],
+  site: ['siteTitle', 'siteDescription', 'authorName', 'brandName', 'systemVersion', 'icpRegistration', 'policeRegistration', 'brandClickTarget'],
+  portal: ['portalDisplay'],
   experience: ['defaultTheme', 'siteEntranceEffect'],
-  recovery: ['commentEnabled', 'accountRecovery']
+  recovery: ['commentEnabled', 'commentReviewMode', 'registrationEnabled', 'registrationRoleRequestEnabled', 'accountRecovery']
 }
-const sectionLabels = { site: '站点资料', experience: '外观与展示', recovery: '互动与账号服务' }
+const sectionLabels = { portal: '门户与认证页', site: '站点资料', experience: '外观与展示', recovery: '互动与账号服务' }
 const registrationFields = [
   { key: 'icpRegistration', label: 'ICP备案号' },
   { key: 'policeRegistration', label: '公安备案号' }
 ]
 const defaultForm = {
+  portalDisplay: defaultSiteProfile.portalDisplay,
+  brandClickTarget: defaultSiteProfile.brandClickTarget,
+  registrationEnabled: true,
+  registrationRoleRequestEnabled: true,
+  commentReviewMode: 'links',
   brandName: defaultSiteProfile.brandName,
   icpRegistration: defaultSiteProfile.icpRegistration,
   policeRegistration: defaultSiteProfile.policeRegistration,
@@ -291,6 +339,8 @@ function normalizeSettings(settings = {}) {
   }
 }
 
+const conflictSection = ref('')
+const versions = ref({})
 const saving = ref(false)
 const loading = ref(false)
 const activeSection = ref('site')
@@ -311,9 +361,9 @@ watch(() => [route.query.section, route.query.settingKey, authStore.isSuperAdmin
     activeSection.value = 'calendar'
     return
   }
-  const byKey = Object.keys(groups).find(group => groups[group].includes(key)) ||
+  const byKey = key === 'siteIcons' ? 'site' : Object.keys(groups).find(group => groups[group].includes(key)) ||
     (['homeGallery', 'weatherGallery'].includes(key) ? 'experience' : '')
-  activeSection.value = byKey || (['site', 'experience', 'recovery', 'calendar'].includes(section) ? section : 'site')
+  activeSection.value = byKey || (['site', 'experience', 'portal', 'recovery', 'calendar'].includes(section) ? section : 'site')
   if (typeof key !== 'string' || !byKey) return
   await nextTick()
   document.getElementById('setting-' + key)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -327,9 +377,29 @@ async function loadSettings() {
     const [settings, context] = await Promise.allSettled([getAdminSettings(), getAdminDashboardContext()])
     if (settings.status === 'rejected') throw settings.reason
     releaseInfo.value = context.status === 'fulfilled' ? context.value?.releaseInfo || null : null
+    versions.value = settings.value.settingVersions || {}
     draft.load(normalizeSettings(settings.value))
   } catch (error) {
     loadError.value = error.message || '加载失败'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function reloadSection() {
+  const section = activeSection.value
+  if (loading.value || saving.value) return
+  loading.value = true
+  try {
+    const saved = await getAdminSettings()
+    const next = normalizeSettings(saved)
+    for (const key of groups[section]) {
+      versions.value[key] = saved.settingVersions[key]
+      draft.syncExternal(key, next[key])
+    }
+    conflictSection.value = ''
+  } catch (error) {
+    message.error(error.message || '重新读取失败，已保留原有草稿')
   } finally {
     loading.value = false
   }
@@ -341,12 +411,18 @@ async function saveSettings() {
   const payload = draft.changes(section)
   saving.value = true
   try {
-    const saved = await updateAdminSettings(payload)
+    const keys = Object.keys(payload)
+    const settingVersions = Object.fromEntries(keys.map(key => [key, versions.value[key]]))
+    const saved = await updateAdminSettings({ ...payload, settingVersions })
+    // 更新已提交字段的版本，不把其余标签页还没看到的新值当作已确认版本。
+    for (const key of keys) versions.value[key] = saved.settingVersions[key]
     draft.accept(payload, normalizeSettings(saved))
+    if (conflictSection.value === section) conflictSection.value = ''
     message.success(sectionLabels[section] + '已保存')
     // 找回渠道等管理字段包含未公开信息，只允许公开接口刷新访客缓存。
     await siteStore.loadProfile(true).catch(() => message.warning('已保存，当前页面的公开资料暂未刷新'))
   } catch (error) {
+    if (error.code === 'SETTING_CONFLICT') conflictSection.value = section
     message.error(error.message || '保存失败')
   } finally {
     saving.value = false

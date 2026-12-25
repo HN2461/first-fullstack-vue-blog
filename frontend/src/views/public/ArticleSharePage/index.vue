@@ -2,7 +2,7 @@
   <main class="article-share-public">
     <header class="article-share-public__topbar">
       <router-link class="article-share-public__brand" to="/">
-        <img src="/favicon.svg" alt="" aria-hidden="true">
+        <SiteLogo />
         <span>{{ siteStore.profile.brandName }}</span>
       </router-link>
       <div class="article-share-public__top-actions">
@@ -55,6 +55,7 @@
 </template>
 
 <script setup>
+import SiteLogo from '@/components/SiteLogo.vue'
 import { useSiteStore } from '@/stores/site'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

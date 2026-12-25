@@ -35,17 +35,7 @@
           </a-form-item>
 
           <a-form-item v-if="form.scopeType === 'articles'" label="选择文章" required>
-            <a-select
-              v-model:value="form.articleIds"
-              mode="multiple"
-              show-search
-              option-filter-prop="label"
-              :max-tag-count="3"
-              :options="articleOptions"
-              :loading="loadingSources"
-              placeholder="搜索并选择至少 2 篇文章"
-              @change="checkReusable"
-            />
+            <ShareSourceSelect v-if="open" :key="article?.id" v-model:value="form.articleIds" multiple @change="checkReusable" />
           </a-form-item>
 
           <a-alert v-if="reusable && !forceCreate" type="info" show-icon class="article-share-create-modal__reuse" message="发现相同范围的有效分享，将直接复用" :description="`${reusable.entryCount} 篇文章 · ${reusable.mode === 'password' ? '需要提取码' : '直接访问'}`">
@@ -54,10 +44,10 @@
 
           <div class="article-share-create-modal__grid">
             <a-form-item label="访问方式">
-              <a-select v-model:value="form.mode" :options="modeOptions" />
+              <a-select v-model:value="form.mode" show-search option-filter-prop="label" :options="modeOptions" />
             </a-form-item>
             <a-form-item label="有效期">
-              <a-select v-model:value="form.expiryMode" :options="expiryOptions" />
+              <a-select v-model:value="form.expiryMode" show-search option-filter-prop="label" :options="expiryOptions" />
             </a-form-item>
           </div>
 
@@ -108,7 +98,8 @@ import { computed, ref, watch } from 'vue'
 import dayjs from 'dayjs'
 import { message } from 'ant-design-vue'
 import { CopyOutlined } from '@ant-design/icons-vue'
-import { createAdminArticleShare, findReusableAdminArticleShare, listArticleShareSources } from '@/services/articleShare'
+import { createAdminArticleShare, findReusableAdminArticleShare } from '@/services/articleShare'
+import ShareSourceSelect from './ShareSourceSelect.vue'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -120,8 +111,7 @@ const modeOptions = [{ label: '直接访问', value: 'public' }, { label: '提�
 const expiryOptions = [{ label: '永久有效', value: 'never' }, { label: '指定时间', value: 'custom' }]
 const openCategoryId = computed(() => props.article?.category?.id || props.article?.category?._id || '')
 const form = ref(createForm())
-const articleOptions = ref([])
-const loadingSources = ref(false)
+let reusableRequest = 0
 const saving = ref(false)
 const reusable = ref(null)
 const result = ref(null)
@@ -146,7 +136,6 @@ function createForm() {
 
 function handleOpenChange(value) {
   emit('update:open', value)
-  if (value) initialize()
 }
 
 async function initialize() {
@@ -155,21 +144,7 @@ async function initialize() {
   forceCreate.value = false
   form.value = createForm()
   reusable.value = null
-  await loadSources()
   await checkReusable()
-}
-
-async function loadSources() {
-  if (articleOptions.value.length) return
-  loadingSources.value = true
-  try {
-    const sources = await listArticleShareSources({ pageSize: 500 })
-    articleOptions.value = (sources?.articles || []).map((item) => ({ label: item.title, value: item.id }))
-  } catch (error) {
-    message.error(error.message || '分享来源加载失败')
-  } finally {
-    loadingSources.value = false
-  }
 }
 
 function scopePayload() {
@@ -181,14 +156,16 @@ function scopePayload() {
 }
 
 async function checkReusable() {
+  const request = ++reusableRequest
   forceCreate.value = false
   reusable.value = null
   const payload = scopePayload()
   if ((payload.scopeType === 'articles' && payload.articleIds.length < 2) || (payload.scopeType === 'category' && !payload.categoryId) || (payload.scopeType === 'article' && !payload.articleId)) return
   try {
-    reusable.value = await findReusableAdminArticleShare(payload)
+    const found = await findReusableAdminArticleShare(payload)
+    if (request === reusableRequest) reusable.value = found
   } catch {
-    reusable.value = null
+    if (request === reusableRequest) reusable.value = null
   }
 }
 
@@ -223,7 +200,10 @@ function chooseNewShare() { forceCreate.value = true }
 function resetForAnother() { result.value = null; reused.value = false; reusable.value = null; forceCreate.value = true }
 function close() { emit('update:open', false) }
 
-watch(() => props.open, (value) => { if (value) initialize() })
+watch([() => props.open, () => props.article?.id], ([open]) => {
+  reusableRequest++
+  if (open) initialize()
+}, { immediate: true })
 </script>
 
 <style src="@/styles/share-expiry-picker.css"></style>

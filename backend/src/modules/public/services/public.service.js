@@ -1,3 +1,6 @@
+import { Setting } from '#modules/settings/models/Setting.js'
+import { DEFAULT_PORTAL_DISPLAY } from '#modules/settings/constants/portalDisplay.js'
+import { portalDisplaySchema } from '#modules/settings/validators/portalDisplay.validator.js'
 import { ARTICLE_STATUS } from '#constants/domain'
 import { readableArticleFilter } from '#modules/content/services/articleAudience.service.js'
 import { Article } from '#modules/content/models/Article.js'
@@ -246,19 +249,23 @@ export async function getPublicArticleBySlug(slug, currentUserId = null) {
 }
 
 export async function getPublicHomeData(currentUserId = null) {
+  const display = await Setting.findOne({ key: 'portalDisplay' }).select('value').lean()
+  const parsed = portalDisplaySchema.safeParse(display?.value)
+  const { recentLimit, recommendedLimit, statsScope } = parsed.success ? parsed.data : DEFAULT_PORTAL_DISPLAY
   const scope = readableArticleFilter(currentUserId)
   const [articleCount, categories, tags, recentArticles, recommendedArticles, publicCounts, overviewArticleCount] = await Promise.all([
     Article.countDocuments(scope),
     Category.find({ status: 'active', isSystem: { $ne: true } }).sort({ sortOrder: 1, createdAt: -1 }),
     Tag.find().sort({ articleCount: -1, createdAt: -1 }),
-    Article.find(scope)
+    // MongoDB 的 limit(0) 会解除数量限制，隐藏栏目时直接跳过查询。
+    recentLimit === 0 ? [] : Article.find(scope)
       .select('-contentMarkdown -resources -document')
       .populate('category')
       .populate('tags')
       .populate('createdBy', 'username avatar gender role')
       .sort({ publishedAt: -1, createdAt: -1 })
-      .limit(5),
-    Article.find({
+      .limit(recentLimit),
+    recommendedLimit === 0 ? [] : Article.find({
       ...readableArticleFilter(currentUserId),
       isRecommended: true
     })
@@ -267,7 +274,7 @@ export async function getPublicHomeData(currentUserId = null) {
       .populate('tags')
       .populate('createdBy', 'username avatar gender role')
       .sort({ publishedAt: -1, createdAt: -1 })
-      .limit(4),
+      .limit(recommendedLimit),
     currentUserId ? [] : Article.aggregate([
       { $match: scope },
       { $facet: {
@@ -275,7 +282,7 @@ export async function getPublicHomeData(currentUserId = null) {
         tags: [{ $unwind: '$tags' }, { $group: { _id: '$tags', count: { $sum: 1 } } }]
       } }
     ]),
-    currentUserId ? null : Article.countDocuments({ status: ARTICLE_STATUS.PUBLISHED, deletedAt: null })
+    currentUserId || statsScope === 'readable' ? null : Article.countDocuments({ status: ARTICLE_STATUS.PUBLISHED, deletedAt: null })
   ])
   function visibleTaxonomy(items, counts) {
     if (currentUserId) return items.map((item) => item.toSafeJSON())
@@ -295,8 +302,8 @@ export async function getPublicHomeData(currentUserId = null) {
     // 经典首页沿用全站规模统计。文章和分类、标签明细仍按当前阅读权限返回。
     overviewStats: {
       articleCount: overviewArticleCount ?? articleCount,
-      categoryCount: categories.length,
-      tagCount: tags.length
+      categoryCount: statsScope === 'readable' ? visibleCategories.length : categories.length,
+      tagCount: statsScope === 'readable' ? visibleTags.length : tags.length
     },
     categories: visibleCategories,
     tags: visibleTags,

@@ -1,6 +1,7 @@
 import { Setting } from '#modules/settings/models/Setting.js'
 import { WEATHER_GALLERY_KEY } from '#modules/settings/constants/weatherGallery.js'
 import { readHomeGalleryConfig } from '#modules/settings/services/setting.service.js'
+import { getSiteIcons } from '#modules/settings/services/siteIcons.service.js'
 import { getBuiltinCatalog } from './builtinCatalog.service.js'
 import { resourceError } from '../constants/resourceScenes.js'
 import { getMediaStatistics, listMedia } from './media.service.js'
@@ -11,7 +12,12 @@ const weatherNames = {
 }
 
 // 状态表示站点规则，个人偏好及随机轮换不会决定文件是否受保护。
-function describeUsage(row, home, weather) {
+function describeUsage(row, home, weather, icons) {
+  if (row.folder === 'site:logo') {
+    if (icons.logoUrl === '/' + row.filename) return '站点标识'
+    if (icons.faviconUrl === '/' + row.filename) return '标签图标'
+    return row.key === 'site:pages' ? '默认回退' : '未启用'
+  }
   const id = row.workId
   if (row.section === 'home') {
     if (home.mode === 'fixed' && home.fixedId === id) return '固定展示'
@@ -35,13 +41,13 @@ function describeUsage(row, home, weather) {
   return ['festival', 'user', 'weather'].includes(row.section) ? '条件使用' : '默认使用'
 }
 
-function descriptor(row, home, weather) {
+function descriptor(row, home, weather, icons) {
   // 清单内部存储键、服务器根目录、内联图形及站点配置均不能随列表发送。
   const { root, file, svg, server, ...safe } = row
   const groups = row.folder === 'weather:photo' && weather
     ? Object.keys(weather.groups || {}).filter(k => weather.groups[k].includes(row.workId)).map(k => weatherNames[k] || k)
     : []
-  return { ...safe, groups, status: describeUsage(row, home, weather) }
+  return { ...safe, groups, status: describeUsage(row, home, weather, icons) }
 }
 
 /**
@@ -64,12 +70,13 @@ async function filterBuiltins(options) {
   const folder = options.categoryId
   if (folder && !folders.some(f => f.id === folder)) throw resourceError(404, 'BUILTIN_FOLDER_NOT_FOUND', '内置目录不存在')
   if (options.scene || options.lifecycleStatus || options.quick || options.tag || options.usageStatus || options.category) return []
-  const [home, weather] = await Promise.all([
-    readHomeGalleryConfig(), Setting.findOne({ key: WEATHER_GALLERY_KEY }).select('value.works.id value.works.enabled value.works.imageMediaId value.groups value.playback').lean()
+  const [home, weather, icons] = await Promise.all([
+    readHomeGalleryConfig(), Setting.findOne({ key: WEATHER_GALLERY_KEY }).select('value.works.id value.works.enabled value.works.imageMediaId value.groups value.playback').lean(),
+    getSiteIcons()
   ])
   const query = String(options.keyword || '').trim().toLowerCase()
   return entries.filter(row => (!folder || row.categoryId === folder || row.categoryId.startsWith(folder + ':')) &&
-    (!options.kind || row.kind === options.kind)).map(row => descriptor(row, home, weather?.value))
+    (!options.kind || row.kind === options.kind)).map(row => descriptor(row, home, weather?.value, icons))
     .filter(row => !query || [row.title, row.filename, row.categoryPath, row.id, row.credit, row.license, row.status,
       row.usageText, ...row.groups, ...(row.keywords || [])].join(' ').toLowerCase().includes(query))
 }

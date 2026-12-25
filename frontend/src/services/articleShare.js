@@ -24,8 +24,9 @@ export function findReusableAdminArticleShare(data) {
 
 /**
  * 获取共享弹窗可选的已发布文章和有效目录；结果受后台共享权限保护。
- * @param {object} params 搜索词和返回数量等查询参数。
- * @returns {Promise<{articles: object[], categories: object[]}>} 共享来源集合。
+ * @param {object} params 搜索词、分页、逗号分隔的已选编号及是否附带有效目录。
+ * @returns {Promise<object>} 候选文章、已选文章、目录及是否还有下一页。
+ * @throws {Error} 未获共享权限、回显编号不合法或请求失败时交由调用方提示。
  */
 export function listArticleShareSources(params = {}) {
   return http.get('/api/admin/article-shares/sources', { params })

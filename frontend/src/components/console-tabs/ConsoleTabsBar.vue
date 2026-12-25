@@ -126,6 +126,7 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import { useConsoleTabsStore } from '@/stores/consoleTabs'
 import { buildConsoleTabKey, shouldConfirmConsoleTabClose } from '@/utils/consoleTabs'
+import { resolveConsoleHome } from '@/utils/consoleHome'
 import { resolveMenuIcon } from '@/config/menuIcons'
 
 const route = useRoute()
@@ -139,7 +140,7 @@ let sortable = null
 const activeKey = computed(() => buildConsoleTabKey(route))
 const activeTab = computed(() => tabsStore.tabs.find((tab) => tab.key === activeKey.value) || null)
 const canCloseAll = computed(() => tabsStore.tabs.some((tab) => !tab.affix))
-const homePath = computed(() => authStore.canAccessPath('/console') ? '/console' : '/console/articles')
+const homePath = computed(() => resolveConsoleHome(authStore, router))
 
 function tabIndex(tab) {
   return tabsStore.tabs.findIndex((item) => item.key === tab?.key)

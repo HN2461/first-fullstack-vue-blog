@@ -5,7 +5,7 @@ import { normalizeGender } from '@/utils/avatar'
 export const profileGroups = {
   basic: ['username', 'gender', 'bio', 'website', 'location'],
   dates: ['birthday', 'birthdayCalendar', 'closeBirthEffect', 'personalDates', 'closeMajorFestivalEffect'],
-  preferences: ['themePreference', 'consoleTabsEnabled', 'entranceEffect', 'closeSiteEntranceEffect', 'articleAuthorCardEnabled'],
+  preferences: ['themePreference', 'consoleHomeMenuId', 'consoleTabsEnabled', 'entranceEffect', 'closeSiteEntranceEffect', 'articleAuthorCardEnabled'],
   weather: ['weather'],
   notification: ['site', 'comment', 'like']
 }
@@ -31,6 +31,7 @@ export function profileValues(user = {}) {
     closeSiteEntranceEffect: Boolean(user.closeSiteEntranceEffect),
     closeMajorFestivalEffect: Boolean(user.closeMajorFestivalEffect),
     consoleTabsEnabled: user.consoleTabsEnabled !== false,
+    consoleHomeMenuId: user.consoleHomeMenuId || '',
     articleAuthorCardEnabled: user.articleAuthorCardEnabled === true,
     themePreference: ['light', 'dark'].includes(user.themePreference) ? user.themePreference : 'default',
     entranceEffect: normalizeEntranceEffectConfig(user.entranceEffect),

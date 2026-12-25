@@ -10,8 +10,8 @@ export const SITE_ENTRANCE_TRIGGER_PAGES = ['login', 'register', 'home', 'consol
 export const DEFAULT_SITE_ENTRANCE_EFFECT = {
   enabled: false,
   effectKey: 'confetti-fireworks',
-  titleTemplate: '欢迎 {username} 进入',
-  subtitle: '今晚的知识库已点亮',
+  titleTemplate: '欢迎回来，{username}',
+  subtitle: '',
   duration: 4,
   triggerPages: ['consoleHome']
 }

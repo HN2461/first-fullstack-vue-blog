@@ -480,7 +480,8 @@ const filterLifecycle = ref(undefined)
 const resourceSceneOptions = [
   ['admin-library', '媒体素材'], ['article-cover', '文章封面'], ['article-content', '文章正文图片'],
   ['user-avatar', '用户头像'], ['resume-photo', '简历照片'], ['discussion-attachment', '讨论附件'],
-  ['feedback-image', '意见反馈'], ['work-journal-evidence', '工作日志'], ['article-resource', '文章附件']
+  ['feedback-image', '意见反馈'], ['work-journal-evidence', '工作日志'], ['article-resource', '文章附件'],
+  ['home-gallery-image', '首页展览图片'], ['weather-gallery-image', '天气背景图片'], ['site-icon', '网站图标']
 ].map(([value, label]) => ({ value, label }))
 const resourceLifecycleOptions = [
   ['pending', '待保存 / 待清理'], ['attached', '业务正在使用'], ['retained', '主动保留素材']

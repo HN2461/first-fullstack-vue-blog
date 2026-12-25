@@ -2,7 +2,7 @@
   <GalleryScene v-if="current" :work="current" :site-title="siteTitle" :author-name="authorName" :paused="paused">
     <template #actions>
       <router-link class="scene-primary" to="/login?redirect=/console" @pointerenter="prepareLogin"
-                   @pointerdown="prepareLogin" @focus="prepareLogin">登录知识库</router-link>
+                   @pointerdown="prepareLogin" @focus="prepareLogin">登录工作台</router-link>
     </template>
     <template #controls>
       <button v-if="canAnimate || (canSwitch && intervalMs)" type="button" :aria-label="pauseLabel" :title="pauseLabel"

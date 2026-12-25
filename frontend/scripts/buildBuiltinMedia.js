@@ -110,7 +110,8 @@ if (!dev) await fs.copyFile(path.join(root, iconDir, 'ATTRIBUTION.md'), path.joi
 for (const [name, title] of Object.entries({ male: '男性默认头像', female: '女性默认头像', unknown: '通用默认头像' })) {
   await add('public/default-avatars/' + name + '.svg', 'avatar:' + name, 'user:avatar', title)
 }
-await add('public/favicon.svg', 'site:favicon', 'site:logo', '网站图标')
+await add('public/favicon.svg', 'site:favicon', 'site:logo', '网站图标 · 经典书本')
+await add('public/site-pages.png', 'site:pages', 'site:logo', '网站图标 · 蓝色书页', { credit: '本站原创' })
 await add('public/beian-police.png', 'site:police', 'site:beian', '公安备案图标')
 for (const weight of ['regular', 'bold']) {
   await add('public/fonts/noto-sans-sc-' + weight + '.woff2', 'font:web:' + weight, 'font:web',

@@ -11,8 +11,8 @@
         <MenuOutlined />
       </button>
 
-      <button class="enterprise-topnav-brand" type="button" @click="router.push('/console/articles')">
-        <img class="enterprise-brand-icon" src="/favicon.svg" alt="" aria-hidden="true">
+      <button class="enterprise-topnav-brand" type="button" @click="router.push(brandTargetPath(siteStore.profile.brandClickTarget, authStore, router))">
+        <SiteLogo class="enterprise-brand-icon" />
         <div>
           <strong class="product-name" :title="siteStore.profile.brandName">{{ siteStore.profile.brandName }}</strong>
           <small>{{ siteStore.siteTitle }}</small>
@@ -186,6 +186,7 @@
 </template>
 
 <script setup>
+import SiteLogo from '@/components/SiteLogo.vue'
 import { computed, defineComponent, h, nextTick, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -275,6 +276,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useSiteStore } from '@/stores/site'
 import { getKnowledgeMenu, listPublicArticles } from '@/services/public'
 import { isKnowledgeConsolePath } from '@/utils/consoleRoutes'
+import { brandTargetPath } from '@/utils/consoleHome'
 import {
   isCompleteKnowledgeMenuSnapshot,
   isKnowledgeMenuCacheFresh as isKnowledgeMenuSnapshotFresh,

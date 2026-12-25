@@ -44,20 +44,28 @@
       <span>当前{{ data.retention.days ? '启用 ' + data.retention.days + ' 天' : '已关闭' }}。仅处理策略保存后新删除的公开个人素材，有引用时跳过。</span>
     </div>
     <a-divider orientation="left">业务上传规则</a-divider>
+    <div class="report-bar">
+      <span>单文件容量仅可在场景上限内收紧，留空恢复原规则。新限制只影响后续上传。</span>
+      <a-button :loading="saving" :disabled="!sceneChanged" @click="saveSceneLimits">保存业务容量</a-button>
+    </div>
     <div class="report-list">
       <div v-for="scene in data.scenes" :key="scene.id">
         <strong>{{ scene.label }}</strong>
-        <span>{{ scene.imageFormats?.join(' / ') || '按业务及格式规则' }}</span>
-        <span>{{ size(scene.maxBytes) }} / 文件 · 单次上限 {{ scene.maxFiles }} 个</span>
+        <span>{{ scene.extensions ? scene.extensions.join(' / ') || '当前未允许图片扩展名' : scene.imageFormats?.join(' / ') || '按业务及格式规则' }}</span>
+        <a-tooltip :title="'场景上限 ' + scene.originalMB + ' MB' + (scene.globalMB ? '，素材上限 ' + scene.globalMB + ' MB' : '')">
+          <span>已生效 {{ size(scene.maxBytes) }} / 文件 · 最多 {{ scene.maxFiles }} 个</span>
+        </a-tooltip>
         <a-tag>{{ scene.accessScope === 'public' ? '公开' : '私有' }}</a-tag>
-        <span>{{ scene.id === 'admin-library' ? '长期保留，密码箱独立验证' : '按业务引用保留' }}</span>
+        <span v-if="scene.id === 'admin-library'">按素材上传限制，密码箱独立验证</span>
+        <a-input-number v-else :disabled="saving" v-model:value="sceneLimits[scene.id]" :aria-label="scene.label + '单文件上限'"
+                        :placeholder="'上限 ' + scene.originalMB" :min="1" :max="scene.originalMB" :precision="0" addon-after="MB" />
       </div>
     </div>
   </template>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { UserOutlined } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
 import BlogTable from '@/components/BlogTable.vue'
@@ -75,6 +83,10 @@ const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
 const rules = ref({})
+const sceneLimits = ref({})
+const sceneChanged = computed(() => data.value.scenes?.some(scene =>
+  (sceneLimits.value[scene.id] ?? null) !== scene.configuredMB
+))
 const enabled = ref(false)
 const days = ref(30)
 const limits = { capacityMB: '总空间（MB）', dailyMB: '每日容量（MB）', dailyFiles: '每日文件数' }
@@ -91,6 +103,7 @@ async function load() {
   try {
     const [policies, upload] = await Promise.all([http.get('/api/admin/media-maintenance/policies'), getAdminMediaUploadRules()])
     data.value = policies
+    sceneLimits.value = Object.fromEntries(policies.scenes.map(item => [item.id, item.configuredMB]))
     enabled.value = Boolean(policies.retention.days)
     days.value = policies.retention.days || 30
     rules.value = { ...policies.limits, mediaMaxFilesPerUpload: upload.maxFiles, mediaMaxFileSizeMB: upload.maxFileSizeMB, mediaAllowedExtensions: upload.allowedExtensions }
@@ -108,7 +121,7 @@ async function saveRetention() {
   try {
     await http.put('/api/admin/media-maintenance/retention', { days: enabled.value ? days.value : 0 })
     message.success('回收策略已保存')
-    await load()
+    data.value.retention = { days: enabled.value ? days.value : 0 }
   } catch (cause) {
     message.error(cause.message)
   } finally {
@@ -132,13 +145,29 @@ async function saveLimit() {
   }
 }
 
+async function saveSceneLimits() {
+  const mediaSceneLimits = Object.fromEntries(Object.entries(sceneLimits.value).filter(([, value]) => value != null))
+  await saveRules({ mediaSceneLimits })
+}
+
 async function saveRules(input) {
   if (saving.value) return
   saving.value = true
   try {
-    await http.patch('/api/admin/media-maintenance/settings', input)
+    const scenesOnly = Boolean(input.mediaSceneLimits)
+    const changes = scenesOnly ? input : Object.fromEntries(Object.entries(input)
+      .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(rules.value[key])))
+    if (!Object.keys(changes).length) return message.info('上传限制没有变化')
+    await http.patch('/api/admin/media-maintenance/settings', changes)
     message.success('上传限制已保存')
-    await load()
+    // 各区分开保存，刷新生效值时不销毁其他区还在编辑的草稿。
+    if (!scenesOnly) rules.value = { ...input }
+    try {
+      const policies = await http.get('/api/admin/media-maintenance/policies')
+      data.value.scenes = policies.scenes
+    } catch {
+      message.warning('已保存，生效限制暂未刷新，请稍后重新打开')
+    }
   } catch (cause) {
     message.error(cause.message)
   } finally {

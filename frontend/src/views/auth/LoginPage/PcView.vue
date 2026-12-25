@@ -24,7 +24,7 @@
       </div>
 
       <div class="brand-logo">
-        <img class="logo-icon" src="/favicon.svg" alt="" aria-hidden="true">
+        <SiteLogo class="logo-icon" />
         <div class="logo-text">
           <h3>{{ siteStore.siteTitle }}</h3>
           <p v-if="siteStore.profile.authorName">{{ siteStore.profile.authorName }}</p>
@@ -33,17 +33,13 @@
 
       <div class="left-content">
         <div class="hero-text">
-          <h1>
-            <span class="line">{{ lang === 'zh' ? '一个持续生长的' : 'A Growing' }}</span>
-            <span class="line highlight">{{ lang === 'zh' ? '个人超级工作台' : 'Personal Workspace' }}</span>
-            <span class="line">{{ lang === 'zh' ? '从知识到日常运营' : 'For Knowledge and Life' }}</span>
-          </h1>
-          <p class="hero-desc">
+          <h1 v-if="heading"><span class="line">{{ heading }}</span></h1>
+          <p v-if="siteStore.siteDescription" class="hero-desc">
             {{ siteStore.siteDescription }}
           </p>
         </div>
 
-        <div class="features">
+        <div v-if="featureItems.length" class="features">
           <div class="feature-item" v-for="(item, i) in featureItems" :key="i">
             <div class="feature-icon">
               <component :is="item.icon" />
@@ -55,7 +51,7 @@
           </div>
         </div>
 
-        <div class="stats">
+        <div v-if="showStats" class="stats">
           <div class="stat-item">
             <span class="stat-num">{{ formatStat(publicStats.articleCount) }}</span>
             <span class="stat-label">{{ lang === 'zh' ? '已发布文章' : 'Published articles' }}</span>
@@ -116,7 +112,7 @@
 
         <AccountRecoveryModal v-if="forgotPasswordVisible" v-model:open="forgotPasswordVisible" :lang="lang" :theme="theme" />
 
-        <div class="form-footer">
+        <div v-if="siteStore.profile.registrationEnabled !== false" class="form-footer">
           <span>{{ lang === 'zh' ? '还没有账号？' : "Don't have an account?" }}</span>
           <router-link :to="{ path: '/register', query: route.query.redirect ? { redirect: getReturnPath(route.query.redirect) } : {} }">{{ lang === 'zh' ? '立即注册' : 'Sign Up' }}</router-link>
         </div>
@@ -133,14 +129,16 @@
 </template>
 
 <script setup>
+import SiteLogo from '@/components/SiteLogo.vue'
 import { getReturnPath } from '@/utils/authRedirect'
+import { afterAuthPath } from '@/utils/consoleHome'
 import { reactive, ref, computed, defineAsyncComponent, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
-  MailOutlined, LockOutlined, HomeOutlined,
-  FileTextOutlined, AuditOutlined, PictureOutlined, SettingOutlined
+  MailOutlined, LockOutlined, HomeOutlined
 } from '@ant-design/icons-vue'
+import { usePortalDisplay } from '@/composables/usePortalDisplay'
 import { useAuthStore } from '@/stores/auth'
 import SlideCaptcha from '@/components/SlideCaptcha.vue'
 import AuthSettings from '@/components/AuthSettings.vue'
@@ -157,7 +155,8 @@ const authStore = useAuthStore()
 const siteStore = useSiteStore()
 
 const { theme, lang, layout } = useAuthPageSettings()
-const { stats: publicStats, formatStat } = usePublicHomeStats()
+const { heading, featureItems, showStats } = usePortalDisplay('login', lang)
+const { stats: publicStats, formatStat } = usePublicHomeStats(computed(() => showStats.value && layout.value !== 'center'))
 
 // 计算页面类名
 const pageClasses = computed(() => [
@@ -179,13 +178,6 @@ const emailRules = computed(() => [
 const passwordRules = computed(() => [
   { required: true, message: lang.value === 'zh' ? '请输入密码' : 'Password is required' },
   { min: 8, message: lang.value === 'zh' ? '密码至少8个字符' : 'At least 8 characters' }
-])
-
-const featureItems = computed(() => [
-  { icon: FileTextOutlined, title: lang.value === 'zh' ? '知识内容' : 'Knowledge', desc: lang.value === 'zh' ? '文章、目录与全文检索' : 'Articles, directories and search' },
-  { icon: AuditOutlined, title: lang.value === 'zh' ? '个人工作台' : 'Workspace', desc: lang.value === 'zh' ? '备忘、收藏与阅读进度' : 'Memos, bookmarks and reading' },
-  { icon: PictureOutlined, title: lang.value === 'zh' ? '媒体与资料' : 'Media', desc: lang.value === 'zh' ? '图片、附件与工作凭证' : 'Images, files and evidence' },
-  { icon: SettingOutlined, title: lang.value === 'zh' ? '站点运营' : 'Operations', desc: lang.value === 'zh' ? '评论、用户与系统配置' : 'Comments, users and settings' }
 ])
 
 function onCaptchaSuccess() {
@@ -213,7 +205,7 @@ async function handleSubmit() {
       localStorage.removeItem('blog-remembered-email')
     }
     message.success(lang.value === 'zh' ? '登录成功，正在跳转...' : 'Login successful!')
-    await router.push(getReturnPath(route.query.redirect))
+    await router.push(afterAuthPath(route.query.redirect, authStore, router))
   } catch (error) {
     message.error(error.message || (lang.value === 'zh' ? '登录失败' : 'Login failed'))
     slideCaptchaRef.value?.reset()
@@ -225,7 +217,7 @@ async function handleSubmit() {
 
 onMounted(() => {
   if (authStore.isLoggedIn) {
-    router.replace(getReturnPath(route.query.redirect))
+    router.replace(afterAuthPath(route.query.redirect, authStore, router))
     return
   }
 
@@ -541,6 +533,7 @@ onMounted(() => {
 }
 
 .hero-text .line {
+  overflow-wrap: anywhere;
   display: block;
   color: #fff;
   font-size: 44px;
@@ -607,6 +600,11 @@ onMounted(() => {
   font-size: 20px;
   color: #69b1ff;
   flex-shrink: 0;
+}
+
+.feature-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .feature-body h4 {

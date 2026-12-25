@@ -4,6 +4,7 @@ const types = {
   'media-version': ['mediaVersion', '文件版本', '/console/manage/media'],
   'home-gallery': ['setting', '首页作品', '/console/manage/settings'],
   'weather-gallery': ['setting', '天气背景', '/console/manage/settings'],
+  'site-icon': ['setting', '站点图标', '/console/manage/settings'],
   user: ['userAvatar', '用户头像', '/console/manage/users'],
   resume: ['resumePhoto', '简历照片', '/console/resumes'],
   'discussion-message': ['discussionAttachment', '讨论附件', '/console/discussions'],
@@ -31,7 +32,7 @@ function describeReference(ref) {
   return {
     type, typeLabel, ownerId: ref.targetId, ownerTitle: type === 'setting' ? typeLabel : `${typeLabel}（${ref.field}）`,
     ownerSubtitle: ref.targetId, ownerUserId: ref.ownerId?.toString() || '', routePath,
-    routeQuery: type === 'setting' ? { section: 'experience', settingKey: ref.targetId }
+    routeQuery: type === 'setting' ? { section: ref.targetType === 'site-icon' ? 'site' : 'experience', settingKey: ref.targetId }
       : ref.targetType === 'resume' ? { id: ref.targetId } : {},
     status: ref.state, updatedAt: ref.updatedAt
   }

@@ -1,17 +1,17 @@
 <template>
   <section class="portal-hero">
     <div class="portal-hero-content">
-      <a-tag color="blue">企业级个人知识库</a-tag>
+      <a-tag v-if="siteStore.profile.portalDisplay.homeLabel" color="blue">{{ siteStore.profile.portalDisplay.homeLabel }}</a-tag>
       <h1>{{ siteStore.siteTitle }}</h1>
-      <p>
+      <p v-if="siteStore.siteDescription">
         {{ siteStore.siteDescription }}
       </p>
       <a-space>
-        <a-button type="primary" size="large" @click="$router.push(knowledgeEntryPath)">进入知识库系统</a-button>
+        <a-button type="primary" size="large" @click="$router.push(workspacePath)">{{ authStore.isLoggedIn ? '进入工作台' : '登录工作台' }}</a-button>
       </a-space>
     </div>
-    <div class="portal-overview-card">
-      <span>Knowledge Operations</span>
+    <div v-if="siteStore.profile.portalDisplay.showHomeStats" class="portal-overview-card">
+      <span>内容统计</span>
       <strong>{{ home.overviewStats?.articleCount ?? '—' }}</strong>
       <small>已沉淀文章</small>
       <div class="portal-metrics">
@@ -90,6 +90,8 @@
 import { computed } from 'vue'
 import { useSiteStore } from '@/stores/site'
 import { useAuthStore } from '@/stores/auth'
+import { useRouter } from 'vue-router'
+import { resolveConsoleHome } from '@/utils/consoleHome'
 
 defineProps({
   home: { type: Object, required: true },
@@ -100,7 +102,8 @@ defineEmits(['retry'])
 
 const siteStore = useSiteStore()
 const authStore = useAuthStore()
-const knowledgeEntryPath = computed(() => (authStore.isLoggedIn ? '/console' : '/login?redirect=/console'))
+const router = useRouter()
+const workspacePath = computed(() => authStore.isLoggedIn ? resolveConsoleHome(authStore, router) : '/login?redirect=/console')
 
 </script>
 

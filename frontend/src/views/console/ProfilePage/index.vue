@@ -228,6 +228,7 @@
               v-model="profileForm.themePreference"
               :site-default-theme="appStore.siteDefaultTheme"
             />
+            <ConsoleHomePreference v-model="profileForm.consoleHomeMenuId" />
             <WorkspaceTabsPreference v-model="profileForm.consoleTabsEnabled" />
             <EntranceEffectSettings v-model:value="profileForm.entranceEffect" />
             <SiteEntrancePreference v-model:value="profileForm.closeSiteEntranceEffect" />
@@ -511,6 +512,7 @@ import FestivalPreference from './components/FestivalPreference.vue'
 import BirthdayPreference from './components/BirthdayPreference.vue'
 import PersonalDateSettings from './components/PersonalDateSettings.vue'
 import WorkspaceTabsPreference from './components/WorkspaceTabsPreference.vue'
+import ConsoleHomePreference from './components/ConsoleHomePreference.vue'
 import ArticleAuthorPreference from './components/ArticleAuthorPreference.vue'
 import ThemePreference from './components/ThemePreference.vue'
 import GenderPreference from './components/GenderPreference.vue'

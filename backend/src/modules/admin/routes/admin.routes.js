@@ -22,6 +22,7 @@ import { clearMediaThumbnailCache, getMediaThumbnailCacheOverview } from '#modul
 import { attachMediaVaultAccess, changeMediaVaultPassword, getMediaVaultStatus, lockMediaVault, setupMediaVault, unlockMediaVault } from '#modules/media/services/mediaVault.service.js'
 import { handleMediaUpload } from '#modules/media/handlers/mediaUpload.handler.js'
 import { clearSuspectedUntrackedMedia, clearUnreferencedAvatarFiles, getUnregisteredMediaFileDetail, listUnregisteredMediaFiles, registerUntrackedMedia } from '#modules/media/services/mediaInventory.service.js'
+import { saveMonitorPolicy, monitorPolicySchema } from '#modules/operations/services/monitorPolicy.service.js'
 import { getMonitorOverview } from '#modules/operations/services/monitor.service.js'
 import { batchDeleteAnnouncements, batchToggleAnnouncement, createAnnouncement, deleteAnnouncement, getAnnouncementById, listAnnouncements, updateAnnouncement } from '#modules/notification/services/notification.service.js'
 import { createProjectTimelineRecord, exportProjectTimelineRecords, importProjectTimelinePayloads, importProjectTimelineRecords, listProjectTimelineRecords, updateProjectTimelineRecord } from '#modules/projectTimeline/services/projectTimeline.service.js'
@@ -31,7 +32,8 @@ import { homeGallerySchema } from '#modules/settings/validators/homeGallery.vali
 import { weatherGallerySchema } from '#modules/settings/validators/weatherGallery.validator.js'
 import { getWeatherGallery, updateWeatherGallery } from '#modules/settings/services/weatherGallery.service.js'
 import { getAdminDashboardContext, getAdminStats } from '#modules/dashboard/services/stats.service.js'
-import { getMediaFileExtension, isMediaExtensionAllowed, normalizeAllowedMediaExtensions } from '#modules/media/constants/mediaUpload.constants.js'
+import { getMediaUploadRules } from '#modules/media/services/uploadPolicy.service.js'
+import { getMediaFileExtension, isMediaExtensionAllowed } from '#modules/media/constants/mediaUpload.constants.js'
 import { batchDeleteTags, batchUpdateTagStatus, createTag, deleteTag, listTags, updateTag } from '#modules/content/services/tag.service.js'
 import { MAX_IMPORT_FILES, buildArticleImportTemplate, commitMarkdownArticleImport, previewMarkdownArticleImport } from '#modules/content/services/articleImport.service.js'
 import { importDocumentArticle } from '#modules/content/services/documentArticleImport.service.js'
@@ -131,16 +133,6 @@ async function cleanupUploadedFiles(files = []) {
       }
     }
   }))
-}
-
-async function getMediaUploadRules() {
-  const settings = await getSettings()
-  return {
-    maxFiles: Number(settings.mediaMaxFilesPerUpload) || 5,
-    ...(settings.mediaRetryCount == null ? {} : { retries: settings.mediaRetryCount }),
-    maxFileSizeMB: Number(settings.mediaMaxFileSizeMB) || 20,
-    allowedExtensions: normalizeAllowedMediaExtensions(settings.mediaAllowedExtensions)
-  }
 }
 
 function createUploadValidationError(message, code) {
@@ -714,6 +706,12 @@ adminRouter.get('/dashboard/context', asyncHandler(async (req, res) => {
   res.json(ok(await getAdminDashboardContext()))
 }))
 
+// 策略写入同时要求监控菜单权限和超级管理员身份，旧版本返回冲突供调用方重新读取。
+adminRouter.put('/monitor/policy', requireSuperAdmin, asyncHandler(async (req, res) => {
+  const input = parseBody(monitorPolicySchema, req.body)
+  res.json(ok(await saveMonitorPolicy(input, req.user), '告警阈值已保存'))
+}))
+
 adminRouter.get('/monitor/overview', asyncHandler(async (req, res) => {
   res.json(ok(await getMonitorOverview()))
 }))
@@ -1012,13 +1010,38 @@ adminRouter.post('/festivals/sync', requireSuperAdmin, asyncHandler(async (req, 
 }))
 
 adminRouter.patch('/settings', requireSuperAdmin, asyncHandler(async (req, res) => {
-  const input = parseBody(settingSchema, req.body)
+  const { settingVersions, ...body } = req.body || {}
+  const input = parseBody(settingSchema, body)
+  // 兼容旧表单仅提交复合配置的一部分，省略的渠道和欢迎参数继续保留。
+  if (input.accountRecovery || input.siteEntranceEffect) {
+    const current = await getSettings()
+    if (input.accountRecovery) {
+      const previous = current.accountRecovery
+      const incoming = input.accountRecovery
+      input.accountRecovery = { ...previous, ...incoming }
+      for (const channel of ['qq', 'wechat', 'email']) {
+        input.accountRecovery[channel] = { ...previous[channel], ...incoming[channel] }
+      }
+    }
+    if (input.siteEntranceEffect) input.siteEntranceEffect = { ...current.siteEntranceEffect, ...input.siteEntranceEffect }
+  }
+  const recovery = input.accountRecovery
+  if (recovery && recovery.enabled !== false && (
+    (recovery.qq?.enabled && !recovery.qq.account) ||
+    (recovery.wechat?.enabled && !recovery.wechat.account) ||
+    (recovery.email?.enabled && !recovery.email.address)
+  )) {
+    return res.status(400).json(fail('请填写已开启渠道的账号或邮箱，二维码仅作补充', 'RECOVERY_CONTACT_REQUIRED'))
+  }
+  if (input.siteEntranceEffect?.enabled && input.siteEntranceEffect.triggerPages?.length === 0) {
+    return res.status(400).json(fail('启用入场欢迎时请至少选择一个触发页面', 'ENTRANCE_PAGE_REQUIRED'))
+  }
   // 旧版资源管理仍可单独提交上传限制，混合提交会把历史媒体限制写回新规则。
   const keys = Object.keys(input)
   const mediaOnly = keys.length > 0 && keys.every(key => key.startsWith('media'))
   if (!mediaOnly && keys.some(key => key.startsWith('media'))) {
     return res.status(400).json(fail('站点与上传设置请分别保存，请刷新页面后重试', 'MIXED_SETTING_GROUPS'))
   }
-  const saved = await updateSettings(input, req.user)
+  const saved = await updateSettings(input, req.user, settingVersions)
   res.json(ok(mediaOnly ? Object.fromEntries(keys.map(key => [key, saved[key]])) : siteSettingsOnly(saved), '设置已保存'))
 }))

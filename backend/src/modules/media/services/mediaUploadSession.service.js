@@ -7,6 +7,7 @@ import { resolveUploadRoot } from '#utils/uploadPath.js'
 import { buildSafeStoredFilename } from '#utils/uploadFilename.js'
 import { Media } from '#modules/media/models/Media.js'
 import { getSettings } from '#modules/settings/services/setting.service.js'
+import { resolveUploadPolicy } from './uploadPolicy.service.js'
 import { isMediaExtensionAllowed } from '#modules/media/constants/mediaUpload.constants.js'
 import { resolveManualMediaCategory } from './mediaCategory.service.js'
 import { createMediaFromFiles } from './media.service.js'
@@ -77,14 +78,14 @@ function assertSessionAccess(session, actor) {
 
 async function validateFile(input, actor) {
   const settings = await getSettings()
-  const maxBytes = Math.min(1024, Number(settings.mediaMaxFileSizeMB) || 20) * 1024 * 1024
+  const { maxBytes, maxFiles, allowedExtensions } = resolveUploadPolicy('admin-library', settings)
   if (input.size > maxBytes) throw uploadError(400, 'MEDIA_UPLOAD_SIZE_LIMIT', `单文件大小不能超过 ${maxBytes / 1024 / 1024}MB`)
-  if (!isMediaExtensionAllowed(input.name, settings.mediaAllowedExtensions)) {
+  if (!isMediaExtensionAllowed(input.name, allowedExtensions)) {
     throw uploadError(400, 'MEDIA_UPLOAD_EXTENSION_NOT_ALLOWED', '当前上传限制不支持此文件类型')
   }
   const category = await resolveManualMediaCategory(input.category, actor, input.categoryId)
   if (category.accessMode === 'vault') requireMediaVaultAccess(actor)
-  return { category, maxFiles: Math.min(20, Number(settings.mediaMaxFilesPerUpload) || 5), ttl: (settings.mediaSessionHours ?? 24) * 3600000 }
+  return { category, maxFiles, ttl: (settings.mediaSessionHours ?? 24) * 3600000 }
 }
 
 function publicSession(session) {

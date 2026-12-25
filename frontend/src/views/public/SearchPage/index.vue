@@ -53,6 +53,10 @@
     </div>
 
     <div v-if="searched && !loading && !errorMessage" class="csdn-search__resultbar">
+      <a-select :value="matchMode" size="small" aria-label="关键词匹配" show-search option-filter-prop="label"
+                :options="matchOptions" style="width: 136px" @change="replaceQuery({ mode: $event })" />
+      <a-select :value="sortBy" size="small" aria-label="结果排序" show-search option-filter-prop="label"
+                :options="sortOptions" style="width: 132px" @change="replaceQuery({ sort: $event })" />
       <span role="status">共 {{ total }} 条结果</span>
       <span v-if="tookMs > 0">{{ tookMs }}ms</span>
       <a-button v-if="activeCategory" type="link" size="small" @click="toggleCategory('')">清除分类</a-button>
@@ -181,8 +185,15 @@ const searchQuery = computed(() => String(route.query.q || '').trim())
 const searched = ref(false)
 const loading = ref(false)
 const errorMessage = ref('')
-const matchMode = ref('AND')
-const sortBy = ref('relevance')
+const matchOptions = [{ value: 'AND', label: '全部关键词' }, { value: 'OR', label: '任意关键词' }]
+const sortOptions = [
+  { value: 'relevance', label: '相关度优先' },
+  { value: 'date', label: '最新发布' },
+  { value: 'views', label: '浏览量优先' }
+]
+// 条件保存在链接里，切回搜索标签或从详情返回时保持一致。
+const matchMode = computed(() => route.query.mode === 'OR' ? 'OR' : 'AND')
+const sortBy = computed(() => sortOptions.find(item => item.value === route.query.sort)?.value || 'relevance')
 const activeCategory = computed(() => String(route.query.category || ''))
 const activeTag = computed(() => String(route.query.tag || ''))
 

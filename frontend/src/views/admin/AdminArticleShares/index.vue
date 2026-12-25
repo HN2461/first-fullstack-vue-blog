@@ -55,7 +55,8 @@
       </template>
     </BlogTable>
 
-    <a-modal v-model:open="createVisible" title="生成共享阅读链接" width="620px" :confirm-loading="creating" ok-text="生成链接" @ok="createShare">
+    <a-modal v-model:open="createVisible" title="生成共享阅读链接" width="620px" :body-style="{ maxHeight: '68vh', overflowY: 'auto' }"
+             :confirm-loading="creating" ok-text="生成链接" @ok="createShare">
       <a-form layout="vertical" class="article-share-form">
         <a-form-item label="分享范围">
           <a-radio-group v-model:value="form.scopeType">
@@ -65,14 +66,14 @@
           </a-radio-group>
         </a-form-item>
         <a-form-item v-if="form.scopeType === 'article'" label="选择文章" required>
-          <a-select v-model:value="form.articleId" show-search option-filter-prop="label" :options="articleOptions" :loading="loadingSources" placeholder="搜索已发布文章" />
+          <ShareSourceSelect v-if="createVisible" :key="sourceKey" v-model:value="form.articleId" />
         </a-form-item>
         <a-form-item v-if="form.scopeType === 'articles'" label="选择文章" required>
-          <a-select v-model:value="form.articleIds" mode="multiple" show-search option-filter-prop="label" :max-tag-count="3" :options="articleOptions" :loading="loadingSources" placeholder="至少选择 2 篇文章" />
+          <ShareSourceSelect v-if="createVisible" v-model:value="form.articleIds" multiple />
         </a-form-item>
         <template v-if="form.scopeType === 'category'">
           <a-form-item label="选择目录" required>
-            <a-select v-model:value="form.categoryId" show-search option-filter-prop="label" :options="categoryOptions" :loading="loadingSources" placeholder="搜索文章目录" />
+            <ShareSourceSelect v-if="createVisible" v-model:value="form.categoryId" category />
           </a-form-item>
           <a-form-item>
             <a-checkbox v-model:checked="form.includeDescendants">包含子目录中的文章</a-checkbox>
@@ -84,10 +85,10 @@
         <a-form-item label="分享说明"><a-textarea v-model:value="form.description" :rows="3" maxlength="500" show-count /></a-form-item>
         <div class="article-share-form__grid">
           <a-form-item label="访问方式">
-            <a-select v-model:value="form.mode" :options="modeOptions" />
+            <a-select v-model:value="form.mode" show-search option-filter-prop="label" :options="modeOptions" />
           </a-form-item>
           <a-form-item label="有效期">
-            <a-select v-model:value="form.expiryMode" :options="expiryOptions" />
+            <a-select v-model:value="form.expiryMode" show-search option-filter-prop="label" :options="expiryOptions" />
           </a-form-item>
         </div>
         <a-form-item v-if="form.expiryMode === 'custom'" label="失效时间">
@@ -125,7 +126,7 @@
       <a-form layout="vertical" class="article-share-form">
         <a-form-item label="分享标题" required><a-input v-model:value="editForm.title" maxlength="120" show-count /></a-form-item>
         <a-form-item label="分享说明"><a-textarea v-model:value="editForm.description" :rows="3" maxlength="500" show-count /></a-form-item>
-        <a-form-item label="有效期"><a-select v-model:value="editForm.expiryMode" :options="expiryOptions" /></a-form-item>
+        <a-form-item label="有效期"><a-select v-model:value="editForm.expiryMode" show-search option-filter-prop="label" :options="expiryOptions" /></a-form-item>
         <a-form-item v-if="editForm.expiryMode === 'custom'" label="失效时间">
           <a-date-picker
             v-model:value="editForm.expiresAt"
@@ -141,13 +142,14 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onDeactivated, ref, watch } from 'vue'
 import dayjs from 'dayjs'
 import { useRoute } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import { CopyOutlined, DeleteOutlined, EditOutlined, EyeOutlined, ExportOutlined, FileTextOutlined, GlobalOutlined, LockOutlined, PlusOutlined, QuestionCircleOutlined, StopOutlined } from '@ant-design/icons-vue'
 import BlogTable from '@/components/BlogTable.vue'
-import { createAdminArticleShare, deleteAdminArticleShare, getAdminArticleShare, listAdminArticleShares, listArticleShareSources, revokeAdminArticleShare, updateAdminArticleShare } from '@/services/articleShare'
+import ShareSourceSelect from '@/components/article-share/ShareSourceSelect.vue'
+import { createAdminArticleShare, deleteAdminArticleShare, getAdminArticleShare, listAdminArticleShares, revokeAdminArticleShare, updateAdminArticleShare } from '@/services/articleShare'
 import './article-shares.css'
 import '@/styles/share-expiry-picker.css'
 
@@ -163,10 +165,8 @@ const editVisible = ref(false)
 const savingEdit = ref(false)
 const editForm = ref({ id: '', title: '', description: '', expiryMode: 'never', expiresAt: null })
 const creating = ref(false)
-const loadingSources = ref(false)
+const sourceKey = ref(0)
 const createdCode = ref('')
-const articleOptions = ref([])
-const categoryOptions = ref([])
 const form = ref({ scopeType: 'article', articleId: undefined, articleIds: [], categoryId: undefined, includeDescendants: false, title: '', description: '', mode: 'public', expiryMode: 'never', expiresAt: null })
 const drawerWidth = computed(() => window.innerWidth <= 720 ? 'calc(100vw - 16px)' : 620)
 const tableParams = computed(() => ({ keyword: keyword.value.trim() || undefined, scopeType: scopeType.value || undefined, status: status.value || undefined }))
@@ -196,30 +196,20 @@ async function openDetail(record) {
   detailVisible.value = true
 }
 
-async function openCreate() {
-  form.value = { scopeType: 'article', articleId: undefined, articleIds: [], categoryId: undefined, includeDescendants: false, title: '', description: '', mode: 'public', expiryMode: 'never', expiresAt: null }
+function openCreate() {
+  const id = route.query.articleId
+  const articleId = typeof id === 'string' && /^[a-f\d]{24}$/i.test(id) ? id.toLowerCase() : undefined
+  form.value = { scopeType: 'article', articleId, articleIds: [], categoryId: undefined, includeDescendants: false, title: '', description: '', mode: 'public', expiryMode: 'never', expiresAt: null }
   createdCode.value = ''
+  sourceKey.value++
   createVisible.value = true
-  if (articleOptions.value.length || categoryOptions.value.length) {
-    if (route.query.articleId && articleOptions.value.some((item) => item.value === route.query.articleId)) {
-      form.value.articleId = route.query.articleId
-    }
-    return
-  }
-  loadingSources.value = true
-  try {
-    const sources = await listArticleShareSources({ pageSize: 500 })
-    articleOptions.value = (sources?.articles || []).map((item) => ({ label: item.title, value: item.id }))
-    categoryOptions.value = (sources?.categories || []).map((item) => ({ label: item.name, value: item.id }))
-    if (route.query.articleId && articleOptions.value.some((item) => item.value === route.query.articleId)) {
-      form.value.articleId = route.query.articleId
-    }
-  } catch (error) { message.error(error.message || '分享来源加载失败') } finally { loadingSources.value = false }
 }
 
-onMounted(() => {
-  if (route.query.articleId) openCreate()
-})
+// 复用工作区标签时组件可能不重新挂载，切换到另一篇文章必须丢弃上一轮候选请求。
+watch(() => route.name === 'AdminArticleShares' && route.query.articleId, id => {
+  if (id) openCreate()
+}, { immediate: true })
+onDeactivated(() => { createVisible.value = false })
 
 async function createShare() {
   if (form.value.scopeType === 'article' && !form.value.articleId) return message.warning('请选择要分享的文章')
@@ -228,7 +218,14 @@ async function createShare() {
   if (form.value.expiryMode === 'custom' && (!form.value.expiresAt || form.value.expiresAt.isBefore(dayjs()))) return message.warning('请选择未来的失效时间')
   creating.value = true
   try {
-    const result = await createAdminArticleShare({ ...form.value, expiresAt: form.value.expiryMode === 'custom' ? form.value.expiresAt.toISOString() : null })
+    // 范围切换时保留各自的草稿，仅提交当前范围，避免空的自选列表触发多篇数量校验。
+    const { scopeType, title, description, articleId, articleIds, categoryId, includeDescendants } = form.value
+    const selection = scopeType === 'article' ? { articleId } :
+      scopeType === 'articles' ? { articleIds } : { categoryId, includeDescendants }
+    const result = await createAdminArticleShare({
+      ...selection, scopeType, title, description, mode: form.value.mode,
+      expiresAt: form.value.expiryMode === 'custom' ? form.value.expiresAt.toISOString() : null
+    })
     createdCode.value = result.extractionCode || ''
     detail.value = result
     createVisible.value = false

@@ -82,6 +82,8 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true
     },
+    // 保存菜单身份而非路径，管理员调整名称或层级后仍能跟随原菜单。
+    consoleHomeMenuId: { type: mongoose.Schema.Types.ObjectId, ref: 'Menu', default: null },
     articleAuthorCardEnabled: {
       type: Boolean,
       default: false
@@ -164,6 +166,8 @@ const userSchema = new mongoose.Schema(
       type: [String],
       default: []
     },
+    // 旧数据的空数组也表示从未配置，只有主动保存后才按空列表展示。
+    quickActionsConfigured: { type: Boolean, default: false },
     role: {
       type: String,
       enum: Object.values(USER_ROLES),
@@ -241,6 +245,7 @@ userSchema.methods.toSafeJSON = function toSafeJSON(options = {}) {
     closeMajorFestivalEffect: !!this.closeMajorFestivalEffect,
     // 兼容字段上线前的存量用户：只有明确保存 false 时才关闭标签页。
     consoleTabsEnabled: this.consoleTabsEnabled !== false,
+    ...(options.permissions && { consoleHomeMenuId: this.consoleHomeMenuId?.toString() || '' }),
     // 复用原作者栏字段保存登录用户的文章阅读底栏偏好，存量用户默认隐藏整块底栏。
     articleAuthorCardEnabled: this.articleAuthorCardEnabled === true,
     themePreference: ['light', 'dark'].includes(this.themePreference) ? this.themePreference : 'default',
@@ -275,6 +280,7 @@ userSchema.methods.toSafeJSON = function toSafeJSON(options = {}) {
       like: this.notificationSettings?.like ?? false
     },
     quickActions: Array.isArray(this.quickActions) ? this.quickActions : [],
+    quickActionsConfigured: this.quickActionsConfigured === true,
     role: this.role,
     roles: safeRoles,
     isSuperAdmin,

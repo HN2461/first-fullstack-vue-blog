@@ -1,5 +1,5 @@
 import { createPinia } from 'pinia'
-import { createApp } from 'vue'
+import { computed, createApp, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import 'dayjs/locale/zh-cn'
@@ -9,6 +9,8 @@ import { router } from './router'
 import { useAuthStore } from './stores/auth'
 import { useAppStore } from './stores/app'
 import { useSiteStore } from './stores/site'
+import { buildDocumentTitle, SITE_PROFILE_STORAGE_KEY } from './utils/siteProfile'
+import { siteLogoKey, updateFavicon } from './utils/siteIcons'
 import { setAuthExpiredHandler } from './services/http'
 import { getAuthExpiredRedirect } from './utils/authRedirect'
 import 'ant-design-vue/dist/reset.css'
@@ -33,6 +35,16 @@ app.use(Antd)
 const authStore = useAuthStore()
 const appStore = useAppStore()
 const siteStore = useSiteStore()
+app.provide(siteLogoKey, computed(() => siteStore.profile.siteIcons?.logoUrl))
+watch(() => siteStore.profile.siteIcons?.faviconUrl, updateFavicon, { immediate: true })
+watch(() => [siteStore.siteTitle, siteStore.siteDescription], ([title, description]) => {
+  document.title = buildDocumentTitle(router.currentRoute.value.meta.title, title)
+  document.querySelector('meta[name="description"]')?.setAttribute('content', description)
+}, { immediate: true })
+// 只将跨标签变化当作刷新信号，实际资料始终由公开接口提供。
+window.addEventListener('storage', event => {
+  if (event.key === SITE_PROFILE_STORAGE_KEY && event.newValue) siteStore.loadProfile(true).catch(() => {})
+})
 let authExpiryRedirectPending = false
 
 setAuthExpiredHandler(() => {

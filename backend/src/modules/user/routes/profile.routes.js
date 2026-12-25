@@ -65,12 +65,33 @@ router.get('/stats', requireAuth, asyncHandler(async (req, res) => {
   }))
 }))
 
+function isVisibleHomeMenu(items = [], menuId, parentId = null) {
+  return items.some(menu => {
+    // 上级停用后子项可能暂时出现在树的根部，不能将其视为有效首页。
+    if (menu.hidden || menu.enabled === false || menu.parentId !== parentId) return false
+    if (menu.id === menuId) {
+      return /^\/console(?:\/[a-zA-Z0-9_-]+)*$/.test(menu.routePath) && menu.routePath !== '/console/unavailable'
+    }
+    return isVisibleHomeMenu(menu.children, menuId, menu.id)
+  })
+}
+
 /**
  * PUT /api/profile
  * 更新个人信息、个人入场动效和网站欢迎屏蔽偏好。
+ * @param {object} req 当前账号和变更字段，首页菜单传空字符串恢复默认
+ * @param {object} res 返回最新个人信息和菜单，首页不可用时返回 400 并保留原设置
  */
 router.put('/', requireAuth, asyncHandler(async (req, res) => {
   const updates = parseBody(profileUpdateSchema, req.body)
+  if (updates.consoleHomeMenuId) {
+    const account = await hydrateUserPermissions(req.user)
+    if (!isVisibleHomeMenu(account?.permissions?.rootMenus, updates.consoleHomeMenuId)) {
+      throw Object.assign(new Error('该首页菜单已不可用，请刷新后重新选择'), { statusCode: 400, code: 'INVALID_CONSOLE_HOME' })
+    }
+  } else if (updates.consoleHomeMenuId === '') {
+    updates.consoleHomeMenuId = null
+  }
 
   const user = await User.findByIdAndUpdate(
     req.user._id,
@@ -199,22 +220,21 @@ router.put('/notifications', requireAuth, asyncHandler(async (req, res) => {
 /**
  * PUT /api/profile/quick-actions
  * 保存当前用户的工作台快捷功能排序。只保留用户当前仍有权限访问的后台菜单路径，避免跨设备后出现无效入口。
+ * @param {string[]} req.body.routes 快捷菜单路径，空数组表示主动清空
+ * @returns {string[]} 已保存的可用路径，按请求顺序去重
+ * @throws {Error} 未登录或参数非法时拒绝保存
  */
 router.put('/quick-actions', requireAuth, asyncHandler(async (req, res) => {
   const input = parseBody(quickActionsSchema, req.body)
   const safeUser = await hydrateUserPermissions(req.user)
-  const allowedPaths = new Set([
-    '/console/articles',
-    '/console/memos',
-    ...((safeUser.permissions?.flatMenus || [])
-      .map((menu) => menu.routePath)
-      .filter((routePath) => routePath && routePath !== '/console'))
-  ])
+  const allowedPaths = new Set((safeUser.permissions?.flatMenus || [])
+    .filter(menu => menu.enabled !== false && !menu.hidden && menu.routePath && menu.routePath !== '/console')
+    .map(menu => menu.routePath))
   const routes = [...new Set(input.routes)].filter((routePath) => allowedPaths.has(routePath))
 
   const user = await User.findByIdAndUpdate(
     req.user._id,
-    { $set: { quickActions: routes } },
+    { $set: { quickActions: routes, quickActionsConfigured: true } },
     { returnDocument: 'after' }
   )
 

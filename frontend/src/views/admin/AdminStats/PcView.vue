@@ -53,7 +53,7 @@
       <!-- 左侧 -->
       <div class="content-left">
         <!-- 待办事项 -->
-        <div class="content-card">
+        <div v-if="todoItems.length" class="content-card">
           <div class="card-header">
             <h3>待办事项</h3>
             <a-tag color="red" v-if="totalPending > 0">{{ totalPending }}</a-tag>
@@ -293,7 +293,9 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { message } from 'ant-design-vue'
 import { openMenuRoute } from '@/utils/menuNavigation'
+import { dashboardPendingItems, dashboardQuickRoutes } from './dashboardItems'
 import {
   BookOutlined,
   FileTextOutlined, FileDoneOutlined, EditOutlined,
@@ -388,15 +390,9 @@ const statCards = computed(() => [
 ])
 
 const canManageArticles = computed(() => authStore.canAccessPath('/console/manage/articles'))
-const canManageComments = computed(() => authStore.canAccessPath('/console/manage/comments'))
-const canManageMedia = computed(() => authStore.canAccessPath('/console/manage/media'))
 const canManageNotifications = computed(() => authStore.canAccessPath('/console/manage/notifications'))
 
-const todoItems = computed(() => [
-  { label: '草稿文章', desc: '待发布确认', count: stats.value.draftCount || 0, icon: EditOutlined, color: '#faad14', route: '/console/manage/articles', visible: canManageArticles.value },
-  { label: '待审评论', desc: '待审核公开', count: stats.value.pendingCommentCount || 0, icon: CommentOutlined, color: '#f5222d', route: '/console/manage/comments', visible: canManageComments.value },
-  { label: '媒体文件', desc: '已上传文件', count: stats.value.mediaCount || 0, icon: PictureOutlined, color: '#1890ff', route: '/console/manage/media', visible: canManageMedia.value }
-].filter((item) => item.visible))
+const todoItems = computed(() => dashboardPendingItems(stats.value, authStore.canAccessPath))
 const totalPending = computed(() => todoItems.value.reduce((sum, item) => sum + Number(item.count || 0), 0))
 
 const availableQuickActions = computed(() => {
@@ -473,12 +469,7 @@ function flattenRootMenus(roots = []) {
 }
 
 function loadQuickRoutes() {
-  const availableRoutes = availableQuickActions.value.map((item) => item.route)
-
-  const saved = authStore.user?.quickActions || []
-  quickRoutes.value = Array.isArray(saved) && saved.length
-    ? saved.filter((route) => availableRoutes.includes(route))
-    : availableRoutes.slice(0, 8)
+  quickRoutes.value = dashboardQuickRoutes(authStore.user, availableQuickActions.value)
 }
 
 function handleQuickActionClick(route) {
@@ -620,8 +611,13 @@ async function saveQuickConfig(nextRoutes = draftQuickRoutes.value) {
     draftQuickRoutes.value = [...savedRoutes]
     authStore.user = {
       ...authStore.user,
-      quickActions: savedRoutes
+      quickActions: savedRoutes,
+      quickActionsConfigured: true
     }
+  } catch (error) {
+    // 两端均以保存成功的顺序为准，网络失败不能把未落库的清空结果留在配置弹窗里。
+    draftQuickRoutes.value = [...quickRoutes.value]
+    message.error(error.message || '快捷操作保存失败，已恢复原顺序')
   } finally {
     quickSaving.value = false
   }
@@ -645,6 +641,7 @@ function handleDraftDragStart(index) {
 }
 
 async function handleDraftDrop(index) {
+  if (quickSaving.value) return
   draftQuickRoutes.value = moveItem(draftQuickRoutes.value, draftDragIndex.value, index)
   draftDragIndex.value = -1
   await saveQuickConfig(draftQuickRoutes.value)
@@ -658,6 +655,7 @@ function handleAvailableDragStart(route) {
 }
 
 async function handleDropToSelected() {
+  if (quickSaving.value) return
   const payload = quickDragPayload.value
   if (!payload?.route) return
 
@@ -670,6 +668,7 @@ async function handleDropToSelected() {
 }
 
 async function handleDropToAvailable() {
+  if (quickSaving.value) return
   const payload = quickDragPayload.value
   if (payload?.source !== 'selected' || !payload.route) return
 

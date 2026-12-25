@@ -44,7 +44,7 @@
             :value="model.titleTemplate"
             :maxlength="80"
             show-count
-            placeholder="欢迎 {username} 进入"
+            placeholder="欢迎回来，{username}"
             @update:value="updateField('titleTemplate', $event)"
           />
         </a-form-item>
@@ -55,7 +55,7 @@
             :value="model.subtitle"
             :maxlength="120"
             show-count
-            placeholder="今晚的知识库已点亮"
+            placeholder="留空则只显示欢迎语"
             @update:value="updateField('subtitle', $event)"
           />
         </a-form-item>

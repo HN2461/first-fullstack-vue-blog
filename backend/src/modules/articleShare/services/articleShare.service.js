@@ -233,25 +233,52 @@ export async function findReusableArticleShare(input, actor) {
   return serializeAdmin(await ArticleSharePackage.findById(reusable._id).select('+passwordCipher'), true)
 }
 
+function sourceArticle(article) {
+  return {
+    id: String(article._id),
+    title: article.title,
+    slug: article.slug,
+    category: article.category ? String(article.category) : null
+  }
+}
+
 /**
- * 返回共享选择器所需的已发布文章与有效目录；空关键词时按更新时间返回限定数量。
- * @param {object} query 查询词和数量限制。
- * @returns {Promise<{articles: object[], categories: object[]}>} 可共享来源。
+ * 按标题检索已发布文章。选中项单独回显，不占当前页名额，仍检查发布和删除状态。
+ * @param {object} options 页码、每页条数、keyword、逗号分隔的 selectedIds 及 includeCategories 开关
+ * @returns {Promise<object>} 兼容旧版 articles、categories，另含 selectedArticles、page、pageSize、hasMore
+ * @throws {Error} 回显编号非法或超过单次分享数量时返回 400，数据库异常由路由处理
  */
-export async function listArticleShareSources({ keyword, pageSize = 500 } = {}) {
-  const limit = Math.min(500, Math.max(1, Number(pageSize) || 500))
-  const query = { status: ARTICLE_STATUS.PUBLISHED, deletedAt: null }
+export async function listArticleShareSources({ keyword, page = 1, pageSize = 500, selectedIds, includeCategories = true } = {}) {
+  const limit = Math.min(500, Math.max(1, Math.floor(Number(pageSize) || 500)))
+  const currentPage = Math.max(1, Math.floor(Number(page) || 1))
+  if (!Number.isSafeInteger(currentPage * limit)) throw shareError('文章页码不正确', 400, 'INVALID_SOURCE_PAGE')
+  const ids = selectedIds ? String(selectedIds).split(',') : []
+  if (ids.length > 100 || ids.some(id => !/^[a-f\d]{24}$/i.test(id))) {
+    throw shareError('已选文章编号不正确或数量超过 100 篇', 400, 'INVALID_SOURCE_ARTICLES')
+  }
+
+  const published = { status: ARTICLE_STATUS.PUBLISHED, deletedAt: null }
+  const query = { ...published }
   const normalizedKeyword = String(keyword || '').trim()
   if (normalizedKeyword) {
     const escaped = normalizedKeyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     query.title = new RegExp(escaped, 'i')
   }
-  const [articles, categories] = await Promise.all([
-    Article.find(query).select('_id title slug category').sort({ updatedAt: -1 }).limit(limit),
-    Category.find({ status: 'active', isSystem: { $ne: true } }).select('_id name slug parent').sort({ sortOrder: 1, name: 1 })
+  // 同批导入的文章可能同一时刻更新，补充稳定排序键避免跨页遗漏；多取一条判断下一页。
+  const fields = '_id title slug category'
+  const [articles, categories, selected] = await Promise.all([
+    Article.find(query).select(fields).sort({ updatedAt: -1, _id: -1 })
+      .skip((currentPage - 1) * limit).limit(limit + 1).lean(),
+    String(includeCategories) === 'false' ? [] :
+      Category.find({ status: 'active', isSystem: { $ne: true } }).select('_id name slug parent').sort({ sortOrder: 1, name: 1 }),
+    ids.length ? Article.find({ ...published, _id: { $in: ids } }).select(fields).lean() : []
   ])
   return {
-    articles: articles.map((article) => ({ id: article._id.toString(), title: article.title, slug: article.slug, category: article.category?.toString?.() || article.category || null })),
+    page: currentPage,
+    pageSize: limit,
+    hasMore: articles.length > limit,
+    articles: articles.slice(0, limit).map(sourceArticle),
+    selectedArticles: selected.map(sourceArticle),
     categories: categories.map((category) => ({ id: category._id.toString(), name: category.name, slug: category.slug, parent: category.parent?.toString?.() || category.parent || null }))
   }
 }

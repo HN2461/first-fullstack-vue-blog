@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { portalDisplaySchema } from './portalDisplay.validator.js'
 import {
   SITE_ENTRANCE_EFFECT_KEYS,
   SITE_ENTRANCE_TRIGGER_PAGES
@@ -49,6 +50,11 @@ const accountRecoverySchema = z.object({
 }).strict('存在不支持的账号找回字段')
 
 export const settingSchema = z.object({
+  portalDisplay: portalDisplaySchema.optional(),
+  registrationEnabled: z.boolean().optional(),
+  registrationRoleRequestEnabled: z.boolean().optional(),
+  brandClickTarget: z.enum(['home', 'articles', 'portal']).optional(),
+  commentReviewMode: z.enum(['links', 'all']).optional(),
   brandName: z.string().trim().min(1, '产品品牌不能为空').max(24, '产品品牌最多 24 个字符').optional(),
   icpRegistration: z.string().trim().max(50, 'ICP备案号最多 50 个字符').optional(),
   policeRegistration: z.string().trim().max(50).refine(value => !value || /^[^0-9]*[0-9]{14}号?$/.test(value), '公安备案号应包含 14 位数字').optional(),

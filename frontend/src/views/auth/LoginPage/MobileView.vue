@@ -3,7 +3,7 @@
     <section class="mobile-auth__panel">
       <div class="mobile-auth__topbar">
         <router-link class="mobile-auth__brand" to="/">
-          <img src="/favicon.svg" alt="" aria-hidden="true">
+          <SiteLogo />
           <span>{{ siteStore.siteTitle }}</span>
         </router-link>
         <AuthSettings
@@ -57,7 +57,7 @@
 
 
       <div class="mobile-auth__links">
-        <router-link :to="{ path: '/register', query: route.query.redirect ? { redirect: getReturnPath(route.query.redirect) } : {} }">{{ lang === 'zh' ? '立即注册' : 'Sign Up' }}</router-link>
+        <router-link v-if="siteStore.profile.registrationEnabled !== false" :to="{ path: '/register', query: route.query.redirect ? { redirect: getReturnPath(route.query.redirect) } : {} }">{{ lang === 'zh' ? '立即注册' : 'Sign Up' }}</router-link>
         <router-link to="/">{{ lang === 'zh' ? '返回首页' : 'Back to Home' }}</router-link>
       </div>
 
@@ -69,7 +69,9 @@
 </template>
 
 <script setup>
+import SiteLogo from '@/components/SiteLogo.vue'
 import { getReturnPath } from '@/utils/authRedirect'
+import { afterAuthPath } from '@/utils/consoleHome'
 import { computed, defineAsyncComponent, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Form, message } from 'ant-design-vue'
@@ -144,7 +146,7 @@ async function handleSubmit() {
       localStorage.removeItem('blog-remembered-email')
     }
     message.success(lang.value === 'zh' ? '登录成功，正在跳转...' : 'Login successful!')
-    await router.push(getReturnPath(route.query.redirect))
+    await router.push(afterAuthPath(route.query.redirect, authStore, router))
   } catch (error) {
     message.error(error.message || (lang.value === 'zh' ? '登录失败' : 'Login failed'))
     slideCaptchaRef.value?.reset()
@@ -156,7 +158,7 @@ async function handleSubmit() {
 
 onMounted(() => {
   if (authStore.isLoggedIn) {
-    router.replace(getReturnPath(route.query.redirect))
+    router.replace(afterAuthPath(route.query.redirect, authStore, router))
     return
   }
 

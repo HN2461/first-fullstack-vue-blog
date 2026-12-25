@@ -143,7 +143,7 @@ it('经典首页在零篇游客可读文章时仍显示站点概况和登录入�
   await mount({ gallery: false })
   const overview = host.querySelector('.portal-overview-card')
   await vi.waitFor(() => expect(overview.querySelector('strong').textContent).toBe('573'))
-  expect(host.textContent).toContain('进入知识库系统')
+  expect(host.textContent).toContain('登录工作台')
   expect([...overview.querySelectorAll('b')].map((value) => value.textContent)).toEqual(['99', '475'])
   expect(host.querySelector('.public-nav a[href="/login"]')).toBeTruthy()
   expect(host.querySelector('a[href="/search"]')).toBeNull()

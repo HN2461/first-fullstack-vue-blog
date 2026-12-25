@@ -14,12 +14,13 @@ export function galleryImageQuery(ownPendingUpload = false) {
     mimeType: { $in: ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif'] },
     feedback: null, workJournalLog: null,
     lifecycleStatus: { $nin: ownPendingUpload ? ['deleting'] : ['pending', 'deleting'] },
-    scene: { $in: [null, '', 'admin-library', 'article-content', 'article-cover', 'article-resource', 'home-gallery-image', 'weather-gallery-image'] }
+    scene: { $in: [null, '', 'admin-library', 'article-content', 'article-cover', 'article-resource', 'home-gallery-image', 'weather-gallery-image', 'site-icon'] }
   }
 }
 
 // 场景限制由服务器维护；客户端只能选择场景，不能自行声明公开范围或存储目录。
 export const RESOURCE_SCENES = Object.freeze({
+  'site-icon': { ...image, label: '网站图标', accessScope: 'public', category: '网站图标', reusable: true },
   'home-gallery-image': { ...image, maxBytes: 20 * MB, label: '首页展览图片', accessScope: 'public', category: '首页展览图片', reusable: true },
   'weather-gallery-image': { ...image, maxBytes: 20 * MB, label: '天气背景图片', accessScope: 'public', category: '天气背景图片', reusable: true },
   'user-avatar': { ...image, label: '用户头像', accessScope: 'public', category: '用户头像' },
@@ -32,6 +33,20 @@ export const RESOURCE_SCENES = Object.freeze({
   'article-resource': { maxBytes: 1024 * MB, maxFiles: 20, label: '文章附件', accessScope: 'public', category: '文章资源', reusable: true },
   'admin-library': { maxPixels: 64_000_000, maxBytes: 1024 * MB, maxFiles: 20, label: '媒体素材', accessScope: 'public', category: '未分类', reusable: true }
 })
+
+/**
+ * 为每页使用的网站图标限定可复用的公开栅格图片，避免把大型展览图片加载到每个页面。
+ * @param {boolean} ownPendingUpload 保存时可校验本人本次上传的待绑定图片。
+ * @returns {object} 媒体选择、保存及读取共用的筛选条件，不查询数据库。
+ */
+export function siteIconQuery(ownPendingUpload = false) {
+  const rule = RESOURCE_SCENES['site-icon']
+  return {
+    ...galleryImageQuery(ownPendingUpload),
+    size: { $lte: rule.maxBytes },
+    mimeType: { $in: rule.imageFormats.map(format => 'image/' + format) }
+  }
+}
 
 /**
  * 获取受支持的文件场景，避免未知业务绕过默认限制。

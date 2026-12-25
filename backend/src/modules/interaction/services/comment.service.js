@@ -49,7 +49,7 @@ export async function createComment(input, user) {
   }
 
   const riskReasons = detectRiskReasons(input.content)
-  const status = riskReasons.length > 0 ? COMMENT_STATUS.PENDING : COMMENT_STATUS.VISIBLE
+  const status = settings.commentReviewMode === 'all' || riskReasons.length > 0 ? COMMENT_STATUS.PENDING : COMMENT_STATUS.VISIBLE
   const comment = await Comment.create({
     article: article._id,
     user: user._id,

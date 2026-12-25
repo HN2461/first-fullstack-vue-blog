@@ -1,12 +1,12 @@
 <template>
   <div class="mobile-home">
     <section class="mobile-home__intro">
-      <a-tag color="blue">知识库</a-tag>
+      <a-tag v-if="siteStore.profile.portalDisplay.homeLabel" color="blue">{{ siteStore.profile.portalDisplay.homeLabel }}</a-tag>
       <h1>{{ siteStore.siteTitle }}</h1>
-      <p>{{ siteStore.siteDescription }}</p>
+      <p v-if="siteStore.siteDescription">{{ siteStore.siteDescription }}</p>
       <div class="mobile-home__actions">
-        <a-button type="primary" size="large" block @click="router.push(knowledgeEntryPath)">进入知识库系统</a-button>
-        <a-button size="large" block @click="filterVisible = true">分类与统计</a-button>
+        <a-button type="primary" size="large" block @click="router.push(workspacePath)">{{ authStore.isLoggedIn ? '进入工作台' : '登录工作台' }}</a-button>
+        <a-button v-if="siteStore.profile.portalDisplay.showHomeStats" size="large" block @click="filterVisible = true">内容统计</a-button>
       </div>
     </section>
 
@@ -75,7 +75,7 @@
       </div>
     </section>
 
-    <a-drawer v-model:open="filterVisible" placement="bottom" height="48vh" title="分类与站点统计">
+    <a-drawer v-model:open="filterVisible" placement="bottom" height="48vh" title="内容统计">
       <div class="mobile-home__stats">
         <div>
           <strong>{{ home.overviewStats?.articleCount ?? '—' }}</strong>
@@ -100,6 +100,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSiteStore } from '@/stores/site'
 import { useAuthStore } from '@/stores/auth'
+import { resolveConsoleHome } from '@/utils/consoleHome'
 
 const props = defineProps({
   home: { type: Object, required: true },
@@ -119,7 +120,7 @@ const visibleRecentArticles = computed(() => {
   const start = (currentPage.value - 1) * pageSize
   return props.home.recentArticles.slice(start, start + pageSize)
 })
-const knowledgeEntryPath = computed(() => (authStore.isLoggedIn ? '/console' : '/login?redirect=/console'))
+const workspacePath = computed(() => authStore.isLoggedIn ? resolveConsoleHome(authStore, router) : '/login?redirect=/console')
 
 </script>
 

@@ -50,6 +50,7 @@ import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useConsoleTabsStore } from '@/stores/consoleTabs'
 import { buildConsoleTabKey } from '@/utils/consoleTabs'
+import { resolveConsoleHome } from '@/utils/consoleHome'
 import ConsoleTabsBar from './ConsoleTabsBar.vue'
 
 defineProps({
@@ -68,7 +69,7 @@ const contentRef = ref(null)
 
 const tabsEnabled = computed(() => Boolean(authStore.user?.consoleTabsEnabled))
 const showTabs = computed(() => tabsEnabled.value && !appStore.isMobile)
-const homePath = computed(() => authStore.canAccessPath('/console') ? '/console' : '/console/articles')
+const homePath = computed(() => resolveConsoleHome(authStore, router))
 
 function initializeTabs() {
   if (!tabsEnabled.value || !authStore.user?.id) return

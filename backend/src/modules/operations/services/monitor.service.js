@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import mongoose from 'mongoose'
 import { env } from '#config/env'
+import { getMonitorPolicy } from './monitorPolicy.service.js'
 import { getRecentRequestMetrics } from '#middlewares/requestMetrics.js'
 import { getMediaStorageUsage } from '#modules/media/services/mediaStorage.service.js'
 
@@ -201,30 +202,30 @@ async function getDatabaseHealth() {
   }
 }
 
-function buildAlerts({ system, database, requests, uploads }) {
+function buildAlerts({ system, database, requests, uploads }, thresholds) {
   const alerts = []
 
-  if (system.cpu.usagePercent >= 85) {
+  if (system.cpu.usagePercent >= thresholds.cpu) {
     alerts.push({
       level: 'warning',
       title: 'CPU 使用率偏高',
-      description: '当前 CPU 使用率已超过 85%。',
+      description: `当前 CPU 使用率达到告警阈值 ${thresholds.cpu}%。`,
       suggestion: '检查是否存在异常请求峰值、批量任务或服务器上其他高占用进程。'
     })
   }
-  if (system.memory.usagePercent >= 85) {
+  if (system.memory.usagePercent >= thresholds.memory) {
     alerts.push({
       level: 'warning',
       title: '系统内存占用偏高',
-      description: '当前系统内存占用已超过 85%。',
+      description: `系统内存占用达到告警阈值 ${thresholds.memory}%。`,
       suggestion: '检查 Node 进程 RSS、MongoDB、日志进程或其他服务是否持续占用内存。'
     })
   }
-  if (system.disk.usagePercent >= 80) {
+  if (system.disk.usagePercent >= thresholds.disk) {
     alerts.push({
       level: 'warning',
       title: '磁盘空间偏紧张',
-      description: '当前磁盘使用率已超过 80%，建议尽快清理。',
+      description: `磁盘使用率达到告警阈值 ${thresholds.disk}%，建议尽快清理。`,
       suggestion: '优先检查 uploads、logs、备份文件和历史发布包是否占用过大。'
     })
   }
@@ -236,15 +237,15 @@ function buildAlerts({ system, database, requests, uploads }) {
       suggestion: '检查 MongoDB 服务状态、连接串、账号权限以及服务器网络连通性。'
     })
   }
-  if (database.responseMs >= 1000) {
+  if (database.responseMs >= thresholds.databaseMs) {
     alerts.push({
       level: 'warning',
       title: '数据库响应较慢',
-      description: 'MongoDB ping 已超过 1000ms。',
+      description: `MongoDB 响应时间达到告警阈值 ${thresholds.databaseMs}ms。`,
       suggestion: '检查数据库负载、服务器网络延迟，以及近期是否有慢查询或批量任务。'
     })
   }
-  if (requests.status5xx > 0) {
+  if (requests.status5xx >= thresholds.errors) {
     alerts.push({
       level: 'error',
       title: '近期存在服务错误',
@@ -252,7 +253,7 @@ function buildAlerts({ system, database, requests, uploads }) {
       suggestion: '查看最近 5xx 请求详情，结合请求 ID 检查后端日志、数据库连接和最近发布变更。'
     })
   }
-  if (requests.slowRequests > 0) {
+  if (requests.slowRequests >= thresholds.slowRequests) {
     alerts.push({
       level: 'warning',
       title: '近期存在慢请求',
@@ -277,12 +278,13 @@ export async function getMonitorOverview() {
   const freeMemory = os.freemem()
   const usedMemory = totalMemory - freeMemory
   const nodeMemory = process.memoryUsage()
-  const [disk, database, uploads] = await Promise.all([
+  const [policy, disk, database, uploads] = await Promise.all([
+    getMonitorPolicy(),
     getDiskUsage().catch(() => ({ total: 0, used: 0, free: 0 })),
     getDatabaseHealth(),
     getUploadsHealth()
   ])
-  const requests = getRecentRequestMetrics()
+  const requests = getRecentRequestMetrics(policy.thresholds.slowRequestMs)
   const uptimeSeconds = process.uptime()
   const systemUptimeSeconds = os.uptime()
 
@@ -337,6 +339,7 @@ export async function getMonitorOverview() {
     storage: {
       uploads
     },
-    alerts: buildAlerts({ system, database, requests, uploads })
+    policy,
+    alerts: buildAlerts({ system, database, requests, uploads }, policy.thresholds)
   }
 }

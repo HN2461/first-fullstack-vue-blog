@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { ok } from '#utils/apiResponse.js'
 import { asyncHandler } from '#utils/asyncHandler.js'
 import { parseBody } from '#modules/content/validators/content.validator.js'
+import { RESOURCE_SCENES } from '../constants/resourceScenes.js'
 import { settingSchema } from '#modules/settings/validators/setting.validator.js'
 import { updateSettings } from '#modules/settings/services/setting.service.js'
 import { requireSuperAdmin, requireMenuAccess } from '#middlewares/auth.js'
@@ -18,6 +19,10 @@ const positive = z.coerce.number().int().min(1)
 const page = { page: positive.default(1), pageSize: positive.max(100).default(20) }
 const quota = z.number().int().min(0).max(1048576)
 const settings = settingSchema.pick({ mediaAllowedExtensions: true, mediaMaxFileSizeMB: true, mediaMaxFilesPerUpload: true }).extend({
+  mediaSceneLimits: z.object(Object.fromEntries(
+    Object.entries(RESOURCE_SCENES).filter(([key]) => key !== 'admin-library')
+      .map(([key, rule]) => [key, positive.max(rule.maxBytes / 1024 / 1024).optional()])
+  )).strict().optional(),
   mediaThumbnailSize: z.number().int().min(128).max(1280).optional(),
   mediaThumbnailQuality: z.number().int().min(40).max(95).optional(),
   mediaPrebuildThumbnail: z.boolean().optional(),

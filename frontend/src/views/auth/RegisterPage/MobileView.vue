@@ -3,7 +3,7 @@
     <section class="mobile-auth__panel">
       <div class="mobile-auth__topbar">
         <router-link class="mobile-auth__brand" to="/">
-          <img src="/favicon.svg" alt="" aria-hidden="true">
+          <SiteLogo />
           <span>{{ siteStore.siteTitle }}</span>
         </router-link>
         <AuthSettings
@@ -53,13 +53,13 @@
           </a-input-password>
         </a-form-item>
 
-        <a-form-item class="mobile-auth__apply">
+        <a-form-item v-if="canApply" class="mobile-auth__apply">
           <a-checkbox v-model:checked="form.applyAdmin">
             {{ lang === 'zh' ? '注册时申请管理员权限' : 'Apply for admin access' }}
           </a-checkbox>
         </a-form-item>
 
-        <a-form-item v-if="form.applyAdmin" name="permissionRequestReason" :rules="permissionReasonRules">
+        <a-form-item v-if="canApply && form.applyAdmin" name="permissionRequestReason" :rules="permissionReasonRules">
           <a-textarea
             v-model:value="form.permissionRequestReason"
             :rows="4"
@@ -88,7 +88,9 @@
 </template>
 
 <script setup>
+import SiteLogo from '@/components/SiteLogo.vue'
 import { getReturnPath } from '@/utils/authRedirect'
+import { afterAuthPath } from '@/utils/consoleHome'
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
@@ -103,6 +105,7 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const siteStore = useSiteStore()
+const canApply = computed(() => siteStore.profile.registrationRoleRequestEnabled !== false)
 const { theme, lang, layout } = useAuthPageSettings()
 const form = reactive({ username: '', email: '', password: '', gender: undefined, applyAdmin: false, permissionRequestReason: '' })
 const submitting = ref(false)
@@ -140,12 +143,13 @@ async function handleSubmit() {
       email: form.email,
       password: form.password,
       gender: form.gender || 'unknown',
-      permissionRequestReason: form.applyAdmin ? form.permissionRequestReason : ''
+      permissionRequestReason: canApply.value && form.applyAdmin ? form.permissionRequestReason : ''
     })
     message.success(lang.value === 'zh' ? '注册成功，正在跳转...' : 'Registration successful!')
-    await router.push(getReturnPath(route.query.redirect))
+    await router.push(afterAuthPath(route.query.redirect, authStore, router))
   } catch (error) {
     errorMessage.value = error.message || (lang.value === 'zh' ? '注册失败' : 'Registration failed')
+    if (error.code?.startsWith('REGISTRATION_')) await siteStore.loadProfile(true).catch(() => {})
   } finally {
     submitting.value = false
   }

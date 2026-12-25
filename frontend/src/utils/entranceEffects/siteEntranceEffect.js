@@ -24,8 +24,8 @@ export const SITE_ENTRANCE_EFFECT_OPTIONS = [
 export const DEFAULT_SITE_ENTRANCE_EFFECT = {
   enabled: false,
   effectKey: 'confetti-fireworks',
-  titleTemplate: '欢迎 {username} 进入',
-  subtitle: '今晚的知识库已点亮',
+  titleTemplate: '欢迎回来，{username}',
+  subtitle: '',
   duration: 4,
   triggerPages: ['consoleHome']
 }
@@ -45,16 +45,16 @@ export function normalizeSiteEntranceEffectConfig(config = {}) {
     enabled: Boolean(config.enabled),
     effectKey: effectKeys.has(config.effectKey) ? config.effectKey : DEFAULT_SITE_ENTRANCE_EFFECT.effectKey,
     titleTemplate: String(config.titleTemplate || DEFAULT_SITE_ENTRANCE_EFFECT.titleTemplate).slice(0, 80),
-    subtitle: String(config.subtitle || DEFAULT_SITE_ENTRANCE_EFFECT.subtitle).slice(0, 120),
+    subtitle: String(config.subtitle ?? DEFAULT_SITE_ENTRANCE_EFFECT.subtitle).slice(0, 120),
     duration: Math.min(8, Math.max(2, Number(config.duration) || DEFAULT_SITE_ENTRANCE_EFFECT.duration)),
-    triggerPages: triggerPages.length ? [...new Set(triggerPages)] : DEFAULT_SITE_ENTRANCE_EFFECT.triggerPages
+    triggerPages: [...new Set(triggerPages)]
   }
 }
 
 export function renderSiteEntranceTitle(template, context = {}) {
   const values = {
     username: context.username || '朋友',
-    siteTitle: context.siteTitle || '个人全栈博客系统'
+    siteTitle: context.siteTitle || '浩南驿站'
   }
 
   return String(template || DEFAULT_SITE_ENTRANCE_EFFECT.titleTemplate).replace(

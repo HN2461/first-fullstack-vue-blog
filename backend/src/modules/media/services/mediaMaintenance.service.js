@@ -6,6 +6,7 @@ import { User } from '#modules/user/models/User.js'
 import { getBusinessDate } from '#utils/businessDate.js'
 import { Media } from '../models/Media.js'
 import { MediaEvent, MediaLimit, StorageSnapshot } from '../models/MediaManagement.js'
+import { resolveUploadPolicy } from './uploadPolicy.service.js'
 import { RESOURCE_SCENES, resourceError } from '../constants/resourceScenes.js'
 import { isSystemMediaCategory } from '../constants/mediaCategories.js'
 import { getResourceStorageAreas, resolveResourcePath } from './resourceStorage.service.js'
@@ -110,11 +111,13 @@ export async function uploadPolicies() {
       id: String(user._id), name: user.username, bytes: used.get(String(user._id)) || 0,
       capacityMB: 0, dailyMB: 0, dailyFiles: 0, ...userLimits.get(String(user._id))
     })),
-    scenes: Object.entries(RESOURCE_SCENES).map(([key, rule]) => ({
-      id: key, ...rule, maxBytes: key.startsWith('article-') || ['admin-library', 'home-gallery-image'].includes(key)
-        ? Math.min(rule.maxBytes, settings.mediaMaxFileSizeMB * 1024 * 1024) : rule.maxBytes,
-      maxFiles: key === 'admin-library' ? settings.mediaMaxFilesPerUpload : rule.maxFiles
-    }))
+    scenes: Object.keys(RESOURCE_SCENES).map(id => {
+      const { allowedExtensions, ...policy } = resolveUploadPolicy(id, settings)
+      const extensions = allowedExtensions && policy.imageFormats
+        ? allowedExtensions.filter(ext => policy.imageFormats.includes(['.jpeg', '.jpg', '.jfif'].includes(ext) ? 'jpeg' : ext.slice(1)))
+        : null
+      return { id, ...policy, extensions }
+    })
   }
 }
 

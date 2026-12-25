@@ -1,5 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useSiteStore } from '@/stores/site'
+import { registrationClosedTarget } from '@/utils/authRedirect'
+import { afterAuthPath } from '@/utils/consoleHome'
 import { buildDocumentTitle } from '@/utils/siteProfile'
 
 const HomePage = () => import('@/views/public/HomePage/index.vue')
@@ -625,6 +628,14 @@ router.beforeEach(async (to) => {
 
   if (!authStore.ready) {
     await authStore.restoreSession()
+  }
+
+  if (to.name === 'Register') {
+    if (authStore.isLoggedIn) return afterAuthPath(to.query.redirect, authStore, router)
+    const site = useSiteStore()
+    // 直达注册链接时等待公开配置；临时断网仍允许已有账号回到登录页。
+    const profile = await site.loadProfile().catch(() => null)
+    if (!profile || profile.registrationEnabled === false) return registrationClosedTarget(to.query.redirect)
   }
 
   const consoleTarget = getConsoleTargetForLegacyPath(to)

@@ -5,6 +5,7 @@ import { ArticleRevision } from '#modules/content/models/ArticleRevision.js'
 import { Setting } from '#modules/settings/models/Setting.js'
 import { HOME_GALLERY_KEY } from '#modules/settings/constants/homeGallery.js'
 import { WEATHER_GALLERY_KEY } from '#modules/settings/constants/weatherGallery.js'
+import { SITE_ICON_KEY, siteIconMediaIds } from '#modules/settings/constants/siteIcons.js'
 import { User } from '#modules/user/models/User.js'
 import {
   countMediaShareReferencesByMediaIds,
@@ -230,6 +231,10 @@ async function getMediaReferenceCounts(mediaItems = []) {
   }
 
   for (const setting of settings) {
+    if (setting.key === SITE_ICON_KEY) {
+      for (const id of siteIconMediaIds(setting.value)) addReferenceCount(counts, id, 'setting', setting.key)
+      continue
+    }
     if ([HOME_GALLERY_KEY, WEATHER_GALLERY_KEY].includes(setting.key)) {
       for (const item of setting.value?.works || []) {
         if (item.imageMediaId) addReferenceCount(counts, item.imageMediaId, 'setting', setting.key)
@@ -491,6 +496,13 @@ async function findLegacyMediaReferences(media) {
   users.forEach((user) => references.push(buildUserReference(user)))
   resumes.forEach((resume) => references.push(buildResumeReference(resume)))
   settings.forEach((setting) => {
+    if (setting.key === SITE_ICON_KEY) {
+      if (siteIconMediaIds(setting.value).includes(String(media._id))) references.push({
+        type: 'setting', typeLabel: '站点图标', ownerId: setting.key, ownerTitle: '站点图标',
+        routePath: '/console/manage/settings', routeQuery: { section: 'site', settingKey: setting.key }, updatedAt: setting.updatedAt
+      })
+      return
+    }
     if ([HOME_GALLERY_KEY, WEATHER_GALLERY_KEY].includes(setting.key)) {
       const label = setting.key === WEATHER_GALLERY_KEY ? '天气背景' : '首页作品'
       if (setting.value?.works?.some((item) => item.imageMediaId === String(media._id))) references.push({

@@ -35,6 +35,7 @@ import { articleSharePublicRouter } from '#modules/articleShare/routes/articleSh
 import { mediaDownloadAdminRouter } from '#modules/media/routes/mediaDownloadAdmin.routes.js'
 import { mediaUploadAdminRouter } from '#modules/media/routes/mediaUploadAdmin.routes.js'
 import { resourceRouter } from '#modules/media/routes/resource.routes.js'
+import { siteIconsRouter } from '#modules/settings/routes/siteIcons.routes.js'
 import {
   resumeExportRouter,
   resumeInterviewRouter,
@@ -83,6 +84,7 @@ export function createApp() {
   app.use(`${API_PREFIX}/admin/media-downloads`, mediaDownloadAdminRouter)
   app.use(`${API_PREFIX}/admin/media-uploads`, mediaUploadAdminRouter)
   app.use(`${API_PREFIX}/admin/feedback`, feedbackAdminRouter)
+  app.use(`${API_PREFIX}/admin/settings/site-icons`, siteIconsRouter)
   app.use(`${API_PREFIX}/admin`, adminRouter)
   app.use(`${API_PREFIX}/auth`, authRouter)
   app.use(`${API_PREFIX}/bookmarks`, bookmarkRouter)

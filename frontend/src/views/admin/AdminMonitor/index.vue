@@ -5,7 +5,7 @@
         <p class="monitor-hero__eyebrow">运维观测</p>
         <h1>服务监控</h1>
         <p class="monitor-hero__desc">
-          面向阿里云部署的日常巡检视图，集中查看 API、数据库、系统资源与近期请求健康情况。
+          查看服务、数据库和存储状态，以及最近 5 分钟内的请求和告警。
         </p>
       </div>
       <div class="monitor-hero__actions">
@@ -20,9 +20,11 @@
         <a-select
           v-model:value="refreshIntervalMs"
           class="monitor-refresh-select"
+          show-search option-filter-prop="label"
           :disabled="!autoRefresh"
           :options="refreshIntervalOptions"
         />
+        <MonitorPolicy :policy="overview.policy" @refresh="loadOverview" />
         <a-button @click="showGlossary = true">
           <template #icon><QuestionCircleOutlined /></template>
           指标说明
@@ -42,6 +44,7 @@
       :message="errorMessage"
     />
 
+    <a-alert v-if="overview.policy?.unavailable" type="warning" show-icon message="告警设置暂不可读，正在使用默认阈值。" />
     <section class="monitor-kpis">
       <article class="monitor-kpi" v-for="item in kpis" :key="item.label">
         <div class="monitor-kpi__icon" :style="{ background: item.bg, color: item.color }">
@@ -439,6 +442,7 @@ import {
   QuestionCircleOutlined,
   ReloadOutlined
 } from '@ant-design/icons-vue'
+import MonitorPolicy from './MonitorPolicy.vue'
 import { getAdminMonitorOverview } from '@/services/admin'
 
 const REFRESH_INTERVAL_MS = 10000
@@ -535,7 +539,7 @@ const metricHelp = {
   totalRequests: '统计窗口内进入后端的全部请求数量，包括成功、客户端错误和服务端错误。',
   status4xx: '4xx 是客户端侧错误，如未登录、参数错误、找不到资源。多了说明前端请求、权限或调用方式需要检查。',
   status5xx: '5xx 是服务端错误，通常意味着后端异常、数据库异常或未处理错误，应优先关注。',
-  slowRequests: '当前页面把响应时间超过 1000ms 的请求视为慢请求，用来快速发现接口变慢。',
+  slowRequests: '耗时达到当前慢请求阈值的请求，明细与汇总按同一标准计算。',
   avgResponse: '平均响应时间是统计窗口内全部请求耗时的平均值，用来观察整体接口体验变化。',
   lastError: '最近错误时间记录最近一次 5xx 请求出现的时间，方便判断异常是否刚刚发生。'
 }
@@ -601,8 +605,8 @@ const glossaryGroups = [
       },
       {
         label: '慢请求',
-        short: '响应超过 1000ms 的请求数',
-        description: '它能比 5xx 更早发现问题，因为很多系统在彻底报错前会先变慢。后续如果你愿意，也可以把 1000ms 做成后台可配置阈值。'
+        short: '耗时达到当前阈值的请求数',
+        description: '慢请求明细显示生效阈值。超级管理员可调整响应时间和窗口内触发告警的次数。'
       },
       {
         label: '平均响应',
@@ -708,7 +712,7 @@ const kpis = computed(() => [
     icon: HddOutlined,
     color: '#fa8c16',
     bg: '#fff5e8',
-    tagColor: clampPercent(overview.value.system.disk?.usagePercent) >= 80 ? 'orange' : 'green',
+    tagColor: clampPercent(overview.value.system.disk?.usagePercent) >= (overview.value.policy?.thresholds.disk ?? 80) ? 'orange' : 'green',
     tagText: `${Math.round(clampPercent(overview.value.system.disk?.usagePercent))}%`
   }
 ])
@@ -827,17 +831,21 @@ function formatLoad(loadAverage) {
   return loadAverage.map((item) => Number(item || 0).toFixed(2)).join(' / ')
 }
 
+let requestVersion = 0
 async function loadOverview() {
+  const current = ++requestVersion
   loading.value = true
 
   try {
     const data = await getAdminMonitorOverview()
+    if (current !== requestVersion) return
     overview.value = data || overview.value
     errorMessage.value = ''
   } catch (error) {
+    if (current !== requestVersion) return
     errorMessage.value = error.message || '监控数据加载失败'
   } finally {
-    loading.value = false
+    if (current === requestVersion) loading.value = false
   }
 }
 

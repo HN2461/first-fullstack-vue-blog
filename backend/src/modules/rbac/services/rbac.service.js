@@ -1,13 +1,13 @@
 import { installMediaMenus } from '#modules/media/services/mediaMenu.service.js'
 import bcrypt from 'bcryptjs'
-import { BUILTIN_ROLE_CODES, MENU_OPEN_MODES, MENU_TYPES, PERMISSION_REQUEST_STATUS, USER_ROLES, USER_STATUS } from '#constants/domain'
+import { BUILTIN_ROLE_CODES, MENU_TYPES, PERMISSION_REQUEST_STATUS, USER_ROLES, USER_STATUS } from '#constants/domain'
 import { Menu, MENU_PARENT_TYPES } from '#modules/rbac/models/Menu.js'
 import { PermissionRequest } from '#modules/rbac/models/PermissionRequest.js'
 import { Role } from '#modules/rbac/models/Role.js'
 import { User } from '#modules/user/models/User.js'
 import { env } from '#config/env'
 import { createSystemNotification } from '#modules/notification/services/notification.service.js'
-import { FEEDBACK_MENUS, grantInitialFeedbackAccess } from '#modules/feedback/services/feedbackMenu.service.js'
+import { FEEDBACK_MENUS } from '#modules/feedback/services/feedbackMenu.service.js'
 
 const DEFAULT_MENUS = [
   // 反馈父节点先由原菜单定义创建，反馈菜单在本数组末尾追加。
@@ -293,307 +293,107 @@ function compareMenuSort(left, right) {
 let rbacSeedReady = false
 let rbacSeedPromise = null
 
+/**
+ * 预览或补齐内置菜单。常规启动只在新库调用，旧库通过维护脚本显式执行。
+ * @param {boolean} apply 默认只读，传 true 后按依赖顺序创建缺失菜单并隐藏已退役的系统入口
+ * @returns {Promise<object>} 需要新增、停用及存在路径冲突的菜单编码
+ * @throws {Error} 已有其他菜单占用预设路径时，停止整批写入并提示人工核对
+ */
+export async function syncMissingBuiltinMenus(apply = false) {
+  const menus = await Menu.find().lean()
+  const byCode = new Map(menus.map(menu => [menu.code, menu]))
+  const missing = DEFAULT_MENUS.filter(item => !byCode.has(item.code.toLowerCase()))
+  const report = {
+    create: missing.map(item => item.code.toLowerCase()),
+    retire: menus.filter(menu => RETIRED_SYSTEM_MENU_CODES.includes(menu.code) &&
+      menu.type === MENU_TYPES.SYSTEM && (menu.enabled || !menu.hidden)).map(menu => menu.code),
+    conflicts: []
+  }
+
+  // 自定义菜单允许改名和换编码。遇到同一路径先停止，避免把同一入口挂两遍。
+  for (const item of missing) {
+    if (!item.routePath) continue
+    const other = menus.find(menu => menu.routePath === item.routePath &&
+      !(item.routePath === '/console' && ['management.root', 'console.dashboard'].includes(menu.code)))
+    if (other) report.conflicts.push({ code: item.code, occupiedBy: other.code, routePath: item.routePath })
+  }
+  if (!apply) return report
+  if (report.conflicts.length) throw new Error('存在路径重复的菜单，请核对菜单预览后再同步')
+
+  for (const item of missing) {
+    const parent = item.parentCode ? byCode.get(item.parentCode.toLowerCase()) : null
+    if (item.parentCode && !parent) throw new Error(`缺少上级菜单 ${item.parentCode}`)
+    const { parentCode, ...fields } = item
+    const menu = await Menu.create({
+      ...fields,
+      parentId: parent?._id || null,
+      level: resolveMenuLevel(parent)
+    })
+    byCode.set(menu.code, menu)
+  }
+
+  if (report.retire.length) {
+    await Menu.updateMany(
+      { code: { $in: report.retire }, type: MENU_TYPES.SYSTEM },
+      { $set: { enabled: false, hidden: true } }
+    )
+  }
+  return report
+}
+
 async function runRbacSeed(forceBuiltinSync = false) {
-  // 已运行的站点使用定向脚本预览和安装，只有全新库由首次初始化补齐。
+  // 已运行站点的菜单位置、启停状态和分配结果由数据库维护，包括主动删除的自定义菜单。
   const freshInstall = !await Menu.exists({})
-  const codeToMenu = new Map()
-  let mediaCategoryMenuCreated = false
-  let mediaShareMenuCreated = false
-  let articleShareMenuCreated = false
-  let workJournalMenuCreated = false
-  let workJournalChildCreated = false
-  let migrateLegacyWorkJournalGrants = false
-  let feedbackMenuCreated = false
-
-  for (const menuInput of DEFAULT_MENUS) {
-    const parent = menuInput.parentCode
-      ? codeToMenu.get(menuInput.parentCode) || await Menu.findOne({ code: menuInput.parentCode })
-      : null
-
-    let menu = await Menu.findOne({ code: menuInput.code })
-    if (!menu) {
-      if (menuInput.code === 'knowledge.feedback') feedbackMenuCreated = true
-      if (menuInput.code.toLowerCase() === 'knowledge.workjournal') workJournalMenuCreated = true
-      if (menuInput.code.toLowerCase().startsWith('knowledge.workjournal.')) workJournalChildCreated = true
-      if (menuInput.code === 'content.mediaCategories') mediaCategoryMenuCreated = true
-      if (menuInput.code === 'content.mediaShares') mediaShareMenuCreated = true
-      if (menuInput.code === 'content.articleShares') articleShareMenuCreated = true
-      menu = await Menu.create({
-        name: menuInput.name,
-        code: menuInput.code,
-        icon: menuInput.icon,
-        routePath: menuInput.routePath || '',
-        routeKey: menuInput.routeKey || '',
-        activeMenuCode: menuInput.activeMenuCode || '',
-        directoryAutoExpandWhenNested: menuInput.directoryAutoExpandWhenNested !== false,
-        openMode: MENU_OPEN_MODES.CURRENT,
-        hidden: !!menuInput.hidden,
-        enabled: true,
-        parentType: menuInput.parentType || (parent ? MENU_PARENT_TYPES.CHILD : MENU_PARENT_TYPES.ROOT),
-        parentId: parent?._id || null,
-        level: resolveMenuLevel(parent),
-        sortOrder: menuInput.sortOrder,
-        type: menuInput.type || MENU_TYPES.CUSTOM
-      })
-    } else {
-      const patch = {}
-      if (menuInput.code.toLowerCase() === 'knowledge.workjournal' && menu.routePath === '/console/work-journal') {
-        migrateLegacyWorkJournalGrants = true
-      }
-      if (forceBuiltinSync) {
-        patch.name = menuInput.name
-        patch.icon = menuInput.icon
-        patch.routePath = menuInput.routePath || ''
-        patch.routeKey = menuInput.routeKey || ''
-        patch.activeMenuCode = menuInput.activeMenuCode || ''
-        patch.directoryAutoExpandWhenNested = menuInput.directoryAutoExpandWhenNested !== false
-        patch.hidden = !!menuInput.hidden
-        patch.enabled = true
-        patch.type = menuInput.type || MENU_TYPES.CUSTOM
-        patch.sortOrder = menuInput.sortOrder
-        patch.parentType = menuInput.parentType || (parent ? MENU_PARENT_TYPES.CHILD : MENU_PARENT_TYPES.ROOT)
-        patch.parentId = patch.parentType === MENU_PARENT_TYPES.ROOT ? null : (parent?._id || null)
-        patch.level = resolveMenuLevel(patch.parentId ? parent : null)
-      } else {
-        if (!menu.parentType) patch.parentType = menuInput.parentType || (parent ? MENU_PARENT_TYPES.CHILD : MENU_PARENT_TYPES.ROOT)
-        if (!menu.routeKey && menuInput.routeKey) patch.routeKey = menuInput.routeKey
-        if (!menu.activeMenuCode && menuInput.activeMenuCode) patch.activeMenuCode = menuInput.activeMenuCode
-        if (menu.directoryAutoExpandWhenNested === undefined) {
-          patch.directoryAutoExpandWhenNested = menuInput.directoryAutoExpandWhenNested !== false
-        }
-        if (menu.hidden === undefined) patch.hidden = !!menuInput.hidden
-        if (menu.enabled === undefined) patch.enabled = true
-        if (!menu.parentId && menu.parentType !== MENU_PARENT_TYPES.ROOT && parent) {
-          patch.parentId = parent._id
-          patch.level = resolveMenuLevel(parent)
-        }
-        if (!menu.level) patch.level = menu.parentId ? 2 : 1
-      }
-
-      if (menuInput.code === 'knowledge.ledger') {
-        patch.routePath = ''
-      }
-      if (menuInput.code.toLowerCase() === 'knowledge.workjournal') {
-        patch.routePath = ''
-        patch.routeKey = menuInput.routeKey
-        patch.name = menuInput.name
-        patch.icon = menuInput.icon
-      }
-      if (['knowledge.ledger.categories', 'knowledge.ledger.imports'].includes(menuInput.code)) {
-        patch.routePath = ''
-        patch.hidden = true
-      }
-
-      if (Object.keys(patch).length > 0) {
-        await Menu.updateOne({ _id: menu._id }, { $set: patch })
-        Object.assign(menu, patch)
-      }
-    }
-
-    codeToMenu.set(menu.code, menu)
-  }
-
-  await Menu.deleteMany({ code: { $in: ['content.root', 'governance.root'] } })
-  await Menu.updateMany(
-    { code: { $in: RETIRED_SYSTEM_MENU_CODES }, type: MENU_TYPES.SYSTEM },
-    { $set: { enabled: false, hidden: true } }
-  )
-
+  if (freshInstall || forceBuiltinSync) await syncMissingBuiltinMenus(true)
   if (freshInstall) await installMediaMenus(true)
-  const allMenus = await Menu.find({ enabled: true })
-  const userManagementMenu = allMenus.find((menu) => menu.code === 'governance.users')
-  const onlineUsersMenu = allMenus.find((menu) => menu.code === 'governance.onlineusers')
-  if (userManagementMenu && onlineUsersMenu) {
-    // 在线用户是用户管理的只读扩展；已有具备用户管理权限的角色同步继承入口。
-    await Role.updateMany(
-      {
-        $and: [
-          { menuIds: userManagementMenu._id },
-          { menuIds: { $ne: onlineUsersMenu._id } }
-        ]
-      },
-      { $addToSet: { menuIds: onlineUsersMenu._id } }
-    )
-  }
-  const mediaMenu = allMenus.find((menu) => menu.code === 'content.media')
-  const mediaCategoryMenu = allMenus.find((menu) => menu.code === 'content.mediacategories')
-  if (mediaCategoryMenuCreated && mediaMenu && mediaCategoryMenu) {
-    // 仅首次拆分时继承已有媒体角色，尊重管理员此后的独立授权。
-    await Role.updateMany({ menuIds: mediaMenu._id }, { $addToSet: { menuIds: mediaCategoryMenu._id } })
-  }
-  const mediaShareMenu = allMenus.find((menu) => menu.code === 'content.mediashares')
-  if (mediaShareMenuCreated && mediaMenu && mediaShareMenu) {
-    // 新菜单上线时继承一次原媒体权限，避免已有管理员升级后突然失去分享管理能力。
-    await Role.updateMany(
-      {
-        $and: [
-          { menuIds: mediaMenu._id },
-          { menuIds: { $ne: mediaShareMenu._id } }
-        ]
-      },
-      { $addToSet: { menuIds: mediaShareMenu._id } }
-    )
-  }
-  const knowledgeRootMenu = allMenus.find((menu) => menu.code === 'knowledge.root')
-  const feedbackMenu = allMenus.find((menu) => menu.code === 'knowledge.feedback')
-  if (feedbackMenuCreated && feedbackMenu && knowledgeRootMenu) {
-    await grantInitialFeedbackAccess(feedbackMenu._id, knowledgeRootMenu._id)
-  }
-  const bookmarkMenu = allMenus.find((menu) => menu.code === 'knowledge.bookmarks')
-  if (knowledgeRootMenu && bookmarkMenu) {
-    await Role.updateMany(
-      {
-        $and: [
-          { menuIds: knowledgeRootMenu._id },
-          { menuIds: { $ne: bookmarkMenu._id } }
-        ]
-      },
-      { $addToSet: { menuIds: bookmarkMenu._id } }
-    )
-  }
-  const logRelayMenu = allMenus.find((menu) => menu.code === 'knowledge.logRelay')
-  if (knowledgeRootMenu && logRelayMenu) {
-    await Role.updateMany(
-      {
-        $and: [
-          { menuIds: knowledgeRootMenu._id },
-          { menuIds: { $ne: logRelayMenu._id } }
-        ]
-      },
-      { $addToSet: { menuIds: logRelayMenu._id } }
-    )
-  }
-  const articleMenu = allMenus.find((menu) => menu.code === 'content.articles')
-  const articleShareMenu = allMenus.find((menu) => menu.code === 'content.articleShares')
-  if (articleShareMenuCreated && articleMenu && articleShareMenu) {
-    // 共享阅读属于文章管理的受控扩展；新菜单上线时继承已有文章管理权限。
-    await Role.updateMany(
-      {
-        $and: [
-          { menuIds: articleMenu._id },
-          { menuIds: { $ne: articleShareMenu._id } }
-        ]
-      },
-      { $addToSet: { menuIds: articleShareMenu._id } }
-    )
-  }
-  const todoMenu = allMenus.find((menu) => menu.code === 'knowledge.todos')
-  if (knowledgeRootMenu && todoMenu) {
-    await Role.updateMany(
-      {
-        $and: [
-          { menuIds: knowledgeRootMenu._id },
-          { menuIds: { $ne: todoMenu._id } }
-        ]
-      },
-      { $addToSet: { menuIds: todoMenu._id } }
-    )
-  }
-  const workJournalMenu = allMenus.find((menu) => menu.code === 'knowledge.workjournal')
-  const workJournalChildren = allMenus.filter((menu) => menu.code?.startsWith('knowledge.workjournal.'))
-  if (knowledgeRootMenu && workJournalMenu && workJournalChildren.length && (workJournalMenuCreated || workJournalChildCreated || migrateLegacyWorkJournalGrants)) {
-    await Role.updateMany(
-      {
-        $or: [
-          { menuIds: knowledgeRootMenu._id },
-          { menuIds: workJournalMenu._id }
-        ]
-      },
-      { $addToSet: { menuIds: { $each: [workJournalMenu._id, ...workJournalChildren.map((menu) => menu._id)] } } }
-    )
-  }
-  const toolsMenu = allMenus.find((menu) => menu.code === 'knowledge.tools')
-  if (knowledgeRootMenu && toolsMenu) {
-    await Role.updateMany(
-      {
-        $and: [
-          { menuIds: knowledgeRootMenu._id },
-          { menuIds: { $ne: toolsMenu._id } }
-        ]
-      },
-      { $addToSet: { menuIds: toolsMenu._id } }
-    )
-  }
-  const ledgerMenu = allMenus.find((menu) => menu.code === 'knowledge.ledger')
-  const ledgerChildMenuIds = allMenus
-    .filter((menu) => menu.code?.startsWith('knowledge.ledger.'))
-    .map((menu) => menu._id)
-  if (ledgerMenu && ledgerChildMenuIds.length) {
-    await Role.updateMany(
-      {
-        $and: [
-          { menuIds: ledgerMenu._id },
-          { menuIds: { $nin: ledgerChildMenuIds } }
-        ]
-      },
-      { $addToSet: { menuIds: { $each: ledgerChildMenuIds } } }
-    )
-  }
-  const adminMenuIds = allMenus.map((menu) => menu._id)
-  const knowledgeMenuIds = allMenus
-    .filter((menu) => menu.code?.startsWith('knowledge.'))
-    .map((menu) => menu._id)
-  const adminBaseMenuIds = allMenus
-    .filter((menu) => menu.code?.startsWith('knowledge.') || ['management.root', 'console.dashboard'].includes(menu.code))
-    .map((menu) => menu._id)
 
-  const superRole = await Role.findOneAndUpdate(
-    { code: BUILTIN_ROLE_CODES.SUPER_ADMIN },
-    {
-      $set: {
+  // 旧版本首次拆分时曾自动继承用户管理、媒体、知识库等授权。此后升级由对应专项脚本处理，
+  // 不能在启动时根据父菜单、同组菜单推算应给哪些既有角色补权。
+  const roles = await Role.find({ code: { $in: Object.values(BUILTIN_ROLE_CODES) } }).select('code').lean()
+  const byCode = new Map(roles.map(role => [role.code, role]))
+  if (roles.length < Object.keys(BUILTIN_ROLE_CODES).length) {
+    const menus = await Menu.find({ enabled: true }).select('code').lean()
+    const knowledge = menu => menu.code.startsWith('knowledge.')
+    const defaults = [
+      {
+        code: BUILTIN_ROLE_CODES.SUPER_ADMIN,
         name: '超级管理员',
         description: '系统唯一全局配置与权限审批主体，拥有全部菜单与操作权限。',
-        remarkName: '',
-        menuIds: adminMenuIds,
-        isBuiltin: true,
         isSuperAdmin: true,
-        status: 'active',
-        sortOrder: 0
-      }
-    },
-    { upsert: true, returnDocument: 'after' }
-  )
-
-  await Role.findOneAndUpdate(
-    { code: BUILTIN_ROLE_CODES.VISITOR },
-    {
-      $set: {
+        sortOrder: 0,
+        menuIds: menus.map(menu => menu._id)
+      },
+      {
+        code: BUILTIN_ROLE_CODES.VISITOR,
         name: '访客角色',
         description: '仅可访问知识库阅读能力，无后台管理菜单权限。',
-        remarkName: '',
-        isBuiltin: true,
-        isSuperAdmin: false,
-        sortOrder: 10
+        sortOrder: 10,
+        menuIds: menus.filter(knowledge).map(menu => menu._id)
       },
-      $setOnInsert: {
-        menuIds: knowledgeMenuIds,
-        status: 'active'
-      }
-    },
-    { upsert: true, returnDocument: 'after' }
-  )
-
-  await Role.findOneAndUpdate(
-    { code: BUILTIN_ROLE_CODES.ADMIN_BASE },
-    {
-      $set: {
+      {
+        code: BUILTIN_ROLE_CODES.ADMIN_BASE,
         name: '管理员基础角色',
         description: '默认仅开放知识库与管理工作台入口，具体后台业务菜单必须由超级管理员显式分配。',
-        remarkName: '',
-        isBuiltin: true,
-        isSuperAdmin: false,
-        sortOrder: 20
-      },
-      $setOnInsert: {
-        menuIds: adminBaseMenuIds,
-        status: 'active'
+        sortOrder: 20,
+        menuIds: menus.filter(menu => knowledge(menu) || ['management.root', 'console.dashboard'].includes(menu.code))
+          .map(menu => menu._id)
       }
-    },
-    { upsert: true, returnDocument: 'after' }
-  )
+    ]
+    for (const item of defaults) {
+      if (byCode.has(item.code)) continue
+      const role = await Role.findOneAndUpdate(
+        { code: item.code },
+        { $setOnInsert: { ...item, isBuiltin: true, status: 'active' } },
+        { upsert: true, returnDocument: 'after' }
+      )
+      byCode.set(item.code, role)
+    }
+  }
 
   if (env.nodeEnv !== 'test' && env.adminEmail && env.adminPassword && env.adminUsername) {
     const email = env.adminEmail.trim().toLowerCase()
+    // 全新安装兼容先执行 create:admin 再启动。已有站点不能由环境预设覆盖人工停用或角色调整。
+    if (!freshInstall && await User.exists({ email })) return
     const passwordHash = await bcrypt.hash(env.adminPassword, 12)
     await User.findOneAndUpdate(
       { email },
@@ -605,7 +405,7 @@ async function runRbacSeed(forceBuiltinSync = false) {
         },
         $set: {
           role: USER_ROLES.SUPER_ADMIN,
-          roles: [superRole._id],
+          roles: [byCode.get(BUILTIN_ROLE_CODES.SUPER_ADMIN)._id],
           status: USER_STATUS.ACTIVE
         }
       },
@@ -622,7 +422,8 @@ export async function ensureRbacSeed(options = {}) {
     return
   }
 
-  if (reuseSeedState && !forceBuiltinSync && rbacSeedPromise) {
+  // 首次并发请求需等同一次初始化；测试可在完成后重建数据，但不能并发创建同一菜单。
+  if (!forceBuiltinSync && rbacSeedPromise) {
     return rbacSeedPromise
   }
 
@@ -655,13 +456,23 @@ export async function hydrateUserPermissions(user) {
 
   let roles = (freshUser.roles || []).filter((role) => role?.status === 'active')
 
-  if (!roles.length && freshUser.role) {
+  // 只有尚未分配过角色的历史账号才可补默认角色。管理员停用角色时仍应保留原关联。
+  if (!freshUser.roles?.length && freshUser.role) {
     const fallbackCode = freshUser.role === USER_ROLES.ADMIN ? BUILTIN_ROLE_CODES.ADMIN_BASE : BUILTIN_ROLE_CODES.VISITOR
-    const fallbackRole = await Role.findOne({ code: fallbackCode })
+    const fallbackRole = await Role.findOne({ code: fallbackCode, status: 'active' })
     if (fallbackRole) {
-      freshUser.roles = [fallbackRole._id]
-      await freshUser.save()
-      roles = [fallbackRole]
+      // 历史账号首次并发加载时仅允许补一次，绝不能覆盖刚分配的新角色。
+      const result = await User.updateOne(
+        { _id: freshUser._id, 'roles.0': { $exists: false } },
+        { $set: { roles: [fallbackRole._id] } }
+      )
+      if (result.matchedCount) {
+        roles = [fallbackRole]
+      } else {
+        const current = await User.findById(freshUser._id).select('roles').populate('roles')
+        if (!current) return null
+        roles = current.roles.filter(role => role?.status === 'active')
+      }
     }
   }
 

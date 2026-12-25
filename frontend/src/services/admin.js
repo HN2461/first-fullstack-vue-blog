@@ -20,6 +20,15 @@ async function collectAllPageItems(loader, params = {}, pageSize = 100) {
   return items
 }
 
+/**
+ * 保存站点告警阈值。
+ * @param {object} data 阈值与读取版本
+ * @returns {Promise<object>} 新策略，缺少权限或版本落后时拒绝。
+ */
+export function updateAdminMonitorPolicy(data) {
+  return http.put('/api/admin/monitor/policy', data)
+}
+
 // 文章相关
 export async function listAdminArticles(params = {}) {
   return toPageResult(await http.get('/api/admin/articles', { params }), params.pageSize || 10)

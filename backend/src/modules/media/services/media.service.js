@@ -2,7 +2,7 @@ import { withPersonalFilter } from './mediaLibrary.service.js'
 import { MediaVersion, MediaMark } from '../models/MediaManagement.js'
 import { Setting } from '#modules/settings/models/Setting.js'
 import { isSystemMediaCategory } from '../constants/mediaCategories.js'
-import { galleryImageQuery, resourceError } from '../constants/resourceScenes.js'
+import { galleryImageQuery, resourceError, siteIconQuery } from '../constants/resourceScenes.js'
 import { MediaCategory } from '../models/MediaCategory.js'
 import { createResource } from './resourceFile.service.js'
 import { resolveResourcePath, removeResourceFile } from './resourceStorage.service.js'
@@ -210,6 +210,7 @@ function buildMediaListQuery(options = {}) {
     query.lifecycleStatus = { $nin: ['pending', 'deleting'] }
     query.scene = { $nin: ['feedback-image', 'work-journal-evidence', 'discussion-attachment', 'resume-photo', 'user-avatar'] }
     if (['home-gallery-image', 'weather-gallery-image'].includes(options.scene)) Object.assign(query, galleryImageQuery())
+    if (options.scene === 'site-icon') Object.assign(query, siteIconQuery())
   }
   for (const field of ['scene', 'lifecycleStatus', 'accessScope']) {
     if (!options.resourcePicker && options[field]) query[field] = options[field]
