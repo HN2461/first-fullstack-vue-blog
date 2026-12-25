@@ -21,7 +21,7 @@ originalId: "6a2d291d8a2b1c68f2cac048"
 originalSlug: "ai-ccswitch-codex-node-node-laptop-5ap3767k-2026-04-30-525003e4"
 originalStatus: "published"
 publishedAt: "2026-05-24T13:49:15.039Z"
-updatedAt: "2026-10-28T16:00:00.000Z"
+updatedAt: "2026-12-25T13:29:05.571Z"
 exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 08 篇：Node 环境对比报告（LAPTOP-5AP3767K）

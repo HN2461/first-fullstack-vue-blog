@@ -6,261 +6,270 @@
     "publishedAt": "2026-12-23",
     "codexSchema": "0.180.0",
     "mimo": "V2.6 / Token Plan",
-    "note": "保留 2026-04-30 两份 Node 环境原始采样，仅补当前复核说明。CC Switch 当前文档与源码确认 v4.0.61 的 SQL 导入、WebDAV/S3 v2 同步、可选 AES-256-GCM 云端加密、设备级文件边界、MCP 连通检测及 Codex 聚合修复。",
+    "note": "按 v4.0.61 手册、发布说明与源码核对供应商连通检测、聚合与跨机迁移。保留 2026-04-30 两份 Node 环境原始采样。未登录外部服务执行真实扣费、跨机覆盖或云同步。",
     "sources": [
       {
         "name": "add",
         "sha256": "66d643a37f9c9b70874c9187af8f5db8cae769120bac7941d8b111e79b003d12",
-        "bytes": 41455
+        "bytes": 41455,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/docs/user-manual/zh/2-providers/2.1-add.md?ref=v4.0.61"
       },
       {
         "name": "aggregation",
         "sha256": "e46326d7aebb54e3b6076cf9f5a0082e3c1907ce7178e97bfc0e375a29819387",
-        "bytes": 17291
+        "bytes": 17291,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/docs/user-manual/zh/4-proxy/4.6-aggregation.md?ref=v4.0.61"
       },
       {
         "name": "backup",
         "sha256": "4f480a3a0ede25059611272fcb67e11cdb5f153b457268c948a19b3aeef5fbec",
-        "bytes": 59309
+        "bytes": 59309,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/src-tauri/src/database/backup.rs?ref=v4.0.61"
       },
       {
         "name": "cli",
         "sha256": "afa2b810c95c4290bc87cad8471c30a39e19f939f5fe63d3242ba9c1abb1a7a8",
-        "bytes": 3530
+        "bytes": 3530,
+        "url": "https://registry.npmjs.org/@anthropic-ai/claude-code/latest"
       },
       {
         "name": "codexconfig",
         "sha256": "822670ff6907cc9f7c41e15b879e29e52099d375ca70ff586f5be183c91cf9ca",
-        "bytes": 243604
+        "bytes": 243604,
+        "url": "https://api.github.com/repos/openai/codex/contents/codex-rs/core/src/config/mod.rs?ref=rust-v0.180.0"
       },
       {
         "name": "env-conflict",
         "sha256": "7351ce41a467013e4906d18ba77f1867febb3309da5b0226d4e35dd7553cfbef",
-        "bytes": 3328
+        "bytes": 3328,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/docs/user-manual/zh/5-faq/5.4-env-conflict.md?ref=v4.0.61"
       },
       {
         "name": "failover",
         "sha256": "79b3a96e42c691309e4f64705a15be2a63bba5b30b047e264d585fd339bfd431",
-        "bytes": 7421
+        "bytes": 7421,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/docs/user-manual/zh/4-proxy/4.3-failover.md?ref=v4.0.61"
       },
       {
         "name": "faq",
         "sha256": "5cfb3c4de084eda9d572424e1f8670543d474f6bfdcbb0a84be19d5a88fcd1e5",
-        "bytes": 27370
+        "bytes": 27370,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/docs/user-manual/zh/5-faq/5.1-config-files.md?ref=v4.0.61"
       },
       {
         "name": "impex",
         "sha256": "f919f37bfe64620784b3abe45a4b28778704bc9c4fe25a21e81ba56b05377ac0",
-        "bytes": 9792
+        "bytes": 9792,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/src-tauri/src/commands/import_export.rs?ref=v4.0.61"
       },
       {
         "name": "impexui",
         "sha256": "0e4e7a9ba899be69302158e4cb2ec87e62a56048975baf0add2538857ad58e87",
-        "bytes": 6597
+        "bytes": 6597,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/src/components/settings/ImportExportSection.tsx?ref=v4.0.61"
       },
       {
         "name": "installation",
         "sha256": "11cc618b6b4ba5607b5a5aa97901bfe6c221cf8f42802915384b9c33ac46caab",
-        "bytes": 9003
+        "bytes": 9003,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/docs/user-manual/zh/1-getting-started/1.2-installation.md?ref=v4.0.61"
       },
       {
         "name": "interface",
         "sha256": "fa21159892522086216adbce673e84a078b0e8f05de2e28c3f1d97b8bd05b786",
-        "bytes": 15190
+        "bytes": 15190,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/docs/user-manual/zh/1-getting-started/1.3-interface.md?ref=v4.0.61"
       },
       {
         "name": "introduction",
         "sha256": "312ff7e184e3f38da46f2b4ba97c1e381f9909d6e2d7724e485f494642b329e4",
-        "bytes": 5157
+        "bytes": 5157,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/docs/user-manual/zh/1-getting-started/1.1-introduction.md?ref=v4.0.61"
       },
       {
         "name": "llms",
         "sha256": "7df4480af4d0f7517e4b59745da9b75f9eada4829f68d7b189c86c9cd829a8f8",
-        "bytes": 10654
-      },
-      {
-        "name": "main",
-        "sha256": "88009d27a0d4ae2cee867f5342e0a6d93cb2ae2ddfdb7c7493210948ac715f12",
-        "bytes": 567324
+        "bytes": 10654,
+        "url": "https://mimo.mi.com/llms.txt"
       },
       {
         "name": "mcp",
         "sha256": "040e8e781d311c2c55347c5c03d875f1a9d7b40a1441e06d9b1ea133c74ee2d1",
-        "bytes": 12988
+        "bytes": 12988,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/docs/user-manual/zh/3-extensions/3.1-mcp.md?ref=v4.0.61"
       },
       {
         "name": "mcpdetail",
         "sha256": "b70082c42c3027cf11ef249881b3b5ea4612d1d5b8efd5e6b78c053c98bdfa71",
-        "bytes": 3190
-      },
-      {
-        "name": "mi",
-        "sha256": "028c817d2a9e538f9a23c85b0df992eb118d1d4a2cb31def2802053a9da01e65",
-        "bytes": 9296
-      },
-      {
-        "name": "miEn",
-        "sha256": "028c817d2a9e538f9a23c85b0df992eb118d1d4a2cb31def2802053a9da01e65",
-        "bytes": 9296
+        "bytes": 3190,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/docs/user-manual/zh/4-proxy/4.5-model-test.md?ref=v4.0.61"
       },
       {
         "name": "miGuideEN",
         "sha256": "638394fdb3b1a02a13a1f452cbda9dfe8741be4cda28c29129a4c35981172530",
-        "bytes": 6549
-      },
-      {
-        "name": "mimo",
-        "sha256": "c3e64fe6b7eab0511764e7d76c80a867c2f740f9e2098be05ad170b8dc00c3db",
-        "bytes": 9140
+        "bytes": 6549,
+        "url": "https://mimo.mi.com/docs/en-US/integration/claudecode.md"
       },
       {
         "name": "miTeam",
         "sha256": "38e41b47242b0d7cf76a043182d6ac7307ff53e8a1f193c41d11de313f6f4abb",
-        "bytes": 14182
+        "bytes": 14182,
+        "url": "https://mimo.mi.com/docs/zh-CN/tokenplan/Token%20Plan/team.md"
       },
       {
         "name": "miZh",
         "sha256": "c1b6269118dcc228f305934e92a5dc055b2421eb0abb20099ad12defbdcbdedc",
-        "bytes": 133915
+        "bytes": 133915,
+        "url": "https://mimo.mi.com/docs/zh-CN/integration/claudecode"
       },
       {
         "name": "mnews",
         "sha256": "507ab3c8db2a95c26bb4764c4c782fe8321f91ddb5a62f8ed3fd32dbb3fdcb5a",
-        "bytes": 15808
+        "bytes": 15808,
+        "url": "https://mimo.mi.com/docs/zh-CN/news/latest/v2-6.md"
       },
       {
         "name": "mplan",
         "sha256": "7ab5ae9f20cf8cf70e35df79ba51f01bc2e5383d825e52b859b4a156f2aaa185",
-        "bytes": 13500
+        "bytes": 13500,
+        "url": "https://mimo.mi.com/docs/zh-CN/price/token-plan.md"
       },
       {
         "name": "mquick",
         "sha256": "05a1b2670979905658e23a8bf508e71080ad723fef6c9fcaa8ffb7c7e92604ab",
-        "bytes": 5248
+        "bytes": 5248,
+        "url": "https://mimo.mi.com/docs/zh-CN/tokenplan/Token%20Plan/quick-access.md"
       },
       {
         "name": "msub",
         "sha256": "57b1e91e7732499a1daed6d5136aa97c56c7004f8c37dcb39976b90bafd17389",
-        "bytes": 13835
+        "bytes": 13835,
+        "url": "https://mimo.mi.com/docs/zh-CN/tokenplan/Token%20Plan/subscription.md"
       },
       {
         "name": "node",
         "sha256": "9c8360c55eb4cd6f893f090aad61eff56f5b88520d53f341ebd95883b327d2f0",
-        "bytes": 329033
+        "bytes": 329033,
+        "url": "https://nodejs.org/en/about/previous-releases"
       },
       {
         "name": "npm",
         "sha256": "9df4ea63c02851228a59a746faa6fb6cffa8f808e740951107939e835e7480c9",
-        "bytes": 558766
+        "bytes": 558766,
+        "url": "https://docs.npmjs.com/cli/v11/commands/npm-config"
       },
       {
         "name": "npmConfig",
         "sha256": "1d13c2575cd5de93f2d9b80c526400146b4ccb296d46656c863668895c86e4ef",
-        "bytes": 1111815
+        "bytes": 1111815,
+        "url": "https://docs.npmjs.com/cli/v11/using-npm/config/"
       },
       {
         "name": "pkg",
         "sha256": "d926dc0d225e5a9fa7c16531ea10d81c489fc2bef4dc5cda025058ce7d597916",
-        "bytes": 3083
-      },
-      {
-        "name": "plan",
-        "sha256": "c3e64fe6b7eab0511764e7d76c80a867c2f740f9e2098be05ad170b8dc00c3db",
-        "bytes": 9140
+        "bytes": 3083,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/package.json?ref=v4.0.61"
       },
       {
         "name": "plugins",
         "sha256": "2e04d1fe41a5d477d66b6ec1519addf670686583783251a1433d1a9d7794d486",
-        "bytes": 4995
+        "bytes": 4995,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/docs/user-manual/zh/3-extensions/3.6-plugins.md?ref=v4.0.61"
       },
       {
         "name": "presets",
         "sha256": "a706944f729b7462ab1a88f39749f767d0bc9fb5a42a860034e0450e72b7a703",
-        "bytes": 135895
-      },
-      {
-        "name": "q",
-        "sha256": "028c817d2a9e538f9a23c85b0df992eb118d1d4a2cb31def2802053a9da01e65",
-        "bytes": 9296
+        "bytes": 135895,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/src/config/claudeProviderPresets.ts?ref=v4.0.61"
       },
       {
         "name": "release",
         "sha256": "d60ff9537cd3e6ab26cc54113c8e1ca89f934662e96090d85997a9c737d22442",
-        "bytes": 51466
+        "bytes": 51466,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/releases/latest"
       },
       {
         "name": "releases",
         "sha256": "2644ac7afb7095663c50b4f10a165d2b5b4fb38ecbd07844db4f1d6bae57ec0d",
-        "bytes": 2274148
+        "bytes": 2274148,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/releases?per_page=45"
       },
       {
         "name": "routing",
         "sha256": "0fdcbe5ea5705b7ec9faca13197f1f10239d24f3e7baeaf4523d5b5a7c97eb2b",
-        "bytes": 9651
+        "bytes": 9651,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/docs/user-manual/zh/4-proxy/4.2-routing.md?ref=v4.0.61"
       },
       {
         "name": "sch",
         "sha256": "e5ff90a8c1114935bd1d81ef0a1276d96b50a2238da56b1e3435a6c5484fe9da",
-        "bytes": 303789
+        "bytes": 303789,
+        "url": "https://api.github.com/repos/openai/codex/contents/codex-rs/core/config.schema.json?ref=rust-v0.180.0"
       },
       {
         "name": "service",
         "sha256": "0323bfa305bca367663495be59a319a7c7afe277a856687333eb472f423708fa",
-        "bytes": 10427
+        "bytes": 10427,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/docs/user-manual/zh/4-proxy/4.1-service.md?ref=v4.0.61"
       },
       {
         "name": "sessions",
         "sha256": "8bf2ab53fcfbc0f6f98056c4f034356cfed38f4e89cae6abbcc9d90b4b64333c",
-        "bytes": 10473
+        "bytes": 10473,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/docs/user-manual/zh/3-extensions/3.4-sessions.md?ref=v4.0.61"
       },
       {
         "name": "settings",
         "sha256": "0754d73511628e3629f8ec878fb059ae163b45c9ce13e20554974c3d02542a1f",
-        "bytes": 29888
-      },
-      {
-        "name": "sub",
-        "sha256": "c3e64fe6b7eab0511764e7d76c80a867c2f740f9e2098be05ad170b8dc00c3db",
-        "bytes": 9140
+        "bytes": 29888,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/docs/user-manual/zh/1-getting-started/1.5-settings.md?ref=v4.0.61"
       },
       {
         "name": "switch",
         "sha256": "5daa57f06448d5f62e00fb3f066cc43edee203aeaa7908a1b0104c7f1a2a9481",
-        "bytes": 12479
+        "bytes": 12479,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/docs/user-manual/zh/2-providers/2.2-switch.md?ref=v4.0.61"
       },
       {
         "name": "sync",
         "sha256": "ea4ed48c5320e4bc1424955f433605c1860c3f2c4f0d224709899e668b56fc17",
-        "bytes": 13209
+        "bytes": 13209,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/src-tauri/src/services/webdav_sync.rs?ref=v4.0.61"
       },
       {
         "name": "tag",
         "sha256": "762cb3c94db537b92504395507cd8f089e6a9d8663b1b8445e3abaa7b891630a",
-        "bytes": 407853
+        "bytes": 407853,
+        "url": "https://api.github.com/repos/openai/codex/releases/latest"
       },
       {
         "name": "tree",
         "sha256": "593edc344d37b70524fe534ca5c48f528113f7db943d41fcd11b06c5aa2c8b73",
-        "bytes": 666697
+        "bytes": 666697,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/git/trees/v4.0.61?recursive=1"
       },
       {
         "name": "usage",
         "sha256": "c02c26d0390b87a0b9ffbb2849516b5d9c0219e84cebb5af52ab00bf621bf189",
-        "bytes": 20068
+        "bytes": 20068,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/docs/user-manual/zh/4-proxy/4.4-usage.md?ref=v4.0.61"
       },
       {
         "name": "usage-query",
         "sha256": "576c17d0cb354534de571888d480c5202d2bc81bb8d466142d132a37b0c02819",
-        "bytes": 15249
+        "bytes": 15249,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/docs/user-manual/zh/2-providers/2.5-usage-query.md?ref=v4.0.61"
       },
       {
         "name": "zh",
         "sha256": "e7fa6f9221365f23dffceb3f0efc03d31519d37515292c59ce6a463b597fbcb7",
-        "bytes": 71036
+        "bytes": 71036,
+        "url": "https://api.github.com/repos/farion1231/cc-switch/contents/README_ZH.md?ref=v4.0.61"
       }
-    ]
+    ],
+    "rechecked": "2026-12-25"
   },
-  "sourceCommit": "127d56c0ae96b8306e677d035967d541c6beba11",
+  "sourceCommit": "56a537766667ab3c5d4db4f092c9fca9ff21e099",
   "articles": [
     {
       "slug": "ai-ccswitch-ccswitch-2b997b92",
@@ -484,7 +493,7 @@
     }
   ],
   "checks": {
-    "render": "项目 Markdown 渲染器核验 8 篇，目录和表格通过，代码块 69 个。",
+    "render": "项目 Markdown 渲染器核验 8 篇，目录、25 张表格、69 个代码块与文章互链通过。",
     "syntax": {
       "json": 2,
       "bash": 1,
@@ -497,10 +506,114 @@
     "authority": "逐篇比对标题、摘要和正文。第 7、8 篇旧库 sourceHash 按 CRLF 计算，三方比较基线按脚本统一 LF 重算。原始采样保留。"
   },
   "production": {
-    "status": "待生产同步",
-    "scope": "8 个原始 slug",
-    "audience": "保留现有仅登录可读范围，不写入 audience",
-    "preflight": "待执行",
-    "backup": "待执行"
+    "status": "已上线并验收",
+    "scope": "仅 8 篇，更新 8 篇正文与摘要、5 篇标题。保留登录可读范围，未写入 audience。",
+    "preflight": {
+      "mode": "before",
+      "target": "production",
+      "inspected": 8,
+      "contentPush": 8,
+      "metadataPull": 0,
+      "conflicts": 0,
+      "remoteOnly": 0,
+      "aligned": 0,
+      "operationFieldsPreserved": null
+    },
+    "postCompare": {
+      "mode": "after",
+      "target": "production",
+      "inspected": 8,
+      "contentPush": 0,
+      "metadataPull": 0,
+      "conflicts": 0,
+      "remoteOnly": 0,
+      "aligned": 8,
+      "operationFieldsPreserved": true
+    },
+    "dryRunAfter": {
+      "updates": 0,
+      "blocked": 0
+    },
+    "backup": "/www/personal-blog/backups/ccswitch-20261225-56a53776/mongodb-before",
+    "articleBackup": "/www/personal-blog/backend/backups/article-content-before-2026-12-25T13-29-05-470Z.ejson",
+    "sourceArchiveSha256": "c9f503c0b8539054801171d31c894011288f5b07cdd7d5a63902bdd40c237782",
+    "verifiedAt": "2026-12-25T13:29:47.187304+00:00",
+    "verification": {
+      "time": "2026-12-25T13:29:47.186418+00:00",
+      "baseUrl": "https://haonan.online",
+      "home": 200,
+      "health": 200,
+      "ready": 200,
+      "articles": [
+        {
+          "slug": "ai-ccswitch-ccswitch-2b997b92",
+          "anonymousHttp": 404
+        },
+        {
+          "slug": "ai-ccswitch-ccswitch-0c54d5c6",
+          "anonymousHttp": 404
+        },
+        {
+          "slug": "ai-ccswitch-ccswitch-4cff94a4",
+          "anonymousHttp": 404
+        },
+        {
+          "slug": "ai-ccswitch-ccswitch-82653641",
+          "anonymousHttp": 404
+        },
+        {
+          "slug": "ai-ccswitch-codex-node-ccswitch-codexprovider-node-5922efbb",
+          "anonymousHttp": 404
+        },
+        {
+          "slug": "ai-ccswitch-claudecode-mimotokenplan-736772f0",
+          "anonymousHttp": 404
+        },
+        {
+          "slug": "ai-ccswitch-codex-node-node-desktop-oap8vid-2026-04-30-69678b25",
+          "anonymousHttp": 404
+        },
+        {
+          "slug": "ai-ccswitch-codex-node-node-laptop-5ap3767k-2026-04-30-525003e4",
+          "anonymousHttp": 404
+        }
+      ]
+    },
+    "readAccess": {
+      "memberFilterMatches": 8,
+      "anonymousFilterMatches": 0
+    },
+    "note": "应用服务未替换或重启。全库复查仍有范围外 6 篇待推送、2 项阻断，不影响本次八篇。"
+  },
+  "local": {
+    "preflight": {
+      "mode": "before",
+      "target": "local",
+      "inspected": 8,
+      "contentPush": 8,
+      "metadataPull": 0,
+      "conflicts": 0,
+      "remoteOnly": 0,
+      "aligned": 0,
+      "operationFieldsPreserved": null
+    },
+    "postCompare": {
+      "mode": "after",
+      "target": "local",
+      "inspected": 8,
+      "contentPush": 0,
+      "metadataPull": 0,
+      "conflicts": 0,
+      "remoteOnly": 0,
+      "aligned": 8,
+      "operationFieldsPreserved": true
+    },
+    "dryRunAfter": {
+      "updates": 0,
+      "blocked": 0
+    },
+    "backup": "tmp/ccswitch-20261224/local-backup/mongodb-before",
+    "articlesBackup": "backend/backups/article-content-before-2026-12-25T13-27-03-399Z.ejson",
+    "note": "本地库与历史提交 b84ff68c 一致，采用独立比较基线和与生产相同的八篇正文。范围外 18 项阻断和 10 篇仅本地库存在的记录未处理。"
   }
 }

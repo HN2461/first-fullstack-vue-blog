@@ -22,7 +22,7 @@ originalId: "6a2d291d8a2b1c68f2cac062"
 originalSlug: "ai-ccswitch-claudecode-mimotokenplan-736772f0"
 originalStatus: "published"
 publishedAt: "2026-05-24T14:10:38.110Z"
-updatedAt: "2026-11-14T08:00:00.000Z"
+updatedAt: "2026-12-25T13:29:05.558Z"
 exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 04 篇：Claude Code 对接小米 MiMo Token Plan 配置说明

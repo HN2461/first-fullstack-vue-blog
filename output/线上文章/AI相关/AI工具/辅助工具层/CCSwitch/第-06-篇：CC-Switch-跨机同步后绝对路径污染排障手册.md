@@ -22,7 +22,7 @@ originalId: "6a2d291d8a2b1c68f2cac070"
 originalSlug: "ai-ccswitch-ccswitch-2b997b92"
 originalStatus: "published"
 publishedAt: "2026-05-30T11:26:29.663Z"
-updatedAt: "2026-11-14T08:00:00.000Z"
+updatedAt: "2026-12-25T13:29:05.478Z"
 exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 06 篇：CC Switch 跨机同步后绝对路径污染排障手册

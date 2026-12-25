@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-25",
+  "source": "collaboration_daily",
+  "records": [
+    {
+      "id": "ccswitch-guides-release",
+      "category": "部署发布",
+      "title": "完成 CC Switch 八篇专题文章的增量发布与验收",
+      "detail": "1. 依据 Git 历史分别核对本地与生产快照，按统一换行规则校准两份 Node 历史报告的比较基线。\n2. 两端预演与备份后，按原始 slug 同步八篇正文及摘要，更新五篇标题，保留分类、排序、标签和登录阅读范围。\n3. 复核八篇正文、标题、摘要与访问条件，再次预演均为零更新、零阻断。公网匿名访问受限，首页与服务健康检查通过。"
+    }
+  ]
+}

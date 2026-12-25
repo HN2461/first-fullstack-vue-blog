@@ -23,7 +23,7 @@ originalId: "6a2d291d8a2b1c68f2cac050"
 originalSlug: "ai-ccswitch-codex-node-ccswitch-codexprovider-node-5922efbb"
 originalStatus: "published"
 publishedAt: "2026-05-30T10:00:56.019Z"
-updatedAt: "2026-11-14T08:00:00.000Z"
+updatedAt: "2026-12-25T13:29:05.550Z"
 exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 02 篇：CC Switch 切换 Codex Provider 后 Node 调用失败排查修复实录

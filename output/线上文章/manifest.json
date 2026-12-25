@@ -6652,10 +6652,10 @@
       "originalId": "6a2d291d8a2b1c68f2cac070",
       "originalSlug": "ai-ccswitch-ccswitch-2b997b92",
       "exportedSlug": "ai-ccswitch-ccswitch-2b997b92",
-      "title": "第 06 篇：CC Switch 跨机同步后绝对路径污染排障手册（2026-11复核）",
-      "summary": "结合 CC Switch v4.0.31 官方 FAQ、Settings 手册和真实排障记录，重新解释跨机迁移后的旧路径污染：4.0 以数据库为配置 SSOT、以 live-state.json 记录本机状态，并在切换时只替换 Provider 关键字段；本文给出源头、设备状态、live 文件和 MCP/Node 验证的分层排查顺序。",
+      "title": "第 06 篇：CC Switch 跨机同步后绝对路径污染排障手册",
+      "summary": "从 chrome-devtools MCP 指向旧电脑 npm 缓存的实案出发，按 CC Switch v4.0.61 核对 MCP、应用配置目录、WSL、设备状态和进程环境，附只输出文件名与行号的 PowerShell 检查。",
       "cover": "",
-      "contentHash": "fc5cc9ce08b318be6071a2c2843b35e2728c87593ab9cbb91c6cd7d3df15057f",
+      "contentHash": "04b3984f4e4f68d7e1202546f952e42f0b34a3d3dc982a3927e094748e6124db",
       "contentMode": "markdown",
       "status": "published",
       "categoryPath": [
@@ -6675,17 +6675,17 @@
       "sortOrder": 60,
       "sourcePath": "AI工具/05_辅助工具层/CCSwitch/第五篇_CCSwitch跨机同步后绝对路径污染排障手册_2026-05.md",
       "publishedAt": "2026-05-30T11:26:29.663Z",
-      "updatedAt": "2026-11-14T08:00:00.000Z",
+      "updatedAt": "2026-12-25T13:29:05.478Z",
       "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-06-篇：CC-Switch-跨机同步后绝对路径污染排障手册.md"
     },
     {
       "originalId": "6a2d291d8a2b1c68f2cac078",
       "originalSlug": "ai-ccswitch-ccswitch-0c54d5c6",
       "exportedSlug": "ai-ccswitch-ccswitch-0c54d5c6",
-      "title": "第 05 篇：CC Switch 跨电脑导出导入与云同步实战（2026-11复核）",
-      "summary": "基于 CC Switch v4.0.31 官方发布说明、Settings 手册与 Configuration Files FAQ，重新梳理跨电脑迁移边界：配置导入、SQL 数据库备份、配置目录、WebDAV/S3 云同步分别能带走什么，哪些设备状态和账号凭据必须留在本机。",
+      "title": "第 05 篇：CC Switch 跨电脑导出导入与云同步实战",
+      "summary": "按 CC Switch v4.0.61 手册和源码梳理 SQL 导入导出、数据库备份、WebDAV 与 S3 云同步，说明可选加密、覆盖方向、设备级设置、Skills 文件与多机验收。",
       "cover": "",
-      "contentHash": "cad41c4575108c9a90968727f1a6768cd484dcb5950b04e05940b10b998453ec",
+      "contentHash": "fa5d485152dd640c14dc77af820595abecdc5093a001fc65c9e2591666a694c0",
       "contentMode": "markdown",
       "status": "published",
       "categoryPath": [
@@ -6705,17 +6705,17 @@
       "sortOrder": 50,
       "sourcePath": "AI工具/05_辅助工具层/CCSwitch/第四篇_CCSwitch跨电脑导出导入与云同步实战_2026-05.md",
       "publishedAt": "2026-05-30T11:24:47.591Z",
-      "updatedAt": "2026-11-14T08:00:00.000Z",
+      "updatedAt": "2026-12-25T13:29:05.524Z",
       "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-05-篇：CC-Switch-跨电脑导出导入与云同步实战.md"
     },
     {
       "originalId": "6a2d291d8a2b1c68f2cac06a",
       "originalSlug": "ai-ccswitch-ccswitch-4cff94a4",
       "exportedSlug": "ai-ccswitch-ccswitch-4cff94a4",
-      "title": "第 03 篇：CC Switch 接入中转站与计费排查实战（2026-11复核）",
-      "summary": "结合 CC Switch v4.0.31 官方发布说明、Provider 手册和用量文档，面向同时使用 Codex、Claude、Gemini CLI 等工具的开发者，讲清直连/路由/聚合模式下如何接入中转站、验证模型、判断计费与排查缓存和额度差异。",
+      "title": "第 03 篇：CC Switch 接入中转站与计费排查实战",
+      "summary": "用一条真实请求验证中转线路，区分地址可达、鉴权成功、模型与工具可用。按 CC Switch v4.0.61 核对聚合分发、缓存、Codex Fast 与长上下文、DeepSeek 分时估算及上游账单。",
       "cover": "",
-      "contentHash": "18649c6463d9167f1b983685d4d01b417d10e7d28636722cfb071ef3c625cbe1",
+      "contentHash": "af1d88dd259adaa526e9d3a17df2af6d3f71703706672ace9877b7520980b570",
       "contentMode": "markdown",
       "status": "published",
       "categoryPath": [
@@ -6735,17 +6735,17 @@
       "sortOrder": 30,
       "sourcePath": "AI工具/05_辅助工具层/CCSwitch/第二篇_CCSwitch接入中转站与计费排查_2026-04.md",
       "publishedAt": "2026-05-30T11:24:47.590Z",
-      "updatedAt": "2026-11-14T08:00:00.000Z",
+      "updatedAt": "2026-12-25T13:29:05.532Z",
       "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-03-篇：CC-Switch-接入中转站与计费排查实战.md"
     },
     {
       "originalId": "6a2d291d8a2b1c68f2cac05a",
       "originalSlug": "ai-ccswitch-ccswitch-82653641",
       "exportedSlug": "ai-ccswitch-ccswitch-82653641",
-      "title": "第 01 篇：CC Switch 快速上手与核心概念（v4.0.31）",
-      "summary": "CC Switch 是跨平台桌面 AI 编程工具配置中控台。v4.0 重做侧栏、直连/路由/聚合模式、用量与会话管理，并改为只替换供应商关键字段、保留用户配置；本篇按 v4.0.31（2026-11-12）官方发布说明、CHANGELOG、用户手册与 FAQ 更新安装、Provider、聚合、MCP、同步、隐私过滤和升级边界。",
+      "title": "第 01 篇：CC Switch 快速上手与核心概念",
+      "summary": "从安装到第一条可验证请求，讲解 CC Switch v4.0.61 的 19 个受管应用、直连与路由、四种聚合入口、Claude Code 模型绑定、Codex 重启和安全回退。",
       "cover": "",
-      "contentHash": "d13222890ce6d8464aaea209cb19191bae3dee47e6402ac974ba3b9be4d7f4a5",
+      "contentHash": "42e2d100cf020f5c5b058548a5f74269715ce86096851a67ca0f5f61f5cd90d2",
       "contentMode": "markdown",
       "status": "published",
       "categoryPath": [
@@ -6765,7 +6765,7 @@
       "sortOrder": 10,
       "sourcePath": "AI工具/05_辅助工具层/CCSwitch/第一篇_CCSwitch快速上手与核心概念_2026-04.md",
       "publishedAt": "2026-05-30T11:24:47.588Z",
-      "updatedAt": "2026-11-14T08:00:00.000Z",
+      "updatedAt": "2026-12-25T13:29:05.539Z",
       "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-01-篇：CC-Switch-快速上手与核心概念.md"
     },
     {
@@ -6773,9 +6773,9 @@
       "originalSlug": "ai-ccswitch-codex-node-ccswitch-codexprovider-node-5922efbb",
       "exportedSlug": "ai-ccswitch-codex-node-ccswitch-codexprovider-node-5922efbb",
       "title": "第 02 篇：CC Switch 切换 Codex Provider 后 Node 调用失败排查修复实录",
-      "summary": "记录一次发生在 CC Switch 3.x 时期的真实排查：症状爆在 Codex，根因落在 Provider 配置与 shell_environment_policy。文章保留历史证据，同时补充 v4.0.x 已改为只替换关键字段；截至 v4.0.31 还应结合 Codex 会话分组、隐私过滤和诊断日志机制复核。",
+      "summary": "还原一次 CC Switch 3.x 切换 Codex 后 Node 能显示版本却无法执行脚本的故障。对照两份 Windows 实测报告，按 v4.0.61 和 Codex 0.180.0 区分工具缺失、路径错误与环境继承问题。",
       "cover": "",
-      "contentHash": "aaa55b80ce294d8faf61dfce4a00f54db80110f7fa5ed7d9fbfa13b219caedcd",
+      "contentHash": "fd4ab65682f84b507fbd8d267e45a3df9cc91be96a18b32a030094835c3f936f",
       "contentMode": "markdown",
       "status": "published",
       "categoryPath": [
@@ -6796,7 +6796,7 @@
       "sortOrder": 20,
       "sourcePath": "AI工具/05_辅助工具层/CCSwitch/Codex切换后Node排障/第一篇_CCSwitch切换CodexProvider后Node调用失败排查修复实录_2026-04.md",
       "publishedAt": "2026-05-30T10:00:56.019Z",
-      "updatedAt": "2026-11-14T08:00:00.000Z",
+      "updatedAt": "2026-12-25T13:29:05.550Z",
       "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-02-篇：CC-Switch-切换-Codex-Provider-后-Node-调用失败排查修复实录.md"
     },
     {
@@ -7405,10 +7405,10 @@
       "originalId": "6a2d291d8a2b1c68f2cac062",
       "originalSlug": "ai-ccswitch-claudecode-mimotokenplan-736772f0",
       "exportedSlug": "ai-ccswitch-claudecode-mimotokenplan-736772f0",
-      "title": "第 04 篇：Claude Code 对接小米 MiMo Token Plan 配置说明（2026-05-24复核）",
-      "summary": "基于小米 MiMo 官方 Claude Code 与 Token Plan 文档，整理 tp/sk 区分、区域 Base URL、模型映射、Windows 配置路径、1M 长上下文启用方式和 CC Switch 4.x 下的 Provider 保存边界。",
+      "title": "第 04 篇：Claude Code 对接小米 MiMo Token Plan 配置说明",
+      "summary": "按小米 MiMo 官方指南和 CC Switch v4.0.61 预设配置 Claude Code。区分个人版 tp-、团队版 ttp- 与按量 sk-，核对区域端点、MiMo-V2.6-Pro、1M 上下文和实际扣费来源。",
       "cover": "",
-      "contentHash": "c6f94d78c4e7f8b08babcdf4ffd5206cfbf7dc04c0947d634f4730a2e6548a53",
+      "contentHash": "b101d442645693f41f674d0f0f17aee7938e9dec791588e64c7f3f44f088496f",
       "contentMode": "markdown",
       "status": "published",
       "categoryPath": [
@@ -7428,7 +7428,7 @@
       "sortOrder": 40,
       "sourcePath": "AI工具/05_辅助工具层/CCSwitch/第三篇_ClaudeCode对接小米MiMoTokenPlan配置说明_2026-05.md",
       "publishedAt": "2026-05-24T14:10:38.110Z",
-      "updatedAt": "2026-11-14T08:00:00.000Z",
+      "updatedAt": "2026-12-25T13:29:05.558Z",
       "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-04-篇：Claude-Code-对接小米-MiMo-Token-Plan-配置说明.md"
     },
     {
@@ -7692,9 +7692,9 @@
       "originalSlug": "ai-ccswitch-codex-node-node-desktop-oap8vid-2026-04-30-69678b25",
       "exportedSlug": "ai-ccswitch-codex-node-node-desktop-oap8vid-2026-04-30-69678b25",
       "title": "第 07 篇：Node 环境对比报告（DESKTOP-OAP8VID）",
-      "summary": "公司电脑环境下采集的 Node / npm / PATH / PowerShell / 加密初始化对比报告，用于和个人电脑样本交叉比对 Codex 终端中的异常表现。",
+      "summary": "公司电脑在 2026-04-30 的原始 Windows、Node 与 npm 采样。保留历史输出，补充版本建议、缓存路径、npm doctor 结果及与另一台机器对照时的判断边界。",
       "cover": "",
-      "contentHash": "4b30e95ed5a5137aa685663de42bfc7955b3feb4e4b1de6f5c886e47e686fa3c",
+      "contentHash": "c8a2c1c4637341084ff02c8ce1628a9f2f4f130744fba6de339f82fc84598bfa",
       "contentMode": "markdown",
       "status": "published",
       "categoryPath": [
@@ -7713,7 +7713,7 @@
       "sortOrder": 70,
       "sourcePath": "AI工具/05_辅助工具层/CCSwitch/Codex切换后Node排障/对比报告/公司电脑/Node环境对比报告-DESKTOP-OAP8VID-2026-04-30-093055.md",
       "publishedAt": "2026-05-24T13:49:15.040Z",
-      "updatedAt": "2026-08-16T14:39:48.203Z",
+      "updatedAt": "2026-12-25T13:29:05.563Z",
       "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-07-篇：Node-环境对比报告（DESKTOP-OAP8VID）.md"
     },
     {
@@ -7721,9 +7721,9 @@
       "originalSlug": "ai-ccswitch-codex-node-node-laptop-5ap3767k-2026-04-30-525003e4",
       "exportedSlug": "ai-ccswitch-codex-node-node-laptop-5ap3767k-2026-04-30-525003e4",
       "title": "第 08 篇：Node 环境对比报告（LAPTOP-5AP3767K）",
-      "summary": "个人电脑环境下采集的 Node / npm / PATH / PowerShell / 加密初始化对比报告，用于辅助定位 Codex 终端和外部终端表现不一致的问题。",
+      "summary": "个人电脑在 2026-04-30 的原始 Windows、Node 与 npm 采样。保留历史输出，补充版本建议、缓存路径、npm doctor 结果及与另一台机器对照时的判断边界。",
       "cover": "",
-      "contentHash": "9b3fa191fc124ca5eba1b0260fbfcfae80887cbbbc3775b6ae57cac42704f380",
+      "contentHash": "10a23d857d2f3cff662b164b59fada03e5ad703fc93e36c0fe606c9706d5d6e2",
       "contentMode": "markdown",
       "status": "published",
       "categoryPath": [
@@ -7742,7 +7742,7 @@
       "sortOrder": 80,
       "sourcePath": "AI工具/05_辅助工具层/CCSwitch/Codex切换后Node排障/对比报告/个人电脑/Node环境对比报告-LAPTOP-5AP3767K-2026-04-30-201402.md",
       "publishedAt": "2026-05-24T13:49:15.039Z",
-      "updatedAt": "2026-08-16T14:39:48.203Z",
+      "updatedAt": "2026-12-25T13:29:05.571Z",
       "fileName": "AI相关/AI工具/辅助工具层/CCSwitch/第-08-篇：Node-环境对比报告（LAPTOP-5AP3767K）.md"
     },
     {
