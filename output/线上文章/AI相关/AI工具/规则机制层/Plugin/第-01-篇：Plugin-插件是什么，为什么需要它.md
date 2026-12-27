@@ -1,7 +1,7 @@
 ---
 title: "第 01 篇：Plugin 插件是什么，为什么需要它"
 slug: "ai-plugin-plugin-da2ad951"
-summary: "解释 Plugin 与 Skill、MCP、Rules 的分工，按 2026-11-18 官方资料补充 Cursor 插件、Agent Plugins 1.0.0 及产品格式兼容边界。"
+summary: "区分 Plugin、Skill、MCP 与 Rules，并按 2026-12-27 官方资料更新 Codex、Claude Code、Cursor 插件体系及 Agent Plugins 1.1.0 的可移植范围。"
 category: "Plugin"
 categoryPath:
   - "AI相关"
@@ -29,7 +29,7 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 # 第 01 篇：Plugin 插件是什么，为什么需要它
 
 
-> 核验日期：2026-11-18。本文更新 Cursor 独立插件体系、Agent Plugins 开放格式及 Codex CLI；概念与产品实现分别说明。
+> 核验日期：2026-12-27。本文依据 Agent Plugins 1.1.0 规范、Codex CLI 0.177.4 的本机帮助信息，以及 Claude Code 和 Cursor 官方插件资料复核。开放格式与产品专属实现分开说明。
 
 [[toc]]
 
@@ -239,20 +239,20 @@ Plugin 可以包含 MCP，但 Plugin 不是 MCP 的替代品。
 
 ## 八、主流插件体系与新的开放格式
 
-截至 2026-11-18，本次官方资料能够确认：
+截至 2026-12-27，本次官方资料能够确认：
 
 | 工具/规范 | manifest 与入口 | 已核对的范围 |
 | --- | --- | --- |
 | Codex 官方插件示例 | `.codex-plugin/plugin.json`；`codex plugin` CLI | Skills、MCP、应用和其他配套组件；具体入口依客户端版本 |
 | Claude Code | `.claude-plugin/plugin.json`，可省略；`/plugin` 或 `claude plugin` | Skills、agents、hooks、MCP、LSP 等；支持本地开发和 marketplace |
 | Cursor | `.cursor-plugin/plugin.json`；Customize / Marketplace | 独立插件体系，可组合 rules、skills、agents、commands、MCP、hooks |
-| Agent Plugins 开放格式 | 根目录 `plugin.json` | 可移植核心包含 Skills 与 MCP，产品扩展另行定义 |
+| Agent Plugins 开放格式 1.1.0 | 根目录 `plugin.json`、`skills/`、`mcp.json`、`hooks.json` | 标准化可移植组件位置与格式，客户端支持范围仍须分别确认 |
 
-旧版“Cursor 没有独立 Plugin 体系”已不适用。Cursor 官方当前明确同时支持 Agent Plugins 与 Cursor Plugins；两种格式的扩展范围不同。
+旧版“Cursor 没有独立 Plugin 体系”已不适用。Cursor 有自己的插件体系；其官方插件仓库的校验脚本会检查 Cursor、Claude Code 和根目录 `plugin.json` 等 manifest，并要求存在的 manifest 版本一致。仅凭多 manifest 校验还不能推断每种客户端完整支持 Agent Plugins 1.1.0 的全部可移植组件，因此发布跨客户端插件前仍要按当前 runtime 文档实测。
 
-Agent Plugins 官方规范本次显示版本 **1.0.0**。它的核心 manifest 在插件根目录，MCP 文件为 `mcp.json`，与产品专属的 `.mcp.json` 并非可随意互换的拼写。规范中的扩展命名空间用于客户端专属能力，不能把各产品 manifest 全部合并成一个“万能 JSON”。
+Agent Plugins 官方规范当前版本为 **1.1.0**。根目录的 `plugin.json` 用于插件元数据，规范定义的可移植组件是 Skills、MCP servers 和 hooks，分别从 `skills/`、`mcp.json`、`hooks.json` 发现。`mcp.json` 与产品专属的 `.mcp.json` 并非可随意互换的拼写；插件包里的 MCP 配置也不应写入访问令牌等凭据。规范定义了目录和配置格式，不保证每个客户端支持同一版本、每一种 transport 或每个组件。
 
-即使客户端支持开放格式，仍可能有实现差异。例如 Cursor 文档明确说明，MCP 配置中不展开标准的 `${PLUGIN_ROOT}`、`${PLUGIN_DATA}`，当前使用 `${CURSOR_PLUGIN_ROOT}`。迁移时应逐项核对变量和组件，而不是仅改目录名。
+即使客户端支持开放格式，仍可能有实现差异。迁移时应逐项核对规范版本、组件、MCP transport、变量展开方式和权限。例如 Cursor 官方插件仓库允许在同一插件目录提供 Cursor、Claude 与开放格式 manifest，并要求多个 manifest 的版本保持一致；这不等于各产品会以相同方式加载全部组件。不要仅改目录名或 manifest 文件名就把产品插件当成可移植包。
 
 Kiro、Devin/Windsurf 等产品应按各自当前文档选择 Skills、Rules、Workflows、hooks 和 MCP。本次没有用足够完整的插件资料为它们下“永远没有插件”的否定结论。
 
@@ -287,13 +287,16 @@ Kiro、Devin/Windsurf 等产品应按各自当前文档选择 Skills、Rules、W
 ---
 
 
-## 参考资料（2026-11-18 核验）
+## 参考资料（2026-12-27 核验）
 
 - [OpenAI Plugins README](https://github.com/openai/plugins)
 - [Codex plugin CLI 官方实现](https://github.com/openai/codex/blob/main/codex-rs/cli/src/plugin_cmd.rs)
-- [Claude Code Plugins](https://code.claude.com/docs/en/plugins)
+- [Claude Code Plugins overview](https://code.claude.com/docs/en/plugins/overview)
 - [Claude Code Manifest reference](https://code.claude.com/docs/en/plugins/manifest-reference)
 - [Cursor Plugins](https://cursor.com/docs/plugins)
-- [Agent Plugins Specification](https://agent-plugins.org/specification)
+- [Agent Plugins Specification 1.1.0](https://agent-plugins.org/specification)
+- [Agent Plugins 1.1.0 MCP Schema](https://agent-plugins.org/schemas/1.1.0/mcp.schema.json)
+- [Agent Plugins 1.1.0 hooks Schema](https://agent-plugins.org/schemas/1.1.0/hooks.schema.json)
+- [Cursor 官方插件仓库与校验脚本](https://github.com/cursor/plugins)
 
-Codex 文档站本次请求返回 403，相关目录和命令以官方仓库为依据；源码 `main` 的能力可能先于安装版，请用当前版本帮助确认。
+Codex 文档站本次抓取仍返回 403。Codex 章节以 OpenAI 官方插件仓库、官方 CLI 仓库和本机 `codex-cli 0.177.4` 帮助信息交叉核对，GitHub `main` 可能领先于其他发行版。Claude Code 命令随版本变化，执行前先运行本机的 `claude plugin --help`。

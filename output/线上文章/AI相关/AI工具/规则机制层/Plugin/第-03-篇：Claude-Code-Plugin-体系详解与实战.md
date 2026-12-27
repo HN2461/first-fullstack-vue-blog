@@ -1,7 +1,7 @@
 ---
 title: "第 03 篇：Claude Code Plugin 体系详解与实战"
 slug: "ai-plugin-claudecode-claudecodeplugin-ed613976"
-summary: "依据 2026-11-18 Claude Code 官方文档，更新插件目录、可选 manifest、命名空间、校验与本地开发、scope、marketplace 和云端加载边界。"
+summary: "按 2026-12-27 Claude Code 官方文档和 CLI 2.1.346 复核插件目录、marketplace、scope、热重载、管理策略与云端同步边界。"
 category: "Plugin"
 categoryPath:
   - "AI相关"
@@ -28,7 +28,7 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 03 篇：Claude Code Plugin 体系详解与实战
 
-> 核验日期：2026-11-18。本文依据 Claude Code 当前插件安装、manifest、CLI 与 Skills 文档；版本相关参数以本机 `claude plugin --help` 为准。
+> 核验日期：2026-12-27。本文复核 Claude Code 插件安装、manifest、CLI 与加载文档；本机 `claude --version` 为 2.1.346。发布较快，执行命令前应以实际安装版本的 `claude plugin --help` 为准。
 
 [[toc]]
 
@@ -79,7 +79,9 @@ frontend-dev-toolkit/
 
 这个示例没有强行声明默认组件路径。确实需要自定义路径时，按 manifest reference 指定 `./` 开头、位于插件根目录内且真实存在的路径。
 
-当前字段还包含 `userConfig`、`dependencies` 等能力，部分新字段有最低版本条件。不要把最新示例中的字段全部复制给旧客户端。`version` 可选，但省略与填写时的缓存/更新行为不同；发布新代码时应同步维护版本，不能默认推送 Git 后每台机器都立即刷新。
+当前字段还包含 `userConfig`、`dependencies` 等能力，部分字段有最低版本条件。不要把新字段全部复制给旧客户端。`version` 可选，但省略与填写时的缓存/更新行为不同；发布新代码时应同步维护版本，不能默认推送 Git 后每台机器都立即刷新。
+
+Claude Code 2.1.346 还提供 `claude plugin init <name>`（也有 `new` 别名）来生成放在 `~/.claude/skills/<name>/` 的技能插件。该入口适合快速创建本机技能包；项目内或团队发布的多组件插件仍应按插件目录和 marketplace 流程维护。它也不是 `claude plugin install` 的别名。
 
 ## 四、先本地加载与校验
 
@@ -108,7 +110,7 @@ claude --plugin-dir ./frontend-dev-toolkit --plugin-dir ./review-tools
 
 ## 五、marketplace：来源和名称要分清
 
-官方安装文档使用的主要市场是 `anthropics/claude-plugins-official` 仓库，登记名称为 `claude-plugins-official`。在全新机器的脚本中，先添加来源再安装：
+交互式 Claude Code 通常会在首次启动时添加 Anthropic 官方 marketplace，除非管理策略阻止。CLI 当前预置名称为 `claude-plugins-official`。如果当前环境没有该来源，或要添加其他 marketplace，可以先显式添加再安装：
 
 ```bash
 claude plugin marketplace add anthropics/claude-plugins-official
@@ -162,7 +164,7 @@ claude plugin install formatter@team-tools --scope project
 | `claude plugin marketplace update <marketplace>` | 刷新 marketplace |
 | `claude plugin validate ./plugin-directory` | 校验插件结构 |
 
-操作具体 scope 时可显式传 `--scope`。`managed` 仅在部分管理动作（如当前 `update`）支持，不能把所有命令的 scope 参数视为完全相同。
+安装时可通过 `--scope user|project|local` 指定范围。`managed` 是组织管理策略范围，不是用户安装时可选择的 scope。CLI 命令的可用选项并不完全一致，应按各子命令帮助信息操作。更新、启用或禁用插件后，当前运行会话可以运行 `/reload-plugins` 重新加载；必要时再开新会话。
 
 排查顺序：来源能否访问 → 插件是否已下载 → 当前 scope 是否启用 → manifest/路径是否正确 → 依赖与 MCP 授权是否齐全 → 本会话是否已加载更新。修改后按客户端提示重载或开启新会话，不将“磁盘有文件”当成“本会话已生效”。
 
@@ -172,7 +174,7 @@ claude plugin install formatter@team-tools --scope project
 
 `userConfig` 可声明需要向用户收集的配置；敏感项使用文档支持的 sensitive 语义，避免把 token 写入共享仓库。不要假设每种组件都能读取所有配置变量，按 manifest reference 的支持表逐项确认。
 
-本地安装的插件不会自动成为云会话插件。当前官方文档明确：云会话不加载用户本机已安装插件，也不因为仓库 `.claude/settings.json` 启用了插件就自动加载。账号同步与组织管理分发属于另一条流程，使用桌面、终端或云端时应分别验证。
+本机的 `user`、`project` 或 `local` 安装状态不会直接搬进 claude.ai 的云会话；Claude Code 官方文档说明云会话不读取本机插件设置，仓库里的 `enabledPlugins` 也不会替云会话安装插件。另有账号同步和组织管理分发流程，可将符合条件的插件提供给 claude.ai、Cowork 和 Claude Code；这些产品对插件组件的支持不同。使用桌面、终端或云端时，应确认插件来源、同步设置和该产品支持的组件，不能从本机列表推断云端状态。
 
 ## 九、三个实际工作流
 
@@ -190,9 +192,11 @@ Skill 读取 diff 和 `references/checklist.md`，审查 agent 检查复杂边�
 
 ## 参考资料
 
-- [Claude Code Plugins](https://code.claude.com/docs/en/plugins)
+- [Claude Code Plugins overview](https://code.claude.com/docs/en/plugins/overview)
 - [安装与管理插件](https://code.claude.com/docs/en/plugins/install)
 - [Plugin manifest reference](https://code.claude.com/docs/en/plugins/manifest-reference)
 - [Plugin CLI reference](https://code.claude.com/docs/en/plugins/cli-reference)
+- [Plugin loading reference](https://code.claude.com/docs/en/plugins/loading)
 - [Claude Code Skills](https://code.claude.com/docs/en/skills)
+- [Claude.ai 与 Cowork 的 plugins 平台支持](https://claude.com/docs/plugins/platform-support)
 - [Anthropic 官方 marketplace](https://github.com/anthropics/claude-plugins-official)

@@ -1,7 +1,7 @@
 ---
 title: "第 01 篇：Agent Skills 开放标准与各工具兼容性全解"
 slug: "ai-skill-agentskills-8ff13a14"
-summary: "依据 2026-11-18 官方规范与公开实现，说明 Agent Skills 标准字段、渐进披露、Codex/Claude Code/Cursor/Kiro 的技能路径、触发方式和本地云端差异。"
+summary: "按 2026-12-27 官方规范与产品文档核对 Agent Skills 字段、渐进披露和 Codex、Claude Code、Cursor、Kiro、Gemini CLI、GitHub Copilot 的目录与适用边界。"
 category: "Skill"
 categoryPath:
   - "AI相关"
@@ -28,7 +28,7 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 01 篇：Agent Skills 开放标准与各工具兼容性全解
 
-> 核验日期：2026-11-18。本文区分 Agent Skills 文件格式、产品扩展和本地/云端加载范围；引用当前官方文档与 OpenAI 公开源码，不把某台机器的缓存目录当成跨工具标准。
+> 核验日期：2026-12-27。本文区分 Agent Skills 文件格式、产品扩展和本地/云端加载范围。产品目录和能力会随版本变化，路径表按官方文档或公开实现核对，不把缓存目录当成跨工具标准。
 
 [[toc]]
 
@@ -97,12 +97,14 @@ Claude Code 的 `context`、`agent`、`hooks`、`user-invocable`，Cursor 的 `p
 
 | 工具 | 项目级位置 | 用户级位置/分发方式 | 需要额外核对的差异 |
 | --- | --- | --- | --- |
-| Codex | `.agents/skills/<name>/SKILL.md`；也可随插件分发 | `~/.agents/skills/`；旧 `$CODEX_HOME/skills` 保留兼容 | 当前公开源码将旧用户目录标为 deprecated；安装版与托管环境可能采用额外来源 |
+| Codex | 仓库内 `.agents/skills/<name>/SKILL.md` | `~/.agents/skills/<name>/SKILL.md`；旧 `$CODEX_HOME/skills` 保留兼容 | 公开实现按项目和用户配置层发现技能，插件也可分发；目录支持以当前版本为准 |
 | Claude Code | `.claude/skills/<name>/SKILL.md` | `~/.claude/skills/`、插件、账号同步技能 | 本地、Cowork、云会话的加载范围不同 |
 | Cursor | `.agents/skills/`、`.cursor/skills/` | `~/.agents/skills/`、`~/.cursor/skills/`、插件 | 兼容读取 `.claude/skills`、`.codex/skills`；个人云端同步另有条件 |
-| Kiro | `.kiro/skills/` | `~/.kiro/skills/` | 自定义 agent 要显式登记；本地全局技能不等于云端可用 |
+| Kiro | `.kiro/skills/`；Kiro CLI 3.7.1 起也发现 `.agents/skills/` | `~/.kiro/skills/`；Kiro CLI 3.7.1 起也发现 `~/.agents/skills/` | 项目和全局同名技能有优先级；自定义 agent 仍需检查资源声明 |
+| Gemini CLI | `.gemini/skills/` 或 `.agents/skills/` | `~/.gemini/skills/` 或 `~/.agents/skills/` | 工作区技能受信任状态影响，需在目标 CLI 中检查实际发现和版本 |
+| GitHub Copilot | `.github/skills/`、`.claude/skills/` 或 `.agents/skills/` | `~/.copilot/skills/` 或 `~/.agents/skills/` | 云端 sandbox 的个人技能需按官方指引放入 dotfiles；GitHub Actions 会话另有边界 |
 
-这是本次核验的支持矩阵，不表示所有工具都实现了同样的命令、优先级或权限控制。
+这是本次核验的目录参考，不表示各产品在所有编辑器、CLI、云会话中都支持相同字段、触发方式或权限行为。Kiro 的 `.agents/skills` 支持有 CLI 版本门槛；GitHub Copilot 的 cloud sandbox 还涉及 dotfiles 配置。
 
 ### 5.1 Codex：区分技能源、插件与旧目录
 
@@ -128,7 +130,7 @@ Cursor 已有独立插件体系，可打包 skills、rules、agents、commands�
 
 ### 5.4 Kiro：默认 agent 与自定义 agent 分开配置
 
-默认 agent 会发现工作区和全局技能。自定义 agent 需在 `resources` 中登记：
+Kiro 默认 agent 会发现工作区和全局技能。自定义 agent 需在 `resources` 中登记：
 
 ```json
 {
@@ -141,6 +143,12 @@ Cursor 已有独立插件体系，可打包 skills、rules、agents、commands�
 ```
 
 同名技能中工作区优先于全局。通过 `/skill-name` 后追加文本可以传入上下文；`$ARGUMENTS`、`${N}` 等占位替换当前是 CLI 专属能力，不能直接承诺 IDE 与 Web 一致。
+
+### 5.5 Gemini CLI 与 GitHub Copilot
+
+Gemini CLI 当前支持 Agent Skills。官方列出的来源包含内置、扩展、用户与工作区技能；用户和工作区可使用各自的 `.gemini/skills/` 目录，也接受 `.agents/skills/` 别名。项目技能受工作区信任状态影响。用目标 CLI 的 `/skills list` 检查发现结果，再对明确调用、自动匹配和不相关任务做小样例验证。
+
+GitHub Copilot 在仓库中支持 `.github/skills/`、`.claude/skills/` 和 `.agents/skills/`，个人目录支持 `~/.copilot/skills/` 与 `~/.agents/skills/`。个人技能要进入云端 sandbox 时，官方要求把它们纳入 dotfiles 仓库中的 `.copilot/skills/`；这项说明不适用于 GitHub Actions 会话。目录被支持也不代表每个 Copilot 入口的触发或网络权限完全相同。
 
 ## 六、如何验证可移植性
 
@@ -161,7 +169,7 @@ Cursor 已有独立插件体系，可打包 skills、rules、agents、commands�
 
 ## 参考资料
 
-以下资料于 2026-11-18 核验。OpenAI 文档站本次请求返回 403，Codex 目录与 CLI 判断使用官方公开仓库；`main` 源码能力与已安装版本可能存在时间差。
+以下资料于 2026-12-27 核验。OpenAI Codex 文档站在本次自动读取中返回 403，因此目录信息引用 OpenAI 官方公开仓库实现，并可能领先于用户安装版本。Kiro 的共享目录版本门槛以 Kiro 官方文档为准。
 
 - [Agent Skills Specification](https://agentskills.io/specification)
 - [Codex 技能根目录公开实现](https://github.com/openai/codex/blob/main/codex-rs/ext/skills/src/host_roots.rs)
@@ -171,3 +179,5 @@ Cursor 已有独立插件体系，可打包 skills、rules、agents、commands�
 - [Cursor Skills](https://cursor.com/docs/skills)
 - [Cursor Plugins](https://cursor.com/docs/plugins)
 - [Kiro Agent Skills](https://kiro.dev/docs/skills/)
+- [Gemini CLI Skills](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/skills.md)
+- [GitHub Copilot Agent Skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills)

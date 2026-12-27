@@ -26,7 +26,9 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 07 篇：谷歌 MCP 配置手册（Windows，Chrome DevTools MCP 复刻）
 
-复核日期：2026-11-18。这里的“谷歌 MCP”专指 Google Chrome DevTools 团队维护的 `chrome-devtools-mcp`，不是 Google 全部服务的统一入口。
+复核日期：2026-12-27。复查 Chrome DevTools MCP 与 Codex 接入资料。这里的“谷歌 MCP”专指 Google Chrome DevTools 团队维护的 `chrome-devtools-mcp`，不是 Google 全部服务的统一入口。
+
+截至复核日，官方最新发布为 `chrome-devtools-mcp v1.17.0`，要求 Node.js `^20.19.0`、`^22.12.0` 或 `>=23`。近期新增的性能自定义轨道分析和窗口录制需要相应版本；本文命令使用 `@latest` 便于首次尝试。需要稳定复刻时，可把服务命令固定为 `chrome-devtools-mcp@1.17.0`，升级时再一并核对客户端插件和 Skills。
 
 本文配置依据 Chrome DevTools 官方 README、客户端配置指南与 Codex 当前配置 schema。只添加 MCP 服务配置；登录方式、模型提供商和项目权限沿用你自己的设置。
 
@@ -169,6 +171,7 @@ npx -y chrome-devtools-mcp@latest --help
 ## 10. 官方来源
 
 - [Chrome DevTools README](https://github.com/ChromeDevTools/chrome-devtools-mcp)
+- [Chrome DevTools 更新日志](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/CHANGELOG.md)
 - [客户端配置与 Windows/Codex 示例](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/client-configurations.md)
 - [参数与配置指南](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/configuration.md)
 - [已有浏览器与高级连接方式](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/advanced-usage.md)

@@ -1,7 +1,7 @@
 ---
 title: "第 04 篇：Cursor Rules、Devin-Windsurf Rules、Kiro Steering 实战"
 slug: "ai-rules-cursor-windsurf-kiro-cursor-windsurf-kiro-e5498e74"
-summary: "按 2026-11-18 官方文档更新 Cursor MDC、逗号分隔 globs 与嵌套 AGENTS，说明 Devin 和旧 Windsurf 的规则兼容，以及 Kiro Steering 四种模式、CLI V3 差异与文件引用。"
+summary: "按 2026-12-27 官方文档更新 Cursor MDC、逗号分隔 globs 与嵌套 AGENTS，说明 Devin 对旧 Windsurf 和 Cursor 规则的兼容，以及 Kiro Steering 四种模式、CLI V3 差异和各端支持范围。"
 category: "Rules"
 categoryPath:
   - "AI相关"
@@ -26,7 +26,7 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 04 篇：Cursor Rules、Devin-Windsurf Rules、Kiro Steering 实战
 
-> 核验日期：2026-11-18。本文按当前 Cursor、Devin Local / CLI、Kiro 官方资料整理。Devin 新版本与旧 Windsurf 客户端、Kiro CLI 不同引擎的行为分别说明。
+> 核验日期：2026-12-27。本文按当天读取的 Cursor、Devin Local / CLI、Kiro 官方资料整理。Devin 当前兼容旧 Windsurf 和 Cursor 项目规则；Kiro 的不同产品面与 CLI 引擎有不同支持范围。
 
 [[toc]]
 
@@ -112,6 +112,9 @@ project/
 │   ├── global_rules.md
 │   └── rules/
 │       └── testing.md
+├── .cursor/
+│   └── rules/
+│       └── testing.mdc
 └── .windsurf/
     └── rules/
         └── legacy-testing.md
@@ -122,6 +125,7 @@ project/
 - `AGENTS.md`、`AGENTS.local.md`、`AGENT.md` 等可作为 always-on 指导。
 - 根目录指导在启动时读，子目录指导在访问相关目录时按需发现。
 - `.devin/rules/*.md` 是当前推荐位置；旧 `.windsurf/rules/*.md` 默认也导入。
+- Devin CLI 也能直接读取 `.cursor/rules/*.md` 和 `.cursor/rules/*.mdc`；迁移前应检查规则在两种宿主中的触发方式是否等价。
 - 两种 rules 目录可以同时加载，因此复制迁移后应检查是否重复。
 - 两种 `global_rules.md` 同时存在时，仅加载 `.devin/global_rules.md`。
 
@@ -148,6 +152,8 @@ globs: "**/*.test.ts"
 | `manual` | 用户显式调用 |
 
 CLI 更完整的参考还列出兼容项，例如 `agent`。新规则优先采用当前文档清晰说明的模式，不把旧版本限制直接套到新客户端。
+
+Devin CLI 官方文档还列出 Cursor 的 `.cursor/rules/*.md`、`.cursor/rules/*.mdc` 作为可读取来源。这个兼容入口方便团队渐进迁移，但不代表 Cursor 的界面配置、激活细节和所有功能都在 Devin 中完全一致。
 
 ### 2.4 用户与个人项目配置
 
@@ -177,6 +183,15 @@ Windows: %APPDATA%\devin\AGENTS.md
 三份基础文件分别描述产品目标、技术栈和项目结构，默认作为项目基础上下文。全局 Steering 放在 `~/.kiro/steering/`，适合个人或团队统一分发的指导。
 
 当前文档明确，工作区 Steering 与全局冲突时，工作区指导优先。通过 MDM、组织策略或统一仓库分发到用户目录，是团队部署方式；不要把它与不能覆盖的管理员强制策略混为一谈。
+
+Kiro 官方目前把工作区与全局 Steering 的支持按产品面区分：
+
+| 产品面 | 工作区 `.kiro/steering/` | 本机全局 `~/.kiro/steering/` |
+| --- | --- | --- |
+| Kiro IDE、CLI | 支持 | 支持 |
+| Kiro Web、Mobile | 支持 | 不直接读取本机目录 |
+
+Web 端要在云会话复用个人 Steering，需要通过 Configuration Sync 上传配置。移动端只列出工作区 Steering。不要因为 IDE / CLI 能读本机全局目录，就假定云端和移动端也有相同文件系统。
 
 ### 3.2 inclusion 配置
 
@@ -242,6 +257,8 @@ description: 创建或调整 API 端点时使用的接口设计约定。
 }
 ```
 
+Kiro IDE 与 VS Code 扩展会在单个自建 always-included 文件超过 40,000 字符，或总量超过 100,000 字符时警告；CLI V3 会在上下文显示中提示。阈值针对作者创建的常驻指导，官方说明来自插件、MCP 和组织的 Steering 不计入此提示。
+
 ### 3.4 AGENTS 与文件引用
 
 Kiro 支持工作区根、子目录及全局 Steering 位置的 AGENTS.md。**AGENTS 不支持 inclusion 模式，作为始终包含的指导**；不能因为文件放在子目录，就假设它采用 Codex 的完全相同作用域和覆盖算法。
@@ -282,3 +299,5 @@ IDE 和 CLI V3 还支持行号、行范围和一层目录清单：
 - [Kiro Steering](https://kiro.dev/docs/steering/)
 
 本次核验修正了 Cursor 的 `.md` 处理、globs 字符串与引用内联误解，并把 Devin 旧规则兼容和 Kiro CLI 引擎差异直接整合进正文。
+
+Kiro Steering 页于 2026-12-21 更新，已把 Web、Mobile、CLI V3 和自建常驻规则体积提示纳入产品面说明。本次按该页复核。

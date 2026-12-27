@@ -1,7 +1,7 @@
 ---
 title: "第 04 篇：Agent Skills 团队协作与社区资源"
 slug: "ai-skill-agentskills-4a94dc23"
-summary: "按 2026-11-18 更新团队技能目录、Codex/Cursor 插件分发、Claude 项目安装与云端边界，保留团队协作策略并补充版本、来源和回归验收。"
+summary: "按 2026-12-27 官方资料更新团队技能目录、Gemini CLI 与 GitHub Copilot 支持、Codex/Cursor 插件分发，以及 Claude 项目安装和云端边界。"
 category: "Skill"
 categoryPath:
   - "AI相关"
@@ -29,14 +29,14 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 04 篇：Agent Skills 团队协作与社区资源
 
-> 核验日期：2026-11-18。重点更新团队目录、插件分发、项目安装和本地/云端验收差异。
+> 核验日期：2026-12-27。本文核对了 Agent Skills 目录和多种客户端的分发、项目安装及本地与云端验收差异。产品入口和版本不同，团队应针对实际使用的编辑器、CLI 或云会话分别验证。
 
 
 ## 一、团队协作先别急着问“放哪”，先问“用什么载体”
 
 很多团队共享失败，不是因为 skill 写得不好，而是因为一开始就选错了载体。
 
-到 2026-11-18 这次复核为止，更实用的划分是：
+按 2026-12-27 的官方资料，更实用的划分是：
 
 | 目标 | 更推荐的载体 |
 | ---- | ------------ |
@@ -45,7 +45,9 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 | Cursor 的任务流程包 | Cursor skills |
 | Cursor 的项目长期规范 | `.cursor/rules` 或根目录 `AGENTS.md` |
 | Claude Code 的任务流程包 | Claude skills |
-| Claude Code 的快捷工作流 | `.claude/commands/` |
+| GitHub Copilot 的任务流程包 | `.github/skills/` 或受支持的共享目录 |
+| Gemini CLI 的任务流程包 | `.gemini/skills/` 或 `.agents/skills/` |
+| Claude Code 的快捷工作流 | Skill 的 `/name` 入口；旧 `.claude/commands/` 仍可维护 |
 | 长期始终生效的团队背景知识 | `AGENTS.md` / `CLAUDE.md` / rules / memory |
 
 一句话总结：
@@ -95,6 +97,8 @@ Kiro 当前官方文档明确写了两层：
 - global：`~/.kiro/skills/`
 
 并且同名时 workspace 优先。
+
+Kiro CLI 3.7.1 及更高版本还发现项目 `.agents/skills/` 与用户 `~/.agents/skills/`。同一作用域的同名技能中，`.kiro/skills/` 优先于 `.agents/skills/`。这一兼容路径有 CLI 版本范围，团队用 IDE 时仍应按 IDE 文档核对。
 
 ## 3.2 团队最推荐的方式
 
@@ -211,11 +215,23 @@ claude plugin install <plugin>@<marketplace> --scope project
 
 ---
 
-## 六、社区资源现在应该怎么筛
+## 六、Gemini CLI 与 GitHub Copilot 团队共享
+
+### 6.1 Gemini CLI
+
+Gemini CLI 支持内置、扩展、用户和工作区技能。项目技能可以放在 `.gemini/skills/`，也可采用 `.agents/skills/`；用户级目录分别是 `~/.gemini/skills/` 和 `~/.agents/skills/`。工作区技能只有在仓库受信任后才会加载，团队 clone 新仓库时应先按组织流程完成信任，再通过 CLI 的 `/skills list` 查看实际发现结果。
+
+### 6.2 GitHub Copilot
+
+Copilot 支持仓库中的 `.github/skills/`、`.claude/skills/` 和 `.agents/skills/`，个人目录使用 `~/.copilot/skills/` 或 `~/.agents/skills/`。如果要在云端 sandbox 会话使用个人技能，GitHub 官方要求将技能纳入 dotfiles 仓库的 `.copilot/skills/`。此做法不适用于 GitHub Actions 会话，不能把本机目录验收结果当成云端验收。
+
+团队需要按 Copilot 的实际入口验证发现、触发和脚本所需凭据。不要只因技能文件存在于受支持目录，就假设所有 Copilot 产品和工作流入口都加载它。
+
+## 七、社区资源现在应该怎么筛
 
 这次复核后，我更建议把资源分成两类：
 
-## 6.1 第一优先级：官方或直接产品方资源
+## 7.1 第一优先级：官方或直接产品方资源
 
 - [OpenAI Plugins 仓库](https://github.com/openai/plugins)
 - [Kiro Agent Skills 文档](https://kiro.dev/docs/skills/)
@@ -223,13 +239,15 @@ claude plugin install <plugin>@<marketplace> --scope project
 - [Cursor Rules 文档](https://cursor.com/docs/rules)
 - [Cursor Skills 文档](https://cursor.com/docs/skills)
 - [Claude Code Skills 文档](https://code.claude.com/docs/en/skills)
+- [Gemini CLI Skills 文档](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/skills.md)
+- [GitHub Copilot Agent Skills 文档](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills)
 
 这些资源的价值在于：
 
 - 至少能确认“官方当前把什么当主路径”
 - 不会把社区层的玩法误写成产品唯一真相
 
-## 6.2 第二优先级：GitHub 上的具体 skill 仓库
+## 7.2 第二优先级：GitHub 上的具体 skill 仓库
 
 如果你要找可直接借鉴的 skill，实现上比“社区市场首页”更靠谱的通常是：
 
@@ -244,7 +262,7 @@ claude plugin install <plugin>@<marketplace> --scope project
 
 ---
 
-## 七、导入社区 skill 前的检查清单
+## 八、导入社区 skill 前的检查清单
 
 无论是给 Codex、Kiro 还是别的工具导入，至少先看这 7 件事：
 
@@ -260,7 +278,7 @@ claude plugin install <plugin>@<marketplace> --scope project
 
 ---
 
-## 八、团队里怎么分层最省心
+## 九、团队里怎么分层最省心
 
 这是我更推荐的一套分法：
 
@@ -309,7 +327,7 @@ claude plugin install <plugin>@<marketplace> --scope project
 
 ---
 
-## 九、总结
+## 十、总结
 
 这次复核后，团队协作最稳的思路不是“所有工具都去共享同一种 skill 仓库”，而是：
 
@@ -330,7 +348,7 @@ claude plugin install <plugin>@<marketplace> --scope project
 
 保留一组稳定样例：明确调用、自然触发、误触发反例、缺少凭据、脚本失败和权限不足。更新描述或参考文档后重跑受影响样例，确认没有引入无关触发和外部副作用。用于质量保证的 hooks 与 CI 应按工具真实机制配置，不能只在 Skill 中写“必须成功”就认为形成了强制校验。
 
-## 参考资料（2026-11-18 核验）
+## 参考资料（2026-12-27 核验）
 
 - [Agent Skills Specification](https://agentskills.io/specification)
 - [Codex 技能根目录公开实现](https://github.com/openai/codex/blob/main/codex-rs/ext/skills/src/host_roots.rs)
@@ -341,3 +359,5 @@ claude plugin install <plugin>@<marketplace> --scope project
 - [Cursor Skills](https://cursor.com/docs/skills)
 - [Cursor Plugins](https://cursor.com/docs/plugins)
 - [Kiro Agent Skills](https://kiro.dev/docs/skills/)
+- [Gemini CLI Skills](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/skills.md)
+- [GitHub Copilot Agent Skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills)

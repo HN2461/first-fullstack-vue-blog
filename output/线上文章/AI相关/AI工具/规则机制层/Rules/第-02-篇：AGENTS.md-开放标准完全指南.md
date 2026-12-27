@@ -1,7 +1,7 @@
 ---
 title: "第 02 篇：AGENTS.md 开放标准完全指南"
 slug: "ai-rules-agents-agents-md-908e49bb"
-summary: "按 2026-11-18 官方资料梳理 AGENTS.md 的共享格式与各宿主差异，详解 Codex 目录发现、override、回退文件名、字节预算和权限边界，并提供三套项目模板。"
+summary: "按 2026-12-27 官方资料梳理 AGENTS.md 的共享格式与各宿主差异，详解 Codex 目录发现、override、回退文件名、字节预算和权限边界，并补充 Antigravity 迁移差异与三套项目模板。"
 category: "Rules"
 categoryPath:
   - "AI相关"
@@ -26,7 +26,7 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 02 篇：AGENTS.md 开放标准完全指南
 
-> 核验日期：2026-11-18。开放格式与客户端实现分开说明；Codex 的发现规则同时核对了官方仓库当前实现，不把某个工具的行为推广为跨工具标准。
+> 核验日期：2026-12-27。开放格式与客户端实现分开说明；Codex 的发现规则同时核对了官方仓库当前实现，不把某个工具的行为推广为跨工具标准。
 
 [[toc]]
 
@@ -151,9 +151,12 @@ project_doc_max_bytes = 65536
 | Devin Local / CLI | 根目录启动加载，子目录按访问发现；支持个人 AGENTS.local | 旧 Windsurf 客户端已经支持所有 Devin 新格式 |
 | Kiro | 工作区根、子目录与全局 Steering 位置可发现；AGENTS 始终包含 | AGENTS 支持 `inclusion: fileMatch`，或必然采用最近目录覆盖 |
 | Gemini CLI | 可通过 `context.fileName` 加入 AGENTS | 默认文件名就已经变成 AGENTS |
+| Antigravity | 支持 `AGENTS.md`，也支持 `GEMINI.md` 与 `.agents/rules/` | 把 Gemini CLI 的子目录 JIT 和文件加载规则原样套用 |
 | GitHub Copilot | 支持取决于使用面；相关 Agent 文档说明最近 AGENTS 优先 | 所有 Copilot 面板都读取所有 Agent 文件 |
 
 Claude 的旧版本仍可用相邻 `CLAUDE.md` 中的 `@AGENTS.md` 导入；这是 Claude 的导入语法，不是 AGENTS.md 标准本身。
+
+Google 当前还维护 Antigravity 的独立规则文档。Antigravity 将工作区及仓库根之前的 `AGENTS.md` / `GEMINI.md` 与 `.agents/rules/*.md` 作为规则来源；其官方说明不从工作区下方子目录继续发现规则。`.agents/rules/` 文件按 `trigger` 激活。2026-06-18 的官网公告说免费层和 Google One 用户由 Antigravity CLI 替代，具体迁移和支持范围应以[官方迁移说明](https://antigravity.google/docs/cli/gcli-migration)为准。
 
 ## 六、三套可改造的项目模板
 
@@ -243,6 +246,8 @@ project/
 - [Devin CLI：Rules & AGENTS.md](https://docs.devin.ai/cli/extensibility/rules)
 - [Kiro：Steering](https://kiro.dev/docs/steering/)
 - [Gemini CLI：GEMINI.md](https://geminicli.com/docs/cli/gemini-md/)
+- [Antigravity：Rules](https://antigravity.google/docs/rules)
+- [Antigravity：从 Gemini CLI 迁移](https://antigravity.google/docs/cli/gcli-migration)
 - [GitHub：指令支持矩阵](https://docs.github.com/en/copilot/reference/custom-instructions-support)
 
 本次 OpenAI 开发者站点的目标页面返回 403，因此 Codex 的具体发现行为用官方仓库源码及 Context7 对同仓库的索引交叉核对。主分支实现可能领先本机版本，排障应同时记录 `codex --version`。

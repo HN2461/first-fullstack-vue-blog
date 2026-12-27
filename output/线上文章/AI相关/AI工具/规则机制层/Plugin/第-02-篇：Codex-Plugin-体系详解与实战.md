@@ -1,7 +1,7 @@
 ---
 title: "第 02 篇：Codex Plugin 体系详解与实战"
 slug: "ai-plugin-codex-codexplugin-9b9edb10"
-summary: "依据 2026-11-18 OpenAI 官方插件仓库与 CLI 实现，讲解 Codex manifest、marketplace、plugin add/list/remove、技能包制作和团队安装验证。"
+summary: "依据 2026-12-27 OpenAI 官方插件仓库、CLI 实现和 Codex CLI 0.177.4 帮助信息，讲解 manifest、marketplace、安装命令及团队验证边界。"
 category: "Plugin"
 categoryPath:
   - "AI相关"
@@ -28,7 +28,7 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 02 篇：Codex Plugin 体系详解与实战
 
-> 核验日期：2026-11-18。本次以 OpenAI 官方 `openai/plugins` 示例仓库和 `openai/codex` 的 CLI 实现为依据。文档站请求返回 403；仓库 `main` 的能力需与已安装版本的 `--help` 对照。
+> 核验日期：2026-12-27。本次依据 OpenAI 官方 `openai/plugins` 仓库、`openai/codex` 的 CLI 实现以及本机 Codex CLI 0.177.4 的帮助信息。Codex 文档站抓取返回 403；源码 `main` 可能领先于其他发行版，命令执行前请按实际安装版本核对。
 
 [[toc]]
 
@@ -104,7 +104,7 @@ plugins/team-review/
 
 ## 五、当前 CLI 已包含插件安装、列出和删除
 
-旧版文章仅列 `codex plugin marketplace ...`，现在已不完整。核验的官方 CLI 源码明确包含：
+旧版文章仅列 `codex plugin marketplace ...`，现在已不完整。核验的官方 CLI 源码和本机 0.177.4 帮助信息包含：
 
 ```bash
 codex plugin --help
@@ -121,7 +121,7 @@ codex plugin add <plugin> --marketplace <marketplace>
 codex plugin remove <plugin>@<marketplace>
 ```
 
-尖括号是占位符，执行时替换成真实名称，不要原样输入。`plugin list` 当前也提供 JSON 输出及按 marketplace 筛选；以安装版本的帮助信息确认参数。
+尖括号是占位符，执行时替换成真实名称，不要原样输入。本机 0.177.4 的 `plugin list` 支持 JSON 输出和按 marketplace 筛选，`--available` 可将未安装的 marketplace 插件包括在 JSON 输出中。其他版本先检查对应子命令的 `--help`。
 
 marketplace 管理与插件管理是不同操作：
 

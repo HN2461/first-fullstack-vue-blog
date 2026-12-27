@@ -1,7 +1,7 @@
 ---
 title: "第 03 篇：Agent Skills 高级用法与进阶技巧"
 slug: "ai-skill-agentskills-b37a5530"
-summary: "更新渐进披露、实验性 allowed-tools、Claude 调用控制与 fork、Cursor paths、Codex 当前目录，并给出触发质量与脚本执行的验证方法。"
+summary: "按 2026-12-27 文档复核渐进披露、allowed-tools、Claude 参数与 fork、Cursor paths、Codex 目录及 Gemini CLI 和 Copilot 技能发现。"
 category: "Skill"
 categoryPath:
   - "AI相关"
@@ -28,7 +28,7 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 03 篇：Agent Skills 高级用法与进阶技巧
 
-> 核验日期：2026-11-18。高级能力分别依据开放规范、Claude Code、Cursor、Kiro 文档和 Codex 公开实现说明，不推定所有客户端一致支持。
+> 核验日期：2026-12-27。高级能力分别依据开放规范、Claude Code、Cursor、Kiro、Gemini CLI 和 GitHub Copilot 文档，以及 Codex 公开实现说明。不推定所有客户端一致支持。
 
 
 > 这一篇不再追求“功能列表越多越好”，而是优先回答一个更重要的问题：**哪些写法今天还稳，哪些写法已经明显带版本风险。**
@@ -208,6 +208,8 @@ Kiro 当前最实用的进阶点，不是“神秘隐藏字段”，而是：
 - 默认 agent：会自动发现 `.kiro/skills/` 和 `~/.kiro/skills/`
 - 自定义 agent：不会自动加载 skills，需要在 `resources` 里声明
 
+Kiro CLI 3.7.1 及更高版本还会发现项目和用户的 `.agents/skills/`。同一作用域同时存在 `.kiro/skills/` 与 `.agents/skills/` 同名技能时，Kiro 原生目录优先。不要把这条 CLI 版本范围概括成所有 Kiro 产品入口都相同。
+
 ### 6.2 这意味着什么
 
 如果你发现：
@@ -228,7 +230,8 @@ Kiro 当前最实用的进阶点，不是“神秘隐藏字段”，而是：
 Claude Code 当前官方 skills / slash commands 文档明确展示了：
 
 - `$ARGUMENTS`
-- `$0`、`$1`、`$2`（索引从 0 开始）
+- `$ARGUMENTS[N]` 和 `$0`、`$1` 等从 0 开始的简写
+- `arguments` frontmatter 声明的命名参数，例如 `$issue`、`$branch`
 
 例如：
 
@@ -236,7 +239,7 @@ Claude Code 当前官方 skills / slash commands 文档明确展示了：
 Review PR #$0 with priority $1 and proposed reviewer $2. Report findings only.
 ```
 
-例如 `/review-pr 42 high alice` 中，`$0` 为 `42`，`$1` 为 `high`，`$2` 为 `alice`。正文若要真实修改 PR 指派，必须另有相应工具与授权；上例仅生成审查结果。
+例如 `/review-pr 42 high alice` 中，`$0` 为 `42`，`$1` 为 `high`，`$2` 为 `alice`。如果前置声明 `arguments: [issue, priority, reviewer]`，也可以用 `$issue`、`$priority`、`$reviewer` 表达相同位置。正文若要真实修改 PR 指派，必须另有相应工具与授权；上例仅生成审查结果。
 
 ### 7.2 命令注入
 
@@ -299,6 +302,8 @@ paths:
 
 `.agents/skills/` 已在当前 Codex 公开实现与 Cursor 官方文档中明确出现，不能再把它写成“未确认的民间目录”。但 Claude Code、Kiro 等工具的原生目录仍需分别设置，不要从两个产品支持推出全部产品支持。
 
+Gemini CLI 与 GitHub Copilot 也明确支持 Agent Skills。Gemini CLI 接受项目和用户的 `.gemini/skills/` 与 `.agents/skills/`，工作区技能必须满足信任要求。Copilot 接受项目 `.github/skills/`、`.claude/skills/` 与 `.agents/skills/`，并接受用户 `~/.copilot/skills/` 或 `~/.agents/skills/`。Copilot 的云端 sandbox 个人技能还需要按官方要求配置 dotfiles；本地目录支持本身不会把技能同步到每种会话。
+
 ---
 
 ## 九、今天仍然推荐的进阶模板
@@ -356,7 +361,7 @@ description: Audit release readiness by checking recent changes, risky areas, te
 
 针对脚本，把参数、工作目录、依赖和写入范围写清；批处理先 dry-run，失败时停止并报告已完成范围。长工具输出优先摘要与定位线索，按需读取详细记录，避免“渐进披露”最后变成一次灌入全部文档。
 
-## 参考资料（2026-11-18 核验）
+## 参考资料（2026-12-27 核验）
 
 - [Agent Skills Specification](https://agentskills.io/specification)
 - [Claude Code Skills：调用控制、fork 与动态上下文](https://code.claude.com/docs/en/skills)
@@ -364,3 +369,5 @@ description: Audit release readiness by checking recent changes, risky areas, te
 - [Kiro Agent Skills](https://kiro.dev/docs/skills/)
 - [Codex 技能根目录公开实现](https://github.com/openai/codex/blob/main/codex-rs/ext/skills/src/host_roots.rs)
 - [OpenAI Plugins](https://github.com/openai/plugins)
+- [Gemini CLI Skills](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/skills.md)
+- [GitHub Copilot Agent Skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills)

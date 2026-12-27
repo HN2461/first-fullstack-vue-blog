@@ -1,7 +1,7 @@
 ---
 title: "第 02 篇：Agent Skills 场景模板与案例库"
 slug: "ai-skill-agentskills-a705fbb5"
-summary: "按 2026-11-18 官方规范更新代码审查、调试、README 与发布准备模板，补充 Codex 当前目录、Claude Skill 直接命令入口及依赖和触发验收。"
+summary: "按 2026-12-27 官方规范更新代码审查、调试、README 与发布模板，说明 Codex、Claude Code、Cursor、Kiro、Gemini CLI、GitHub Copilot 的目录差异和验收办法。"
 category: "Skill"
 categoryPath:
   - "AI相关"
@@ -29,7 +29,7 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 # 第 02 篇：Agent Skills 场景模板与案例库
 
 
-> 核验日期：2026-11-18。本文保留代码审查、调试、README、发布审查等模板，区分可移植流程与客户端专属执行语法。
+> 核验日期：2026-12-27。本文保留代码审查、调试、README、发布审查等模板，区分可移植流程与客户端专属执行语法。示例中的功能名称只是团队模板名，不表示每种客户端都预装了这些技能。
 >
 > 现在更推荐的做法是：
 >
@@ -54,6 +54,8 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 
 - Kiro：直接按 `.kiro/skills/` 收纳
 - Codex：项目优先使用 `.agents/skills/`，用户级使用 `~/.agents/skills/`，也可随插件分发；旧 `$CODEX_HOME/skills` 保留兼容。`agents/openai.yaml` 属于产品适配层
+- Gemini CLI：工作区使用 `.gemini/skills/` 或 `.agents/skills/`，用户级使用 `~/.gemini/skills/` 或 `~/.agents/skills/`；工作区需先受信任
+- GitHub Copilot：项目可使用 `.github/skills/`、`.claude/skills/` 或 `.agents/skills/`；个人可使用 `~/.copilot/skills/` 或 `~/.agents/skills/`
 - Cursor：任务流程优先保留为 skills，长期规范再改写成 `.cursor/rules` 或根目录 `AGENTS.md`
 - Claude Code：优先做成 `.claude/skills/<name>/SKILL.md`，本身就能通过 `/name` 调用；旧 `.claude/commands/*.md` 仅在维护旧流程时保留
 
@@ -400,7 +402,7 @@ description: Review code and configuration for auth mistakes, secret exposure, u
 
 如果你想看**更贴近前端开发**的 skills 清单，而不是继续看抽象模板，可以直接接着看：
 
-- [补充篇：前端开发常用 Skills 清单与落地顺序（2026-11复核）](第-05-篇：前端开发常用-Skills-清单与落地顺序（2026-07复核）.md)
+- [补充篇：前端开发常用 Skills 清单与落地顺序](第-05-篇：前端开发常用-Skills-清单与落地顺序（2026-07复核）.md)
 
 ## 模板落地前的验收
 
@@ -416,7 +418,7 @@ description: Review code and configuration for auth mistakes, secret exposure, u
 
 Front Matter 按开放规范核验：`name` 与目录一致，`description` 非空；`allowed-tools` 属于实验性规范字段，但语法和执行效果由宿主决定。Cursor Skill 新增文件范围使用 `paths`，不要据此改写 Cursor Rules 中的 `globs`。
 
-## 参考资料（2026-11-18 核验）
+## 参考资料（2026-12-27 核验）
 
 - [Agent Skills Specification](https://agentskills.io/specification)
 - [Claude Code Skills：调用控制与动态上下文](https://code.claude.com/docs/en/skills)
@@ -424,3 +426,5 @@ Front Matter 按开放规范核验：`name` 与目录一致，`description` 非�
 - [Kiro Agent Skills](https://kiro.dev/docs/skills/)
 - [Codex 技能目录公开实现](https://github.com/openai/codex/blob/main/codex-rs/ext/skills/src/host_roots.rs)
 - [OpenAI Plugins](https://github.com/openai/plugins)
+- [Gemini CLI Skills](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/skills.md)
+- [GitHub Copilot Agent Skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills)

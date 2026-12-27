@@ -1,7 +1,7 @@
 ---
 title: "第 03 篇：CLAUDE.md 与 Claude Code 记忆系统"
 slug: "ai-rules-claude-claude-md-claudecode-ff6cd587"
-summary: "按 2026-11-18 官方文档更新 Claude Code 的 CLAUDE/AGENTS 默认选择、内置插件配置、路径规则、自动记忆类型与目录信任边界，并说明版本门槛和排障方法。"
+summary: "按 2026-12-27 官方文档更新 Claude Code 的 CLAUDE/AGENTS 默认选择、内置插件配置、路径规则、自动记忆类型与目录信任边界，并说明版本门槛和排障方法。"
 category: "Rules"
 categoryPath:
   - "AI相关"
@@ -26,7 +26,7 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 03 篇：CLAUDE.md 与 Claude Code 记忆系统
 
-> 核验日期：2026-11-18。以下版本门槛来自当前 Claude Code 官方文档；核验日期不等于功能发布日期。旧版本或企业托管环境需同时核对可用设置。
+> 核验日期：2026-12-27。以下版本门槛来自当天读取的 Claude Code 官方文档；核验日期不等于功能发布日期。旧版本或企业托管环境需同时核对可用设置。
 
 [[toc]]
 
@@ -115,7 +115,7 @@ Claude Code 启动时读取工作目录及祖先目录的 CLAUDE 文件，按从
 
 - 支持工作目录及祖先的 `AGENTS.md`、`.claude/AGENTS.md`，也支持子目录按需发现。
 - 不读取 `AGENTS.local.md`、`AGENTS.override.md` 或 `.agents/` 下的规则文件。
-- 禁用对应内置插件、旧版本或升级后的部分首个会话可能无法直接读取。
+- 禁用对应内置插件、旧版本或升级后的部分首个会话可能无法直接读取。v2.1.281 之前，部分 Amazon Bedrock 或关闭遥测的会话也无法读取 AGENTS.md；涉及这些环境时至少核对 v2.1.281 的文档边界。
 - 通过设置直接加载 AGENTS 与通过 CLAUDE 导入，在 `InstructionsLoaded` Hook、额外目录及外部导入审批方面存在差异。
 
 旧版本或确需跨版本兼容时，可保留：
@@ -224,7 +224,7 @@ paths:
 
 也可通过 `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` 关闭。
 
-当前文档允许 `autoMemoryDirectory` 从用户、项目、local、托管或 `--settings` 作用域读取：
+当前文档允许 `autoMemoryDirectory` 从用户、项目、local、policy 或 `--settings` 作用域读取：
 
 ```json
 {

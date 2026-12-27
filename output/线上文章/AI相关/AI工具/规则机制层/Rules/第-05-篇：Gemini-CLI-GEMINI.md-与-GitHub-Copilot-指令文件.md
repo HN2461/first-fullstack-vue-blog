@@ -1,7 +1,7 @@
 ---
 title: "第 05 篇：Gemini CLI GEMINI.md 与 GitHub Copilot 指令文件"
 slug: "ai-rules-gemini-copilot-geminicli-copilot-853f4742"
-summary: "按 2026-11-18 官方资料更新 Gemini CLI 的分层上下文、JIT、文件名与 memory 命令差异；按 GitHub.com、VS Code、Agent 和 code review 区分 Copilot 指令支持与优先级。"
+summary: "按 2026-12-27 官方资料更新 Gemini CLI / Antigravity 的规则路径、迁移边界与上下文发现；按 GitHub.com、IDE、Agent 和 code review 区分 Copilot 指令支持与优先级。"
 category: "Rules"
 categoryPath:
   - "AI相关"
@@ -26,17 +26,25 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 ---
 # 第 05 篇：Gemini CLI GEMINI.md 与 GitHub Copilot 指令文件
 
-> 核验日期：2026-11-18。本文区分产品、客户端和任务入口；官方页面存在命令差异时如实标注，最终以安装版本的帮助信息为准。
+> 核验日期：2026-12-27。Google 官方已公告部分 Gemini CLI 用户迁移到 Antigravity CLI。本文把遗留 Gemini CLI 与 Antigravity 的规则行为分开说明；Copilot 仍按产品、客户端和任务入口区分。官方页面存在命令差异时如实标注，最终以安装版本的帮助信息为准。
 
 [[toc]]
 
-## 一、Gemini CLI 的 GEMINI.md
+## 一、Gemini CLI 的 GEMINI.md 与 Antigravity 规则
+
+### 1.1 先确认当前使用的是哪一个产品
+
+Gemini CLI 的规则文档目前仍可访问，但 Gemini CLI 官网页面提示：自 2026-06-18 起，**免费层和 Google One 用户**改由 Antigravity CLI 提供。公告没有表明所有套餐、地区或已经安装的环境都在同一天停止使用 Gemini CLI，因此这里保留原 CLI 的配置说明作为现有环境参考。
+
+受公告影响的用户应优先查看 [Antigravity 从 Gemini CLI 迁移指南](https://antigravity.google/docs/cli/gcli-migration)。迁移文档说明，GEMINI.md 和 AGENTS.md 工作区规则可继续使用；但 Antigravity 也有独立的规则发现机制，不能将 Gemini CLI 的 JIT 子目录行为当作其加载规则。
+
+### 1.2 旧 Gemini CLI 的 GEMINI.md
 
 GEMINI.md 用于给 Gemini CLI 提供持续的项目上下文。它是 Markdown 文件，可以包含项目背景、代码约定、构建与验证命令，也支持导入其他文件。
 
 规则、MCP 配置、技能安装和执行权限是不同能力。把一条命令写进 GEMINI.md，只是在提供任务指导，不会自动安装工具或授予操作权限。
 
-### 1.1 三层上下文
+#### 三层上下文
 
 | 层级 | 发现位置 | 典型用途 |
 | --- | --- | --- |
@@ -59,7 +67,7 @@ project/
 
 不能仅凭“目录越深”就推导所有冲突一定按某种机械覆盖算法处理。建议根文件写共识，子目录补充局部要求，并用实际加载内容检查冲突。
 
-### 1.2 最小项目示例
+#### 最小项目示例
 
 ```markdown
 # 项目指导
@@ -81,7 +89,7 @@ project/
 
 个人偏好放全局，团队规范放工作区。不要把某个项目的语言风格无条件推广到所有项目。
 
-### 1.3 `/memory` 的当前文档差异
+#### `/memory` 的当前文档差异
 
 本次实际核验发现，Gemini 官方两处页面的命令名称并不完全一致：
 
@@ -100,7 +108,7 @@ project/
 
 当前 Command reference 未列出 `/memory add`，不能继续保证这个旧教程中的子命令可用。需要持久化指导时直接编辑对应 GEMINI.md，再按安装版本提供的方式刷新。
 
-### 1.4 导入与自定义文件名
+#### 导入与自定义文件名
 
 ```markdown
 # 项目指导
@@ -121,6 +129,29 @@ project/
 ```
 
 这意味着把 AGENTS 加入上下文发现，而不是默认文件名已经从 GEMINI 改为 AGENTS。若同一份规范既被自动发现又被另一个文件导入，应检查实际上下文是否重复，选用一种清晰的共享方式。
+
+### 1.3 Antigravity 规则发现和激活
+
+Antigravity CLI 当前规则文档列出三类工作区入口：
+
+| 入口 | 行为 |
+| --- | --- |
+| `AGENTS.md`、`GEMINI.md` | 常驻规则，可不写 frontmatter |
+| `.agents/rules/*.md` | 每个规则文件必须以 YAML frontmatter 声明 `trigger` |
+| 父目录中的对应文件 | 从当前工作区目录向上发现，直到仓库根目录 |
+
+与 Gemini CLI 的 JIT 上下文不同，Antigravity 官方说明不会继续扫描当前工作区目录之下的子目录；即使 Agent 访问了该子目录也一样。规则文件的 `trigger` 可用 `always_on`、`model_decision`、`glob`、`manual`。`manual` 规则依靠 `@` 提及，但 Antigravity CLI 不支持规则提及，因此 CLI 项目不要把必要流程仅写成 `manual` 规则。
+
+```text
+project/
+├── AGENTS.md
+├── GEMINI.md
+└── .agents/
+    └── rules/
+        └── backend.md   # 需要以 trigger frontmatter 开头
+```
+
+Antigravity 的规则格式、目录搜索深度、大小预算和不同产品面的路径见 [官方 Rules 文档](https://antigravity.google/docs/rules)。Antigravity 也支持 `@[标签](路径)` 内联文件内容；普通 `@文件名` 只解析文件路径并提供引用，不内联正文。这与 Gemini CLI 的 `@path/to/file.md` 导入语义不应混写。
 
 ## 二、Copilot 不是一个统一的加载器
 
@@ -151,9 +182,9 @@ Agent 指令文件与 `.github/agents/` 中的 custom agent 定义不是一回�
 | VS Code cloud agent | 支持 | 支持 | AGENTS / CLAUDE / GEMINI |
 | VS Code code review | 支持 | 该矩阵未列为此入口能力 | 该矩阵未列为此入口能力 |
 
-此表不能代替每个版本的 IDE 功能矩阵。对 JetBrains、Visual Studio、Xcode 等客户端，按官方支持矩阵选择对应栏目，不推断它们与 VS Code 一致。
+上表的“GitHub.com”只描述 GitHub.com 功能；VS Code 一行按官方 VS Code 栏。JetBrains、Visual Studio、Eclipse 和 Xcode 有各自独立支持矩阵。例如，VS Code Copilot code review 当前仅列仓库级指令，JetBrains 的 Copilot Chat 列出个人、仓库级与路径级指令，不能再用一个“GitHub.com / VS Code / Agent”混合表推导客户端通用能力。
 
-旧文“VS Code 子目录 AGENTS 永远默认关闭”也不应脱离客户端与 harness 版本固定保留。使用当前 Agent Customizations 界面查看发现情况，再用同一 harness 的新会话验证。
+GitHub.com code review 支持 `REVIEW.md` 作为 Agent instruction 文件；这不能推导成 VS Code 或其他 IDE 的通用文件。官方当前说明，Copilot CLI 也支持仓库级、路径级及 AGENTS/CLAUDE/GEMINI 指令，以及个人指令。逐个产品面查对应行和版本，避免把一个 IDE 的 Agent harness 行为套到另一个。
 
 ## 三、Copilot 实战配置
 
@@ -210,11 +241,9 @@ GitHub 的 Agent 指令说明允许仓库内多个 AGENTS.md，并规定目录�
 
 ## 四、优先级与审查分支
 
-GitHub 当前概念文档明确：**大多数客户端和使用面，包括 Copilot CLI、VS Code 和 Visual Studio，会组合适用指令，但没有统一的一般优先级顺序**。
+GitHub 当前概念文档明确：大多数使用面（包括 Copilot CLI、VS Code 和 Visual Studio）会组合适用指令，但不定义统一优先级。GitHub.com Copilot Chat 单独给出的顺序是个人指导、适用的仓库指导、组织指导；仓库指导内部按路径级、仓库级、Agent 指令排列。
 
-Copilot Chat on GitHub.com 单独给出从高到低的关系：个人指导、适用仓库指导、组织指导；仓库层内部还区分路径、仓库级与 Agent 来源。这是该使用面的说明，不能与支持矩阵分开后推导成所有入口都加载这些文件。
-
-官方还说明，审阅 PR 时从 **head branch，也就是包含变更的分支**读取仓库指令、Agent 指令与 Skills。团队可以在同一个 PR 中测试指导变化，但也需要审阅这些文件本身的修改。
+GitHub Copilot code review 的支持矩阵当前列出仓库级指令、部分环境中的路径级指令，以及在 GitHub.com code review 下的 Agent 文件。审阅 PR 时，GitHub.com 的概念文档说明会从 **head branch，也就是包含变更的分支**读取仓库指令、Agent 指令和 Skills。该分支行为只说明 PR review 读取哪边的内容，不能用来推导其他客户端的指令发现能力。
 
 自定义指令不保证生成结果百分之百合规，强制要求仍应由 CI、仓库保护和权限检查落实。
 
@@ -255,9 +284,12 @@ project/
 
 - [Gemini CLI：GEMINI.md](https://geminicli.com/docs/cli/gemini-md/)
 - [Gemini CLI：Command reference](https://geminicli.com/docs/reference/commands/)
+- [Gemini CLI：Release notes](https://geminicli.com/docs/changelogs/)
+- [Antigravity：Rules](https://antigravity.google/docs/rules)
+- [Antigravity：从 Gemini CLI 迁移](https://antigravity.google/docs/cli/gcli-migration)
 - [GitHub Copilot：About customizing responses](https://docs.github.com/en/copilot/concepts/prompting/response-customization)
 - [GitHub Copilot：Repository instructions](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions)
 - [GitHub Copilot：指令支持矩阵](https://docs.github.com/en/copilot/reference/custom-instructions-support)
 - [VS Code：Custom instructions](https://code.visualstudio.com/docs/copilot/customization/custom-instructions)
 
-Gemini 的 `reload` / `refresh` 差异是本次读取官方页面时实际观察到的文档差异，未假定两者在每个版本中互为别名。Copilot 表格只描述对应使用面，不把没有列出的能力写成整个产品永久不支持。
+Gemini 的 `/memory` 专题页列出 `show` 与 `reload`，Command reference 还列出 `list` 与 `refresh`；按安装版本实际命令使用。Copilot 各处矩阵持续变更，本篇只记录 2026-12-27 访问到的官方支持范围，不把某个 IDE 的能力推广为整个产品永久支持或永久不支持。

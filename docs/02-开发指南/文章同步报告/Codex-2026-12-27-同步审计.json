@@ -1,0 +1,211 @@
+{
+  "date": "2026-12-27",
+  "phase": "complete",
+  "scope": "MCP、Plugin、Rules、Skill 规则机制层 22 篇文章复核与增量更新",
+  "research": {
+    "reviewedAt": "2026-12-27",
+    "stableProtocol": "MCP 2026-07-28，官方规范入口本次仍列为最新稳定版",
+    "sources": [
+      "https://modelcontextprotocol.io/specification/2026-07-28",
+      "https://modelcontextprotocol.io/specification/2026-07-28/changelog",
+      "https://modelcontextprotocol.io/docs/extensions/overview",
+      "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+      "https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/CHANGELOG.md",
+      "https://github.com/microsoft/playwright-mcp",
+      "https://github.com/microsoft/playwright-cli",
+      "https://agentskills.io/specification",
+      "https://github.com/openai/codex",
+      "https://code.claude.com/docs/en/skills",
+      "https://geminicli.com/docs/cli/skills/",
+      "https://docs.github.com/en/copilot/customizing-copilot/adding-repository-custom-instructions-for-github-copilot",
+      "https://kiro.dev/docs/steering/",
+      "https://github.com/anthropics/claude-code",
+      "https://github.com/microsoft/vscode-copilot-chat"
+    ],
+    "sourceLimitations": "Cursor 官方文档将 cursor.com/docs/rules.md 重定向至 docs.grok.com/build/agents-window/rules.md；本环境连接超时。第 04 篇保留既有 Cursor 章节事实与链接，未把本轮未能独立核验的内容表述为新变化。Codex 开发者文档站返回 403，相关条目以官方仓库、配置 schema 和本机 CLI 帮助交叉核验。"
+  },
+  "baselineReason": "生产环境只读三方对比确认本次 22 篇的线上内容与已确认基线一致，且无标题、摘要、正文冲突或运营字段变化；按用户要求把本地复核后的内容推送到生产。",
+  "articles": [
+    {
+      "slug": "ai-mcp-83743b3f",
+      "originalId": "6a2d291d8a2b1c68f2cabfb0",
+      "title": "第 04 篇：MCP 概念与主流度问题",
+      "beforeHash": "2e135e3cd666b81257fc90bc57f57299c6157fc41943fa209db05d548e041167",
+      "afterHash": "5191e1c89f173f5d45677330b0e1de2e84bd35a235dc8a08f360046c5b6e544c"
+    },
+    {
+      "slug": "ai-mcp-848a18d2",
+      "originalId": "6a2d291d8a2b1c68f2cabf90",
+      "title": "第 00 篇：MCP 学习导航与维护路线",
+      "beforeHash": "fab6338eec2c13d18197147af0e5994ff253df5bf6f86664777e7f571b73a83c",
+      "afterHash": "6b30d80d5507db76fd2399791aec912865dc24d29d2aa77c1869acc135cbdc4e"
+    },
+    {
+      "slug": "ai-mcp-c534a7cb",
+      "originalId": "6a2d291d8a2b1c68f2cabfb6",
+      "title": "第 06 篇：MCP 项目落地与收益评估问题",
+      "beforeHash": "8b2c49d6c0e6f233ca8e9d214a87a4bcd50fffd5888b0cbe075eb3039b84079b",
+      "afterHash": "3b5e4ea13e7d2b51fb92e54ea4947e04bf4357070e9ac02ce9116e7c879e1e26"
+    },
+    {
+      "slug": "ai-mcp-ede3e0c8",
+      "originalId": "6a2d291d8a2b1c68f2cabfbc",
+      "title": "第 05 篇：MCP 架构与安全边界问题",
+      "beforeHash": "b5e0129edc14ab5034ba87ddaab1380377337fd951431b062bd95fa2b3f4641d",
+      "afterHash": "294616a49d9f35ae0453cc07598b33d4bd147929cb4281779f25ce45f63951db"
+    },
+    {
+      "slug": "ai-mcp-mcp-067b747a",
+      "originalId": "6a2d291d8a2b1c68f2cabf96",
+      "title": "第 01 篇：MCP 是什么与开放标准核心认知",
+      "beforeHash": "fe9779d9a1be98e2c01e0f9ce86a8f70d5355ca9d81a13b6e2ea220994ce6206",
+      "afterHash": "11d5e1a978400c90d2b73561ff30f3330e4e1667bf1c902363bd796955dbde5d"
+    },
+    {
+      "slug": "ai-mcp-mcp-79fea32a",
+      "originalId": "6a2d291d8a2b1c68f2cabfc6",
+      "title": "第 07 篇：谷歌 MCP 配置手册（Windows，Chrome DevTools MCP 复刻）",
+      "beforeHash": "12eb36283d9be25f7208734e6f8bd4bfb930df81d9825b0a2752a63553b111ee",
+      "afterHash": "5d2bfdbde711b470c7a054e77fd5f731935e5f170d53308fd5e7c0686b1895da"
+    },
+    {
+      "slug": "ai-mcp-mcp-mcp-ce5df958",
+      "originalId": "6a2d291d8a2b1c68f2cabf9c",
+      "title": "第 02 篇：常用 MCP 分类与选型总览",
+      "beforeHash": "37dea7d75fc43f93b3d71b94c11d3eed75bcf744e81db2e8dd1c2d6ea24cd9db",
+      "afterHash": "04aa69fc5ae77e5a5e9f48738de352a89cd34f990808d42d93bfe846cf1da5b3"
+    },
+    {
+      "slug": "ai-mcp-mcp-mcp-d20641b2",
+      "originalId": "6a2d291d8a2b1c68f2cabfa6",
+      "title": "第 03 篇：前端开发常用 MCP 清单与选型建议（2026-12复核）",
+      "beforeHash": "193e67ac1be9ca8311d05f5263c85f3ab6313ce00325149c94b43c4d4037287c",
+      "afterHash": "c7d4451606985c60b5ad1a820e44885c9dc6ace55058c8b06d0ebcaa5b567805"
+    },
+    {
+      "slug": "ai-plugin-claudecode-claudecodeplugin-ed613976",
+      "originalId": "6a2d291d8a2b1c68f2cabfde",
+      "title": "第 03 篇：Claude Code Plugin 体系详解与实战",
+      "beforeHash": "da84e7e4e0e596d1c7d215c866800df4daab50372ddf6faaa31536388f4209af",
+      "afterHash": "bd418df73928372e2c37b6d08b36a06a8ccdaa0d8c24d639e84371a552c51f32"
+    },
+    {
+      "slug": "ai-plugin-codex-codexplugin-9b9edb10",
+      "originalId": "6a2d291d8a2b1c68f2cabfd6",
+      "title": "第 02 篇：Codex Plugin 体系详解与实战",
+      "beforeHash": "94c873f2e32ff5cae073005c5dad376c24d91867435f97d902ae89aadb92d630",
+      "afterHash": "01635ac69d861e4f414683a7076c68386dc1998d5ba15a47a999188e7f7ba75d"
+    },
+    {
+      "slug": "ai-plugin-plugin-a8202a00",
+      "originalId": "6a2d291d8a2b1c68f2cabfe4",
+      "title": "第 04 篇：Plugin vs Skill vs MCP vs Rules 选型指南与团队落地",
+      "beforeHash": "317e4fd756aa23b0dce3b2c516d3f0c43e4b41499cb5e1f31c1397eee14b37b2",
+      "afterHash": "180181baca033b95c4a58736e5d07c3bd48dfa72b3a872f2f936167335f64a50"
+    },
+    {
+      "slug": "ai-plugin-plugin-da2ad951",
+      "originalId": "6a2d291d8a2b1c68f2cabfcc",
+      "title": "第 01 篇：Plugin 插件是什么，为什么需要它",
+      "beforeHash": "f52805e8a7e48bee136af8c4e4afad1b48bbed18001c7404dd4a4470a883f368",
+      "afterHash": "f433d8e49df3f15e53d50b7a2743aacc175b683692d9ff52e5327783e7855067"
+    },
+    {
+      "slug": "ai-rules-agents-agents-md-908e49bb",
+      "originalId": "6a2d291d8a2b1c68f2cabff0",
+      "title": "第 02 篇：AGENTS.md 开放标准完全指南",
+      "beforeHash": "8871ad630d13e1dc3756a3ae0a11e87b1e284fdc5fb9324b99d18663bb88f224",
+      "afterHash": "0758a7072ccd4318f17b50d078a210fe9a8a2dd545d728ed827321e305ecc74f"
+    },
+    {
+      "slug": "ai-rules-ai-e659b444",
+      "originalId": "6a2d291d8a2b1c68f2cabfe8",
+      "title": "第 01 篇：AI 工具规则文档是什么，为什么需要它",
+      "beforeHash": "fd950106c2424851332e24d2ab31e2c7387eb478cf05eb3461b67f2728f0b002",
+      "afterHash": "0c5b5ebb80a2a00be7c20688df870a9a3bdb43cb74c56a82bec11225df750d34"
+    },
+    {
+      "slug": "ai-rules-claude-claude-md-claudecode-ff6cd587",
+      "originalId": "6a2d291d8a2b1c68f2cabff8",
+      "title": "第 03 篇：CLAUDE.md 与 Claude Code 记忆系统",
+      "beforeHash": "a181d27eeffc89cf8a67222cb3ecfc521cfa15a974234512ff49c35c19db2100",
+      "afterHash": "20b178062e1537b6806f4c9a0ef28ddd8f07ec4b0f433a25fea1e952de525839"
+    },
+    {
+      "slug": "ai-rules-cursor-windsurf-kiro-cursor-windsurf-kiro-e5498e74",
+      "originalId": "6a2d291d8a2b1c68f2cac002",
+      "title": "第 04 篇：Cursor Rules、Devin-Windsurf Rules、Kiro Steering 实战",
+      "beforeHash": "9276e31ebd0c0b73df3a2dcda12b95ef16ccdb4c32f1094cb2d2c048cdbe584f",
+      "afterHash": "a6f7a77d5c0cc2673deb4d03e6ccbeef1ebf114248f83fe939fcb7f218c0589f"
+    },
+    {
+      "slug": "ai-rules-gemini-copilot-geminicli-copilot-853f4742",
+      "originalId": "6a2d291d8a2b1c68f2cac00c",
+      "title": "第 05 篇：Gemini CLI GEMINI.md 与 GitHub Copilot 指令文件",
+      "beforeHash": "22f8bd14012276ad275be889b4d5b58103c0d52408cbf5679f158ec7fb22b59a",
+      "afterHash": "5910adc68a28bb0a614e0df3b42d9b951a342884010998572f137e8c2b99f8a1"
+    },
+    {
+      "slug": "ai-skill-agentskills-4a94dc23",
+      "originalId": "6a2d291d8a2b1c68f2cac024",
+      "title": "第 04 篇：Agent Skills 团队协作与社区资源",
+      "beforeHash": "588b1f4c752b63572b5f0639bc00fb5b4051d0bbcfdc0be75d37c80cb2756f1f",
+      "afterHash": "96ec0cc797eedcac316c54a8c42f3b454d3b14bb69dbf1798c9c1d9904f090fd"
+    },
+    {
+      "slug": "ai-skill-agentskills-8ff13a14",
+      "originalId": "6a2d291d8a2b1c68f2cac014",
+      "title": "第 01 篇：Agent Skills 开放标准与各工具兼容性全解",
+      "beforeHash": "99dec7206ee7615d64938f286f242eb8c3a0c2ec8de0c3ebbda7a4d1040ca76b",
+      "afterHash": "d4c54cf7022851b739567e5ae7d043bcd4a5bb43bbf5e98b63926a8f8e688eb1"
+    },
+    {
+      "slug": "ai-skill-agentskills-a705fbb5",
+      "originalId": "6a2d291d8a2b1c68f2cac01e",
+      "title": "第 02 篇：Agent Skills 场景模板与案例库",
+      "beforeHash": "950c87e8ef040dc5c9c7c31133b9b8ad37a85387fab55099390ef078fca0010a",
+      "afterHash": "fe17995739b7963288305a79e845b86df8afb6fdc7c412b111d567309bade453"
+    },
+    {
+      "slug": "ai-skill-agentskills-b37a5530",
+      "originalId": "6a2d291d8a2b1c68f2cac01a",
+      "title": "第 03 篇：Agent Skills 高级用法与进阶技巧",
+      "beforeHash": "7fbdf7c074fe762bee711ea838a21201aa52d16f97d078c5d0de79a708883615",
+      "afterHash": "c3b331c4cf250d40ef197de42cc386d91e02fd688f15cc1fb2edba233c53d90c"
+    },
+    {
+      "slug": "ai-skill-skills-8158d6e4",
+      "originalId": "6a2d291d8a2b1c68f2cac020",
+      "title": "第 05 篇：前端开发常用 Skills 清单与落地顺序",
+      "beforeHash": "cf264e57c1cd731123b60b45213956557e2c04554c384f8d9fe5bac7fa160fcf",
+      "afterHash": "40cc881fa693fb7944215f02630b1ac24a4149a71f6c498a99e1fefd6a1dbe06"
+    }
+  ],
+  "production": {
+    "preSync": {
+      "inspected": 573,
+      "selected": 22,
+      "contentPush": 22,
+      "blockedSelected": 0,
+      "metadataPull": 0
+    },
+    "mongodump": "/www/personal-blog/backups/article-content-20261227-221543/mongodb-before",
+    "articleBackup": "backend/backups/article-content-before-2026-12-27T14-15-45-917Z.ejson",
+    "applied": 22,
+    "selectedPostSyncDryRun": {
+      "contentPush": 0,
+      "blocked": 0
+    },
+    "fullPostSyncCompare": {
+      "contentPushOutsideScope": 6,
+      "documentArticleBlockersOutsideScope": 2,
+      "remoteOnly": 0
+    }
+  },
+  "checks": {
+    "titleAndIdentity": "原 slug、originalId、分类、标签、发布状态和 sortOrder 保持不变；仅更新本次文章内容及需要修正的标题/摘要。",
+    "productionVerification": "生产数据库执行后再次 dry-run，22 篇均无待推送且无阻断。",
+    "encoding": "UTF-8 无 BOM",
+    "applicationTests": "未运行；本次为文章内容更新和数据库增量同步，没有应用代码变更。"
+  }
+}

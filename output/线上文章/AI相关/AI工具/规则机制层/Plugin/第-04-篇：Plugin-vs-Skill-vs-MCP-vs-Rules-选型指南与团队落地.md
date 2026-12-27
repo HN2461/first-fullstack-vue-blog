@@ -1,7 +1,7 @@
 ---
 title: "第 04 篇：Plugin vs Skill vs MCP vs Rules 选型指南与团队落地"
 slug: "ai-plugin-plugin-a8202a00"
-summary: "按 2026-11-18 更新 Rules、MCP、Skill、Plugin 选型矩阵，补充 Cursor 插件、Agent Plugins 标准、Codex CLI 及团队安装和云端边界。"
+summary: "按 2026-12-27 更新 Rules、MCP、Skill、Plugin 选型矩阵，补充 Agent Plugins 1.1.0、Codex CLI 0.177.4 与 Claude Code 2.1.346 的团队分发边界。"
 category: "Plugin"
 categoryPath:
   - "AI相关"
@@ -30,7 +30,7 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 # 第 04 篇：Plugin vs Skill vs MCP vs Rules 选型指南与团队落地
 
 
-> 核验日期：2026-11-18。选型依据任务约束、外部能力、可复用流程与分发需求，同时区分开放格式、产品扩展和运行环境。
+> 核验日期：2026-12-27。选型依据任务约束、外部能力、可复用流程与分发需求，同时区分开放格式、产品扩展和运行环境。命令和组件支持可能随客户端版本变化。
 
 [[toc]]
 
@@ -104,7 +104,7 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 | 个人偏好 | `~/.codex/AGENTS.md` |
 | 连接外部服务 | MCP |
 | 单一任务流程 | 项目 `.agents/skills/`、用户 `~/.agents/skills/` 或插件内 skill |
-| 多能力打包分发 | Codex Plugin |
+| 多能力打包分发 | Codex Plugin；先确认客户端启用状态和插件源 |
 | 团队统一插件源 | 维护 marketplace source，并通过 `codex plugin marketplace ...` 管理 |
 
 这里最重要的一条修正是：
@@ -122,7 +122,7 @@ exportedAt: "2026-10-18T11:58:42.583Z"
 | 快捷命令 | `.claude/skills/<name>/SKILL.md` 本身提供 `/name`；旧 commands 继续兼容 |
 | 单一任务流程 | Skill |
 | 多能力打包分发 | Claude Code Plugin |
-| 插件共享范围 | 普通安装选择 `user` / `project` / `local`；`managed` 由组织管理 |
+| 插件共享范围 | 普通安装选择 `user` / `project` / `local`；`managed` 由组织策略管理 |
 
 ### 3.3 Cursor 选型速查
 
@@ -361,25 +361,29 @@ my-project/
 
 ## 十、开放标准与产品扩展的选择
 
-Agent Skills 标准化任务包格式；Agent Plugins 本次规范版本为 1.0.0，标准化根目录 `plugin.json` 及 Skills/MCP 的可移植打包层。Codex、Claude Code、Cursor 仍有自己的插件 manifest、扩展组件与安装方式。
+Agent Skills 规范定义 Skill 文件格式；Agent Plugins 规范当前版本为 1.1.0，定义根目录 `plugin.json`，并规定从 `skills/`、`mcp.json`、`hooks.json` 发现 Skills、MCP 与可移植 hooks。Codex、Claude Code 和 Cursor 也有各自的插件 manifest、扩展组件与安装方式，且客户端可支持不同规范版本和组件集合。
 
 | 团队目标 | 做法 |
 | --- | --- |
 | 跨工具共享任务说明 | 维护最小标准 `SKILL.md` 与相对引用 |
-| 跨支持的客户端共享 Skills/MCP 包 | 核对 Agent Plugins 版本与客户端兼容表 |
+| 跨支持的客户端共享 Skill、MCP 或 hook | 核对 Agent Plugins 版本、客户端兼容说明、transport 与变量规则 |
 | 需要特定 hooks、agents、commands 或 UI 元数据 | 维护产品适配层，不假设开放核心涵盖全部能力 |
 | 需要本地与云端共用 | 分别确认发现目录、账号同步、组织策略和服务凭据 |
 
-插件格式兼容只是第一步。例如 Cursor 文档明确保留其 MCP 插件根目录变量差异；Claude 的 project scope 启用设置不等于替团队成员下载安装，云会话也不自动加载本地插件。写清这些边界比给工具贴一个笼统“支持插件”的标签更实用。
+格式名相同不代表运行行为相同。Claude Code 的 project scope 可共享启用配置，但成员仍需安装插件；其云会话不直接读取本机安装状态，账号同步和组织分发是单独流程，且 Claude.ai、Cowork 支持的组件集合不同。Codex 插件可用命令和已配置来源需按客户端版本核对。Cursor 官方插件仓库允许同一份插件提供多个产品 manifest，并对多个 manifest 的版本做一致性校验；这不意味着产品专属扩展会自动转换成 portable 组件。
 
-## 十一、参考资料（2026-11-18 核验）
+## 十一、参考资料（2026-12-27 核验）
 
 - [Agent Skills Specification](https://agentskills.io/specification)
-- [Agent Plugins Specification](https://agent-plugins.org/specification)
+- [Agent Plugins Specification 1.1.0](https://agent-plugins.org/specification)
+- [Agent Plugins 1.1.0 MCP Schema](https://agent-plugins.org/schemas/1.1.0/mcp.schema.json)
+- [Agent Plugins 1.1.0 hooks Schema](https://agent-plugins.org/schemas/1.1.0/hooks.schema.json)
 - [OpenAI Plugins](https://github.com/openai/plugins)
 - [Codex plugin CLI 官方实现](https://github.com/openai/codex/blob/main/codex-rs/cli/src/plugin_cmd.rs)
 - [Codex 技能目录公开实现](https://github.com/openai/codex/blob/main/codex-rs/ext/skills/src/host_roots.rs)
 - [Claude Code 插件安装与 scope](https://code.claude.com/docs/en/plugins/install)
+- [Claude Code 插件加载与云端边界](https://code.claude.com/docs/en/plugins/loading)
+- [Claude.ai 与 Cowork 的插件组件支持](https://claude.com/docs/plugins/platform-support)
 - [Claude Code Skills](https://code.claude.com/docs/en/skills)
 - [Cursor Plugins](https://cursor.com/docs/plugins)
 - [Cursor Skills](https://cursor.com/docs/skills)
