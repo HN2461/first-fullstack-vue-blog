@@ -135,7 +135,8 @@
                 allow-clear
                 show-search
                 tree-node-filter-prop="name"
-                tree-default-expand-all
+                :virtual="!appStore.isMobile"
+                :popup-class-name="appStore.isMobile ? 'menu-parent-dropdown' : undefined"
                 placeholder="无（顶级菜单）"
               />
             </a-form-item>
@@ -251,7 +252,9 @@ import { message, Modal } from 'ant-design-vue'
 import { DeleteOutlined, PlusOutlined, QuestionCircleOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons-vue'
 import { createRbacMenu, deleteRbacMenu, listRbacMenus, reorderRbacMenus, updateRbacMenu } from '@/services/admin'
 import IconPicker from '@/components/IconPicker.vue'
+import { useAppStore } from '@/stores/app'
 
+const appStore = useAppStore()
 const loading = ref(false)
 const saving = ref(false)
 const menuTree = ref([])
@@ -573,7 +576,7 @@ function restoreExpandedKeys() {
     const validKeys = new Set(flatMenus.value.map((item) => item.id))
     expandedKeys.value = Array.isArray(parsed) ? parsed.filter((key) => validKeys.has(key)) : []
   } catch {
-    expandedKeys.value = menuTree.value.map((item) => item.id)
+    expandedKeys.value = []
   }
 }
 
@@ -925,6 +928,15 @@ watch(expandedKeys, () => {
   }
 }
 
+@media (max-width: 760px) {
+  .menu-tree-scroll {
+    /* 上下排列时限制左侧菜单树的高度，展开多个分组后编辑区仍然容易到达。 */
+    height: auto;
+    max-height: min(420px, 42dvh);
+    overscroll-behavior-y: contain;
+  }
+}
+
 @media (max-width: 480px) {
   .menu-form-panel :deep(.ant-card-head-wrapper) {
     flex-wrap: wrap;
@@ -939,5 +951,11 @@ watch(expandedKeys, () => {
   .menu-form-panel :deep(.ant-card-extra) {
     margin-left: 0;
   }
+}
+
+/* 下拉层挂在表单之外。手机端的长列表使用原生滚动，滑到边界时不带动后面的表单。 */
+:global(.menu-parent-dropdown .ant-select-tree-list-holder) {
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
 }
 </style>

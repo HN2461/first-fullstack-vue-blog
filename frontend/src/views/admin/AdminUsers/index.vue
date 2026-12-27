@@ -944,31 +944,6 @@ onUnmounted(() => window.removeEventListener('resize', handleViewportResize))
     overflow: hidden;
   }
 
-  .users-table :deep(.blog-table__toolbar) {
-    padding: 10px 12px;
-  }
-
-  .users-table :deep(.blog-table__toolbar-left) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px;
-    width: 100%;
-  }
-
-  .users-table :deep(.blog-table__toolbar-left > .ant-input-search) {
-    grid-column: 1 / -1;
-    width: 100% !important;
-  }
-
-  .users-table :deep(.blog-table__toolbar-left > .ant-select) {
-    width: 100% !important;
-  }
-
-  .users-table :deep(.blog-table__toolbar-left > .ant-tooltip),
-  .users-table :deep(.blog-table__toolbar-left > .ant-btn-primary) {
-    min-width: 0;
-  }
-
   .users-table :deep(.blog-table__body) {
     overflow-x: hidden;
   }

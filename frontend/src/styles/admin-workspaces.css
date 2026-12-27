@@ -464,3 +464,89 @@
     width: 100%;
   }
 }
+
+@media (max-width: 760px) {
+  /* 只整理后台列表的窄屏工具栏，表格列与横向滚动沿用各页配置。 */
+  :is(.articles-page, .users-page, .rbac-page, .approval-page, .comment-review-page, .announce-page) > .blog-table {
+    min-width: 0;
+
+    > .blog-table__toolbar {
+      min-height: 0;
+      padding: 10px 12px;
+    }
+
+    > .blog-table__body .ant-table-thead > tr > th {
+      height: 44px;
+      padding-block: 8px;
+      font-size: 12px;
+    }
+  }
+
+  :is(.articles-page, .users-page, .rbac-page, .approval-page, .comment-review-page, .announce-page)
+  > .blog-table > .blog-table__toolbar > .blog-table__toolbar-left {
+    width: 100%;
+    gap: 8px;
+
+    > .ant-input-search {
+      flex: 1 1 100%;
+      min-width: 0;
+    }
+
+    /* 筛选框的尺寸由可用空间决定，覆盖桌面端的固定宽度。 */
+    > .ant-select {
+      flex: 1 1 calc((100% - 8px) / 2);
+      min-width: 0;
+    }
+
+    .batch-action-bar {
+      flex: 1 1 100%;
+      flex-wrap: wrap;
+    }
+  }
+
+  .approval-table > .blog-table__toolbar .ant-space {
+    width: 100%;
+
+    > .ant-space-item:first-child {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .approval-filter {
+      width: 100%;
+    }
+  }
+
+  .comment-review-page .comment-toolbar,
+  .announce-page .announce-topbar {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .comment-review-page .comment-title,
+  .announce-page .announce-title {
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  .comment-review-page .comment-filters,
+  .announce-page .announce-filters {
+    flex: 1 1 100%;
+    min-width: 0;
+
+    > .ant-select {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+  }
+
+  .announce-page .announce-reset-btn {
+    height: 32px;
+  }
+
+  .announce-page .announce-batch-bar,
+  .announce-page .batch-actions {
+    flex-wrap: wrap;
+  }
+}

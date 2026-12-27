@@ -115,7 +115,7 @@
       @ok="submitRole"
     >
       <a-form ref="formRef" :model="form" :rules="rules" layout="vertical" class="rbac-form">
-        <a-row :gutter="16">
+        <a-row :gutter="{ xs: 0, sm: 16 }">
           <a-col :xs="24" :sm="12">
             <a-form-item label="角色名称" name="name">
               <a-input v-model:value="form.name" placeholder="例如：内容运营" :maxlength="40" />
@@ -132,7 +132,7 @@
             </a-form-item>
           </a-col>
         </a-row>
-        <a-row :gutter="16">
+        <a-row :gutter="{ xs: 0, sm: 16 }">
           <a-col :xs="24" :sm="12">
             <a-form-item label="状态" name="status">
               <a-segmented
@@ -170,16 +170,15 @@
             </div>
             <div class="permission-panel">
               <a-tree
-                 :checked-keys="getPermissionTreeCheckedKeys(form.menuIds)"
-                 check-strictly
-                 v-model:expandedKeys="permissionExpandedKeys"
+                :checked-keys="getPermissionTreeCheckedKeys(form.menuIds)"
+                check-strictly
+                :expanded-keys="visiblePermissionExpandedKeys"
                 checkable
                 block-node
-                :auto-expand-parent="permissionAutoExpandParent"
                 :tree-data="filteredPermissionTree"
                 :field-names="{ title: 'name', key: 'id', children: 'children' }"
-                 @expand="handlePermissionExpand"
-                 @check="(keys, info) => handlePermissionCheck('form', keys, info)"
+                @expand="setPermissionExpandedKeys"
+                @check="(keys, info) => handlePermissionCheck('form', keys, info)"
               >
                 <template #title="node">
                   <div class="permission-tree-node">
@@ -225,26 +224,25 @@
           已选 {{ permissionForm.menuIds.length }} 项，将覆盖选中角色原有权限
         </div>
         <div class="permission-panel permission-panel--modal">
-        <a-tree
-          :checked-keys="getPermissionTreeCheckedKeys(permissionForm.menuIds)"
-          check-strictly
-          v-model:expandedKeys="permissionExpandedKeys"
-          checkable
-          block-node
-          :auto-expand-parent="permissionAutoExpandParent"
-          :tree-data="filteredPermissionTree"
-          :field-names="{ title: 'name', key: 'id', children: 'children' }"
-           @expand="handlePermissionExpand"
-           @check="(keys, info) => handlePermissionCheck('batch', keys, info)"
-        >
-          <template #title="node">
-            <div class="permission-tree-node">
-              <span class="permission-tree-title">{{ node.name }}</span>
-              <a-tag v-if="node.type === 'system'" color="blue" :bordered="false">系统</a-tag>
-              <small v-if="node.routePath">{{ node.routePath }}</small>
-            </div>
-          </template>
-        </a-tree>
+          <a-tree
+            :checked-keys="getPermissionTreeCheckedKeys(permissionForm.menuIds)"
+            check-strictly
+            :expanded-keys="visiblePermissionExpandedKeys"
+            checkable
+            block-node
+            :tree-data="filteredPermissionTree"
+            :field-names="{ title: 'name', key: 'id', children: 'children' }"
+            @expand="setPermissionExpandedKeys"
+            @check="(keys, info) => handlePermissionCheck('batch', keys, info)"
+          >
+            <template #title="node">
+              <div class="permission-tree-node">
+                <span class="permission-tree-title">{{ node.name }}</span>
+                <a-tag v-if="node.type === 'system'" color="blue" :bordered="false">系统</a-tag>
+                <small v-if="node.routePath">{{ node.routePath }}</small>
+              </div>
+            </template>
+          </a-tree>
         </div>
       </div>
     </a-modal>
@@ -252,7 +250,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SafetyOutlined } from '@ant-design/icons-vue'
 import BlogTable from '@/components/BlogTable.vue'
@@ -285,7 +283,12 @@ const filterStatus = ref('all')
 const filterType = ref('all')
 const permissionKeyword = ref('')
 const permissionExpandedKeys = ref([])
-const permissionAutoExpandParent = ref(true)
+const permissionSearchExpandedKeys = ref([])
+const permissionSearchTerm = computed(() => permissionKeyword.value.trim().toLowerCase())
+const visiblePermissionExpandedKeys = computed(() => permissionSearchTerm.value
+  ? permissionSearchExpandedKeys.value
+  : permissionExpandedKeys.value
+)
 
 const form = reactive({
   name: '',
@@ -334,9 +337,8 @@ const rowSelection = computed(() => ({
     selectedRoleIds.value = keys
   }
 }))
-const permissionFlatMenus = computed(() => flattenMenus(permissionTree.value))
 const filteredPermissionTree = computed(() => {
-  const keyword = permissionKeyword.value.trim().toLowerCase()
+  const keyword = permissionSearchTerm.value
   if (!keyword) return permissionTree.value
 
   const matchNode = (node) => {
@@ -354,6 +356,11 @@ const filteredPermissionTree = computed(() => {
   return permissionTree.value.map(matchNode).filter(Boolean)
 })
 
+// 搜索只展开有匹配子菜单的分支，清空时恢复本次弹窗里的手动展开状态。
+watch(filteredPermissionTree, (tree) => {
+  if (permissionSearchTerm.value) permissionSearchExpandedKeys.value = getBranchKeys(tree)
+})
+
 function flattenMenus(items = []) {
   return items.flatMap((item) => [
     item,
@@ -361,19 +368,27 @@ function flattenMenus(items = []) {
   ])
 }
 
+function getBranchKeys(tree) {
+  return flattenMenus(tree).filter((item) => item.children?.length).map((item) => item.id)
+}
+
 function expandAllPermissionMenus() {
-  permissionExpandedKeys.value = permissionFlatMenus.value.map((item) => item.id)
-  permissionAutoExpandParent.value = true
+  setPermissionExpandedKeys(getBranchKeys(filteredPermissionTree.value))
 }
 
 function collapseAllPermissionMenus() {
-  permissionExpandedKeys.value = []
-  permissionAutoExpandParent.value = false
+  setPermissionExpandedKeys([])
 }
 
-function handlePermissionExpand(keys) {
-  permissionExpandedKeys.value = keys
-  permissionAutoExpandParent.value = false
+function setPermissionExpandedKeys(keys) {
+  if (permissionSearchTerm.value) permissionSearchExpandedKeys.value = keys
+  else permissionExpandedKeys.value = keys
+}
+
+function resetPermissionPicker() {
+  permissionKeyword.value = ''
+  permissionExpandedKeys.value = []
+  permissionSearchExpandedKeys.value = []
 }
 
 function getPermissionTreeCheckedKeys(menuIds = []) {
@@ -470,6 +485,7 @@ function openCreate() {
     return
   }
   resetForm()
+  resetPermissionPicker()
   formVisible.value = true
 }
 
@@ -479,6 +495,7 @@ function openEdit(record) {
     return
   }
   resetForm(record)
+  resetPermissionPicker()
   formVisible.value = true
 }
 
@@ -494,9 +511,6 @@ async function loadPermissionTree() {
   try {
     const menuResult = await listRbacRolePermissionMenus()
     permissionTree.value = menuResult.tree || []
-    if (!permissionExpandedKeys.value.length) {
-      expandAllPermissionMenus()
-    }
   } catch (error) {
     message.error(getRoleErrorMessage(error, '菜单权限加载失败'))
   } finally {
@@ -585,6 +599,7 @@ function openBatchPermission() {
     return
   }
   permissionForm.menuIds = []
+  resetPermissionPicker()
   permissionVisible.value = true
 }
 
@@ -697,6 +712,7 @@ onMounted(loadPermissionTree)
 
 .permission-picker {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 
@@ -758,6 +774,29 @@ onMounted(loadPermissionTree)
 @media (max-width: 480px) {
   .permission-picker-toolbar {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 在小屏留出弹窗其它操作的空间，长树在面板内原生滚动。 */
+  .permission-panel {
+    max-height: min(340px, 42dvh);
+  }
+
+  .permission-panel :deep(.ant-tree-indent-unit) {
+    width: 16px;
+  }
+
+  .permission-tree-node {
+    flex-wrap: wrap;
+    gap: 0 6px;
+  }
+
+  .permission-tree-title {
+    overflow-wrap: anywhere;
+  }
+
+  .permission-tree-node small {
+    flex-basis: 100%;
+    line-height: 1.4;
   }
 }
 </style>
