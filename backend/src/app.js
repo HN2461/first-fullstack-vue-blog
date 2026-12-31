@@ -44,6 +44,8 @@ import {
   resumeTemplateRouter
 } from '#modules/resume/routes/resume.routes.js'
 
+import { promoAdmin, promoPublic } from '#modules/promoVideo/routes/promo.routes.js'
+
 export function createApp() {
   const app = express()
 
@@ -78,6 +80,8 @@ export function createApp() {
     if (/^\/media(?:-shares|-maintenance|-library)?(?:\/|$)/.test(req.path)) return auditMedia(req, res, next)
     next()
   })
+  app.use(`${API_PREFIX}/admin/promo-video`, promoAdmin)
+  app.use(`${API_PREFIX}/public/promo`, promoPublic)
   app.use(`${API_PREFIX}/admin/media-shares`, mediaShareAdminRouter)
   app.use(`${API_PREFIX}/resources`, resourceRouter)
   app.use(`${API_PREFIX}/admin/article-shares`, articleShareAdminRouter)

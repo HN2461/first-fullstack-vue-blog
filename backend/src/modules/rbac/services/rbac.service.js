@@ -1,4 +1,5 @@
 import { installMediaMenus } from '#modules/media/services/mediaMenu.service.js'
+import { PROMO_MENU } from '#modules/promoVideo/models/PromoChannel.js'
 import bcrypt from 'bcryptjs'
 import { BUILTIN_ROLE_CODES, MENU_TYPES, PERMISSION_REQUEST_STATUS, USER_ROLES, USER_STATUS } from '#constants/domain'
 import { Menu, MENU_PARENT_TYPES } from '#modules/rbac/models/Menu.js'
@@ -80,6 +81,7 @@ const DEFAULT_MENUS = [
   { code: 'governance.monitor', name: '服务监控', icon: 'MonitorOutlined', routePath: '/console/manage/monitor', routeKey: 'admin.monitor.list', parentCode: 'system.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 20 },
   { code: 'governance.projectTimeline', name: '项目记录台账', icon: 'ClockCircleOutlined', routePath: '/console/manage/project-timeline', routeKey: 'admin.project.timeline', parentCode: 'system.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 25 },
   { code: 'governance.trash', name: '回收站', icon: 'DeleteOutlined', routePath: '/console/manage/trash', routeKey: 'admin.trash.list', parentCode: 'system.group', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 30 },
+  { ...PROMO_MENU, parentCode: 'content.group', parentType: MENU_PARENT_TYPES.CHILD },
   ...FEEDBACK_MENUS
 ]
 const RETIRED_SYSTEM_MENU_CODES = ['resume.editor', 'knowledge.workjournal.evidence']

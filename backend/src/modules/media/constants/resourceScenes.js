@@ -20,6 +20,9 @@ export function galleryImageQuery(ownPendingUpload = false) {
 
 // 场景限制由服务器维护；客户端只能选择场景，不能自行声明公开范围或存储目录。
 export const RESOURCE_SCENES = Object.freeze({
+  // 草稿和历史版本保持私有。匿名播放只通过当前发布位授权，撤下后旧链接也失效。
+  'promo-video': { maxBytes: 160 * MB, maxFiles: 1, promoVideo: true, label: '宣传片', accessScope: 'private', category: '宣传视频' },
+  'promo-poster': { ...image, label: '宣传片封面', accessScope: 'private', category: '宣传视频' },
   'site-icon': { ...image, label: '网站图标', accessScope: 'public', category: '网站图标', reusable: true },
   'home-gallery-image': { ...image, maxBytes: 20 * MB, label: '首页展览图片', accessScope: 'public', category: '首页展览图片', reusable: true },
   'weather-gallery-image': { ...image, maxBytes: 20 * MB, label: '天气背景图片', accessScope: 'public', category: '天气背景图片', reusable: true },

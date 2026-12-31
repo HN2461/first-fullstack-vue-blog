@@ -111,6 +111,12 @@ export const router = createRouter({
       meta: { title: '设置新密码' }
     },
     {
+      path: '/promo',
+      name: 'PublicPromo',
+      component: () => import('@/views/public/PromoPage/index.vue'),
+      meta: { title: '宣传视频' }
+    },
+    {
       path: '/share/:publicId',
       name: 'PublicMediaShare',
       component: MediaSharePage,
@@ -505,6 +511,12 @@ export const router = createRouter({
           name: 'AdminMediaShares',
           component: AdminMediaShares,
           meta: { title: '资源分享', requiresAdmin: true }
+        },
+        {
+          path: 'manage/promo-video',
+          name: 'AdminPromo',
+          component: () => import('@/views/admin/AdminPromo/index.vue'),
+          meta: { title: '宣传视频', requiresAdmin: true }
         },
         {
           path: 'manage/article-shares',

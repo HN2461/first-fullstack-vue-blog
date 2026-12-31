@@ -1,6 +1,7 @@
 import { MediaReference } from '../models/MediaReference.js'
 
 const types = {
+  'promo-video': ['promoVideo', '宣传视频', '/console/manage/promo-video'],
   'media-version': ['mediaVersion', '文件版本', '/console/manage/media'],
   'home-gallery': ['setting', '首页作品', '/console/manage/settings'],
   'weather-gallery': ['setting', '天气背景', '/console/manage/settings'],

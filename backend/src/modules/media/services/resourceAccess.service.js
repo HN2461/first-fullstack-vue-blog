@@ -1,4 +1,5 @@
 import { MediaReference } from '../models/MediaReference.js'
+import { PROMO_ROUTE } from '#modules/promoVideo/models/PromoChannel.js'
 import { getResourceScene, resourceError } from '../constants/resourceScenes.js'
 import { hydrateUserPermissions } from '#modules/rbac/services/rbac.service.js'
 import { isRoutePathMatched } from '#utils/routeMatch.js'
@@ -21,6 +22,10 @@ async function canAccessMenu(actor, route) {
  */
 export async function authorizeResourceUpload(scene, targetId, actor) {
   getResourceScene(scene)
+  if (scene === 'promo-video' || scene === 'promo-poster') {
+    if (!await canAccessMenu(actor, PROMO_ROUTE)) throw resourceError(403, 'PROMO_FORBIDDEN', '没有宣传视频管理权限')
+    return
+  }
   if (['home-gallery-image', 'weather-gallery-image', 'site-icon'].includes(scene)) {
     const safe = await hydrateUserPermissions(actor)
     if (!safe?.isSuperAdmin && actor?.role !== 'super_admin') throw resourceError(403, 'RESOURCE_SCENE_FORBIDDEN', '只有超级管理员可以管理站点图库')
@@ -64,6 +69,7 @@ export async function authorizeResourceRead(media, actor) {
     await authorizeResourceUpload(media.scene, media.sourceTargetId, actor)
     return
   }
+  if (['promo-video', 'promo-poster'].includes(scene) && await canAccessMenu(actor, PROMO_ROUTE)) return
   if (scene === 'resume-photo' && await canAccessMenu(actor, '/console/resumes')) {
     const refs = await MediaReference.find({ mediaId: media._id, targetType: 'resume' }).select('targetId').lean()
     if (await Resume.exists({ _id: { $in: refs.map((ref) => ref.targetId) }, ownerId })) return

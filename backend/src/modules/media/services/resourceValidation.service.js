@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises'
+import { inspectPromoFile } from './promoFile.service.js'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { createReadStream } from 'node:fs'
@@ -26,6 +27,11 @@ export async function validateResourceFile(file, policy) {
   let extension = path.extname(originalName).toLowerCase()
   let mimeType = String(file.mimetype || 'application/octet-stream')
   if (mimeType === 'application/octet-stream') mimeType = inferMimeType(originalName)
+  if (policy.promoVideo) {
+    if (extension !== '.mp4') throw resourceError(400, 'PROMO_FORMAT', '宣传视频仅支持 MP4')
+    await inspectPromoFile({ path: file.path, buffer: file.buffer, size })
+    mimeType = 'video/mp4'
+  }
   const source = file.buffer || file.path
   const limitInputPixels = policy.maxPixels || 40_000_000
   if (policy.maxPixels && ['.bmp', '.heic', '.heif'].includes(extension)) {

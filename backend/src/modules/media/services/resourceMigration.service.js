@@ -1,4 +1,5 @@
 import { MediaVersion } from '../models/MediaManagement.js'
+import { PromoChannel, PROMO_KEY, assetScenes } from '#modules/promoVideo/models/PromoChannel.js'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { Media } from '../models/Media.js'
@@ -200,6 +201,20 @@ export async function reconcileResources({ apply = false } = {}) {
       if (media) await bind(media, 'work-log', log._id, `evidence:${evidence._id}`, log.createdBy, log.deletedAt ? 'retained' : 'active')
     }
   }
+  // 已撤下和未发布的版本都可再次发布，必须和当前版本同等保护。
+  const channel = await PromoChannel.findById(PROMO_KEY).lean()
+  for (const item of channel?.versions || []) {
+    await attempt('宣传视频 ' + item._id, async () => {
+      for (const [slot, scene] of Object.entries(assetScenes)) {
+        if (!item[slot]) continue
+        const media = await Media.findOne({
+          _id: item[slot].mediaId, scene, accessScope: 'private', uploader: item.createdBy, deletedAt: null
+        })
+        if (!media) throw new Error('宣传视频或封面缺失，保留已有引用')
+        await bind(media, 'promo-video', item._id, 'assets', item.createdBy)
+      }
+    })
+  }
   const galleries = [HOME_GALLERY_BINDING, WEATHER_GALLERY_BINDING]
   for (const binding of galleries) {
     const gallery = await Setting.findOne({ key: binding.targetId }).select('value.works updatedBy').lean()
@@ -260,7 +275,7 @@ export async function reconcileResources({ apply = false } = {}) {
   }
   // 只有完整读取所有来源且没有异常时才移除过时索引，避免把未知状态当成未引用。
   if (!result.errors.length) {
-    const reconciledTypes = ['media-version', 'user', 'resume', 'discussion-message', 'feedback', 'work-log', 'article', SITE_ICON_BINDING.targetType, ...galleries.map(row => row.targetType)]
+    const reconciledTypes = ['promo-video', 'media-version', 'user', 'resume', 'discussion-message', 'feedback', 'work-log', 'article', SITE_ICON_BINDING.targetType, ...galleries.map(row => row.targetType)]
     for (const ref of refs) {
       if (!reconciledTypes.includes(ref.targetType)) continue
       if (!expectedKeys.has(`${ref.mediaId}:${ref.targetType}:${ref.targetId}:${ref.field}`)) {
