@@ -50,6 +50,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { loadDocumentPreview } from './mediaDocumentPreview'
 
 const MAX_ROWS = 1000
 const MAX_COLUMNS = 80
@@ -59,6 +60,7 @@ const MAX_COLUMNS = 80
 const props = defineProps({
   open: { type: Boolean, default: false },
   url: { type: String, default: '' },
+  size: Number,
   fileName: { type: String, default: '' }
 })
 
@@ -86,6 +88,15 @@ async function loadWorkbook() {
   activeSheetName.value = ''
 
   try {
+    if (!/\.(xlsx|csv|tsv|tab)$/i.test(props.fileName)) {
+      const result = await loadDocumentPreview({
+        type: 'spreadsheet', url: props.url, fileName: props.fileName, size: props.size, signal: abortController.signal
+      })
+      if (currentVersion !== requestVersion) return
+      sheets.value = result
+      activeSheetName.value = result[0]?.name || ''
+      return
+    }
     const response = await fetch(props.url, { credentials: 'include', signal: abortController.signal })
     if (!response.ok) throw new Error(`文件请求失败（HTTP ${response.status}）`)
     const buffer = await response.arrayBuffer()
@@ -100,6 +111,7 @@ async function loadWorkbook() {
       const ExcelJS = module.default || module
       const workbook = new ExcelJS.Workbook()
       await workbook.xlsx.load(buffer)
+      if (currentVersion !== requestVersion) return
       sheets.value = workbook.worksheets.map((worksheet) => readWorksheet(worksheet))
     }
     activeSheetName.value = sheets.value[0]?.name || ''

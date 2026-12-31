@@ -9,17 +9,38 @@ export const MEDIA_EXTENSION_GROUPS = Object.freeze([
   {
     key: 'document',
     label: '文档',
-    extensions: ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.csv']
+    extensions: [
+      '.pdf', '.doc', '.docx', '.dot', '.docm', '.dotx', '.dotm', '.xls', '.xlsx', '.xlsb', '.xlsm',
+      '.xlt', '.xltx', '.xltm', '.ods', '.fods', '.et', '.ett', '.dif', '.slk', '.dbf',
+      '.ppt', '.pps', '.pot', '.pptx', '.ppsx', '.potx', '.pptm', '.ppsm', '.potm',
+      '.csv', '.tsv', '.tab', '.eml', '.odt', '.ott', '.odp', '.otp', '.odg', '.epub'
+    ]
   },
   {
     key: 'code',
     label: '代码与文本',
-    extensions: ['.txt', '.md', '.json', '.js', '.jsx', '.ts', '.tsx', '.vue', '.java', '.py', '.go', '.rb', '.php', '.sql', '.yml', '.yaml', '.xml', '.html', '.css', '.scss', '.less', '.sh', '.ps1', '.bat', '.c', '.cpp', '.h', '.hpp', '.cs', '.kt', '.swift', '.rs', '.code-profile']
+    extensions: [
+      '.txt', '.log', '.md', '.markdown', '.mdown', '.mkdn', '.mdx', '.json', '.js', '.jsx', '.mjs', '.cjs',
+      '.ts', '.tsx', '.mts', '.cts', '.vue', '.java', '.py', '.go', '.rb', '.php', '.sql', '.yml', '.yaml',
+      '.xml', '.html', '.css', '.scss', '.less', '.sh', '.ps1', '.bat', '.c', '.cpp', '.h', '.hpp', '.cs',
+      '.kt', '.swift', '.rs', '.code-profile', '.ini', '.conf', '.properties', '.toml', '.diff', '.patch',
+      '.svelte', '.astro', '.sass', '.styl', '.htm', '.xhtml', '.jsonl', '.json5', '.ndjson', '.geojson',
+      '.graphql', '.gql', '.proto', '.dart', '.ex', '.exs', '.pl', '.r', '.asm', '.lua', '.scala',
+      '.gradle', '.groovy', '.kts', '.csproj', '.sln', '.fs', '.cc', '.cxx', '.hxx', '.m', '.mm', '.vb',
+      '.vbs', '.cmd', '.bash', '.zsh', '.fish', '.psm1', '.dockerfile', '.gitignore', '.editorconfig',
+      '.prettierrc', '.eslintrc', '.lock', '.map', '.tex', '.bib', '.rst', '.adoc', '.org', '.text',
+      '.srt', '.vtt', '.ass', '.lrc', '.ics', '.vcf', '.m3u', '.m3u8', '.opml', '.rss', '.xsd', '.xsl'
+    ]
   },
   {
     key: 'archive',
     label: '压缩包',
-    extensions: ['.zip', '.rar', '.7z', '.tar', '.gz']
+    extensions: ['.zip', '.rar', '.7z', '.tar', '.gz', '.tgz', '.bz2', '.xz', '.zst', '.jar', '.war', '.cbz']
+  },
+  {
+    key: 'font',
+    label: '字体',
+    extensions: ['.ttf', '.otf', '.woff', '.woff2']
   },
   {
     key: 'installer',
@@ -29,7 +50,10 @@ export const MEDIA_EXTENSION_GROUPS = Object.freeze([
   {
     key: 'media',
     label: '音视频',
-    extensions: ['.mp4', '.webm', '.mov', '.mp3', '.wav', '.m4a', '.ogg']
+    extensions: [
+      '.mp4', '.webm', '.mov', '.m4v', '.ogv', '.mkv', '.avi', '.mpeg', '.mpg', '.3gp',
+      '.mp3', '.wav', '.m4a', '.ogg', '.oga', '.flac', '.aac', '.opus', '.weba', '.wma'
+    ]
   }
 ])
 

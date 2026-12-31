@@ -155,8 +155,10 @@
             />
           </template>
 
+          <MediaEmailPreview v-else-if="previewType === 'email'" :open="open" :url="record.url" :size="record.size" />
+
           <template v-else-if="previewType === 'spreadsheet'">
-            <MediaSpreadsheetPreview :open="open" :url="previewOpenUrl" :file-name="record.originalName" />
+            <MediaSpreadsheetPreview :open="open" :url="record.url" :file-name="record.originalName" :size="record.size" />
           </template>
 
           <template v-else-if="previewType === 'presentation'">
@@ -183,14 +185,8 @@
             <pre v-else class="media-preview-workspace__code"><code>{{ textContent }}</code></pre>
           </template>
 
-          <div v-else-if="previewType === 'unsupported-office'" class="media-preview-workspace__fallback">
-            <FileUnknownOutlined class="media-preview-workspace__fallback-icon" />
-            <strong>暂不支持本地预览</strong>
-            <p>旧式 Office 文件或复杂演示文稿无法在浏览器中稳定还原，请使用下载或新页面打开。</p>
-            <div class="media-preview-workspace__fallback-actions">
-              <a-button type="primary" @click="requestDownload"><template #icon><DownloadOutlined /></template>下载文件</a-button>
-            </div>
-          </div>
+          <MediaFileContentPreview v-else-if="['archive', 'openDocument', 'legacy', 'ebook', 'font'].includes(previewType)"
+            :record="record" :type="previewType" />
 
           <div v-else class="media-preview-workspace__fallback">
             <FileZipOutlined v-if="record.fileClass === 'archive'" class="media-preview-workspace__fallback-icon" />
@@ -239,6 +235,9 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { LoadingOutlined, CheckOutlined, CloseOutlined, ColumnWidthOutlined, CompressOutlined, CopyOutlined, CustomerServiceOutlined, DownloadOutlined, ExportOutlined, FileUnknownOutlined, FileZipOutlined, FullscreenExitOutlined, FullscreenOutlined, InfoCircleOutlined, LinkOutlined, ReloadOutlined, RotateLeftOutlined, RotateRightOutlined, ZoomInOutlined, ZoomOutOutlined } from '@ant-design/icons-vue'
 import MediaDocxPreview from './MediaDocxPreview.vue'
+import MediaEmailPreview from './MediaEmailPreview.vue'
+import MediaFileContentPreview from './MediaFileContentPreview.vue'
+import { getPreviewType, previewLabels } from './mediaPreviewType'
 import DeferredPanel from '@/components/DeferredPanel.vue'
 import MediaPptxPreview from './MediaPptxPreview.vue'
 import MediaSpreadsheetPreview from './MediaSpreadsheetPreview.vue'
@@ -323,10 +322,9 @@ const markdownAssetBase = computed(() => {
     return ''
   }
 })
-const previewTypeLabel = computed(() => ({ image: '图片', video: '视频', audio: '音频', pdf: 'PDF', docx: 'Word', spreadsheet: '表格', presentation: 'PPTX', markdown: 'Markdown', html: 'HTML', text: '文本', 'unsupported-office': 'Office 文件', other: '文件' }[previewType.value]))
+const previewTypeLabel = computed(() => previewLabels[previewType.value])
 const fileTypeDescription = computed(() => {
-  const labels = { image: '图片', video: '视频', audio: '音频', pdf: 'PDF 文档', docx: 'Word 文档', spreadsheet: '表格', presentation: '演示文稿', markdown: 'Markdown 文档', html: 'HTML 页面', text: '文本文件', 'unsupported-office': 'Office 文件', other: '其他文件' }
-  const label = labels[previewType.value] || '未知文件'
+  const label = previewTypeLabel.value
   return props.record?.mimeType ? `${label}（${props.record.mimeType}）` : label
 })
 const previewDisplayUrl = computed(() => {
@@ -336,7 +334,7 @@ const previewDisplayUrl = computed(() => {
     return props.record?.url || '-'
   }
 })
-const fileTypeColor = computed(() => ({ image: 'blue', video: 'purple', audio: 'cyan', pdf: 'red', docx: 'blue', spreadsheet: 'green', presentation: 'orange', markdown: 'geekblue', html: 'cyan', text: 'geekblue', 'unsupported-office': 'default', other: 'default' }[previewType.value]))
+const fileTypeColor = computed(() => ({ email: 'blue', image: 'blue', video: 'purple', audio: 'cyan', pdf: 'red', docx: 'blue', spreadsheet: 'green', presentation: 'orange', markdown: 'geekblue', html: 'cyan', text: 'geekblue', legacy: 'blue', archive: 'orange', font: 'purple', ebook: 'green', openDocument: 'blue', other: 'default' }[previewType.value]))
 const htmlPreviewContent = computed(() => {
   const content = String(textContent.value || '')
   if (/<\s*html[\s>]/i.test(content)) return content
@@ -347,23 +345,6 @@ watch(() => [props.open, props.record], ([visible]) => {
   if (visible && props.record) initializePreview()
   if (!visible) resetPreview()
 }, { immediate: true })
-
-function getPreviewType(record) {
-  const mime = String(record?.mimeType || '').toLowerCase()
-  const ext = String(record?.originalName || '').split('.').pop().toLowerCase()
-  if (mime.startsWith('image/') || record?.fileClass === 'image') return 'image'
-  if (mime.startsWith('video/') || ['mp4', 'webm', 'ogg', 'mov', 'avi', 'mkv'].includes(ext)) return 'video'
-  if (mime.startsWith('audio/') || ['mp3', 'wav', 'ogg', 'flac', 'aac', 'm4a', 'wma'].includes(ext)) return 'audio'
-  if (mime === 'application/pdf' || ext === 'pdf') return 'pdf'
-  if (mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || ext === 'docx') return 'docx'
-  if (mime === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' || ['xlsx', 'csv', 'tsv', 'tab'].includes(ext)) return 'spreadsheet'
-  if (mime === 'application/vnd.openxmlformats-officedocument.presentationml.presentation' || ext === 'pptx') return 'presentation'
-  if (['doc', 'xls', 'ppt'].includes(ext)) return 'unsupported-office'
-  if (mime === 'text/markdown' || ['md', 'markdown', 'mdown', 'mkdn'].includes(ext)) return 'markdown'
-  if (['text/html', 'application/xhtml+xml'].includes(mime) || ['html', 'htm', 'xhtml'].includes(ext)) return 'html'
-  if (mime.startsWith('text/') || ['js', 'jsx', 'ts', 'tsx', 'mjs', 'cjs', 'mts', 'cts', 'vue', 'svelte', 'astro', 'json', 'map', 'yml', 'yaml', 'xml', 'html', 'xhtml', 'css', 'scss', 'less', 'txt', 'log', 'mdx', 'sh', 'bat', 'ps1', 'py', 'java', 'go', 'rb', 'php', 'sql', 'graphql', 'gql', 'proto', 'c', 'cpp', 'h', 'cs', 'kt', 'swift', 'rs', 'dart', 'ex', 'exs', 'pl', 'r', 'asm', 'ini', 'conf', 'properties', 'toml', 'env', 'lock', 'diff', 'patch', 'gitignore', 'editorconfig', 'npmrc', 'prettierrc', 'eslintrc', 'dockerfile', 'code-profile'].includes(ext)) return 'text'
-  return 'other'
-}
 
 function initializePreview() {
   resetPreview()

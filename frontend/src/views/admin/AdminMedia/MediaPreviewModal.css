@@ -223,6 +223,7 @@
   background: var(--console-surface);
 }
 
+.media-preview-workspace__stage.is-email,
 .media-preview-workspace__stage.is-spreadsheet,
 .media-preview-workspace__stage.is-presentation {
   display: block;
@@ -240,7 +241,6 @@
 .media-preview-workspace__stage.is-docx,
 .media-preview-workspace__stage.is-html,
 .media-preview-workspace__stage.is-text,
-.media-preview-workspace__stage.is-unsupported-office,
 .media-preview-workspace__stage.is-other {
   background: var(--console-surface-muted);
 }
