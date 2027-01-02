@@ -19,17 +19,20 @@
         <LedgerBookSelect
           v-model:value="form.bookId"
           :options="bookOptions"
+          class="ledger-book-select--form"
           placeholder="请选择所属账本"
         />
       </a-form-item>
       <div class="ledger-entry-modal__grid">
         <a-form-item label="类型" name="type">
-          <a-select v-model:value="form.type" :options="typeOptions" @change="form.categoryId = undefined" />
+          <a-select v-model:value="form.type" :options="typeOptions" show-search option-filter-prop="label" @change="form.categoryId = undefined" />
         </a-form-item>
         <a-form-item label="分类" name="categoryId">
           <a-select
             v-model:value="form.categoryId"
             :options="categoryOptions"
+            :loading="loadingCategories"
+            :disabled="!form.bookId || loadingCategories"
             show-search
             option-filter-prop="label"
             placeholder="请选择分类"
@@ -62,7 +65,8 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
-import { createLedgerEntry, updateLedgerEntry } from '@/services/ledger'
+import { createLedgerEntry, listLedgerCategories, updateLedgerEntry } from '@/services/ledger'
+import { resolveWriteBookId } from './ledgerBooks'
 import LedgerBookSelect from './LedgerBookSelect.vue'
 
 const props = defineProps({
@@ -101,9 +105,10 @@ const rules = {
   amount: [{ required: true, message: '请输入金额' }]
 }
 
-const activeBookId = computed(() => props.entry?.bookId || form.bookId || (props.bookId !== 'all' ? props.bookId : ''))
-const categoryOptions = computed(() => props.categories
-  .filter((item) => !activeBookId.value || item.bookId === activeBookId.value)
+const loadingCategories = ref(false)
+const localCategories = ref([])
+const categoryOptions = computed(() => localCategories.value
+  .filter((item) => item.bookId === form.bookId)
   .filter((item) => item.type === form.type && !item.archived)
   .map((item) => ({ label: item.name, value: item.id })))
 
@@ -117,12 +122,9 @@ function toDateInput(value) {
 
 function resetForm() {
   form.occurredAt = toDateInput(new Date())
-  form.bookId = props.bookId !== 'all' ? props.bookId : props.bookOptions[0]?.value || ''
+  form.bookId = resolveWriteBookId(props.bookId, props.bookOptions)
   form.type = 'expense'
-  const defaultBookId = form.bookId
-  form.categoryId = props.categories.find((item) => (
-    item.type === 'expense' && !item.archived && (!defaultBookId || item.bookId === defaultBookId)
-  ))?.id
+  form.categoryId = undefined
   form.amount = null
   form.note = ''
   form.dailyNote = ''
@@ -148,7 +150,30 @@ watch(
   }
 )
 
+watch([() => props.open, () => form.bookId], async ([visible, bookId], _, onCleanup) => {
+  // 从单本视图切换所属账本时，父页只加载过原账本的分类。过期响应不能覆盖新选择。
+  let current = true
+  onCleanup(() => { current = false })
+  loadingCategories.value = false
+  localCategories.value = []
+  if (!props.entry?.id) form.categoryId = undefined
+  if (!visible || !bookId) return
+  const existing = props.categories.filter((item) => item.bookId === bookId)
+  try {
+    loadingCategories.value = !existing.length
+    const items = existing.length ? existing : await listLedgerCategories({ bookId })
+    if (!current) return
+    localCategories.value = items
+    if (!props.entry?.id) form.categoryId = categoryOptions.value[0]?.value
+  } catch (error) {
+    if (current) message.error(error.message || '分类加载失败')
+  } finally {
+    if (current) loadingCategories.value = false
+  }
+})
+
 async function submit() {
+  if (loadingCategories.value || submitting.value) return
   try {
     await formRef.value?.validate()
   } catch {

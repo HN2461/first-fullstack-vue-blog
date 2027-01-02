@@ -8,6 +8,7 @@
           class="ledger-toolbar__book-select"
           :options="bookOptions"
           :bordered="false"
+          include-all
           allow-clear
           @change="emit('update:bookId', $event)"
         />
@@ -49,10 +50,10 @@
         </button>
         <template #overlay>
           <a-menu @click="$emit('action', $event.key)">
-            <a-menu-item key="manageBooks">
+            <a-menu-item v-if="canManageBooks" key="manageBooks">
               <BookOutlined /> 账本管理
             </a-menu-item>
-            <a-menu-divider />
+            <a-menu-divider v-if="canManageBooks" />
             <a-menu-item key="categories">
               <AppstoreOutlined /> 分类管理
             </a-menu-item>
@@ -85,6 +86,7 @@ import ResponsiveDateRange from '@/components/ResponsiveDateRange.vue'
 import LedgerBookSelect from './LedgerBookSelect.vue'
 
 const props = defineProps({
+  canManageBooks: { type: Boolean, default: false },
   bookId: { type: String, default: '' },
   bookOptions: { type: Array, default: () => [] },
   period: { type: String, default: 'thisMonth' },

@@ -96,6 +96,21 @@ describe('ledger Excel import synchronization', () => {
     return { previewResponse, commitResponse }
   }
 
+  it('预览后归档仍会阻止确认同步，新预览也不能写入归档账本', async () => {
+    const preview = () => request(app).post('/api/ledger/imports/preview')
+      .set('Authorization', `Bearer ${token}`)
+      .field('bookId', bookId)
+      .attach('file', buildLedgerWorkbookBuffer(), 'ledger.xlsx')
+    const { body } = await preview().expect(200)
+    expect(body.data.bookId).toBe(bookId)
+    await request(app).patch(`/api/ledger/books/${bookId}`)
+      .set('Authorization', `Bearer ${token}`).send({ status: 'archived' }).expect(200)
+    await preview().expect(409)
+    await request(app).post(`/api/ledger/imports/${body.data.id}/commit`)
+      .set('Authorization', `Bearer ${token}`).expect(409)
+    expect(await LedgerEntry.countDocuments({ bookId })).toBe(0)
+  })
+
   it('preserves a Chinese upload filename in preview, commit, history and storage', async () => {
     const filename = '2026年6月份收支明细.xlsx'
     const { previewResponse, commitResponse } = await previewAndCommit(buildLedgerWorkbookBuffer(), filename)

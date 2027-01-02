@@ -13,6 +13,11 @@ export function updateLedgerBook(id, data) {
   return http.patch(`/api/ledger/books/${id}`, data)
 }
 
+/** 提交使用中账本的原顺序 expectedIds 和目标顺序 bookIds，返回完整列表。顺序过期时接口返回 409。 */
+export function reorderLedgerBooks(expectedIds, bookIds) {
+  return http.patch('/api/ledger/books/order', { expectedIds, bookIds })
+}
+
 export function listLedgerCategories(params = {}) {
   return http.get('/api/ledger/categories', { params })
 }

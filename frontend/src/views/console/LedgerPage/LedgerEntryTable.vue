@@ -21,7 +21,8 @@
         <LedgerBookSelect
           :value="bookId"
           class="ledger-filter ledger-filter-book"
-          :options="[{ label: '全部账本', value: 'all' }, ...bookOptions]"
+          :options="bookOptions"
+          include-all
           allow-clear
           @change="emit('update-book-id', $event)"
         />
@@ -81,7 +82,7 @@
               <a-menu-item key="new-entry">
                 <PlusOutlined /> 新增流水
               </a-menu-item>
-              <a-menu-item key="batch-edit" :disabled="!selectedKeys.length">
+              <a-menu-item key="batch-edit" :disabled="!selectedKeys.length || includesArchived">
                 <EditOutlined /> 批量修改
               </a-menu-item>
               <a-menu-divider />
@@ -154,7 +155,8 @@
         <span class="ledger-muted ledger-cell-center ledger-ellipsis-cell">{{ formatTime(record.updatedAt) }}</span>
       </template>
       <template v-else-if="column.key === 'action'">
-        <a-space size="small">
+        <a-tag v-if="record.book?.status === 'archived'" :bordered="false">已归档</a-tag>
+        <a-space v-else size="small">
           <a-tooltip title="编辑">
             <a-button type="text" aria-label="编辑流水" @click="$emit('edit', record)">
               <template #icon><EditOutlined /></template>
@@ -195,6 +197,8 @@ const emit = defineEmits(['edit', 'delete', 'batch-edit', 'export', 'update-book
 const tableRef = ref(null)
 const selectedKeys = ref([])
 const selectedRows = ref([])
+// 归档流水仍可勾选导出，但不能参与批量修改。
+const includesArchived = computed(() => selectedRows.value.some((row) => row.book?.status === 'archived'))
 const searchKeyword = ref('')
 let keywordTimer = null
 const filters = reactive({
@@ -363,7 +367,8 @@ onUnmounted(() => {
 
 watch(
   () => [props.bookId, props.range?.[0], props.range?.[1], props.refreshKey],
-  () => {
+  ([bookId], [previousId]) => {
+    if (bookId !== previousId) filters.categoryId = ''
     // 查询范围变化时清掉旧选择，避免切换账本后误批量修改上一账本的流水。
     clearSelection()
     reload()

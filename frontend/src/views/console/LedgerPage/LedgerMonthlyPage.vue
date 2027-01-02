@@ -34,7 +34,8 @@
         <LedgerBookSelect
           :value="bookId"
           class="ledger-inline-book-select"
-          :options="[{ label: '全部账本', value: 'all' }, ...bookOptions]"
+          :options="bookOptions"
+          include-all
           allow-clear
           @change="$emit('update-book-id', $event)"
         />

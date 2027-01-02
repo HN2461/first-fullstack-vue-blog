@@ -1,5 +1,6 @@
 import multer from 'multer'
 import { Router } from 'express'
+import { withResourceLocks } from '#modules/media/services/resourceLock.service.js'
 import { MulterError } from 'multer'
 import { requireAnyMenuAccess, requireAuth } from '#middlewares/auth.js'
 import { ok } from '#utils/apiResponse.js'
@@ -7,6 +8,7 @@ import { asyncHandler } from '#utils/asyncHandler.js'
 import {
   createLedgerBook,
   listLedgerBooks,
+  reorderLedgerBooks,
   updateLedgerBook
 } from '#modules/ledger/services/ledgerBook.service.js'
 import {
@@ -36,6 +38,7 @@ import {
 } from '#modules/ledger/services/ledgerMoment.service.js'
 import {
   ledgerBookCreateSchema,
+  ledgerBookOrderSchema,
   ledgerBookUpdateSchema,
   ledgerCategoryCreateSchema,
   ledgerCategoryUpdateSchema,
@@ -95,16 +98,31 @@ const canAccessLedgerMoments = requireAnyMenuAccess(['/console/ledger/moments'])
 
 ledgerRouter.use(requireAuth)
 
-ledgerRouter.get('/books', canAccessLedger, asyncHandler(async (req, res) => {
+/**
+ * 按登录用户串行执行账本列表读取和账务写入，避免归档、排序与导入交错。
+ * 接收已鉴权的路由处理器，返回 Express 中间件。异常交给统一错误处理并释放锁。
+ * 与项目其他业务一致，此锁用于当前 PM2 单进程环境。
+ */
+function serializedLedgerHandler(handler) {
+  return asyncHandler((req, res) =>
+    withResourceLocks(['ledger:' + req.user._id], () => handler(req, res)))
+}
+
+ledgerRouter.get('/books', canAccessLedger, serializedLedgerHandler(async (req, res) => {
   res.json(ok(await listLedgerBooks(req.user._id, req.query)))
 }))
 
-ledgerRouter.post('/books', canAccessLedgerEntries, asyncHandler(async (req, res) => {
+ledgerRouter.post('/books', canAccessLedgerEntries, serializedLedgerHandler(async (req, res) => {
   const input = parseBody(ledgerBookCreateSchema, req.body)
   res.status(201).json(ok(await createLedgerBook(req.user._id, input), '账本已创建'))
 }))
 
-ledgerRouter.patch('/books/:id', canAccessLedgerEntries, asyncHandler(async (req, res) => {
+ledgerRouter.patch('/books/order', canAccessLedgerEntries, serializedLedgerHandler(async (req, res) => {
+  const input = parseBody(ledgerBookOrderSchema, req.body)
+  res.json(ok(await reorderLedgerBooks(req.user._id, input), '账本顺序已保存'))
+}))
+
+ledgerRouter.patch('/books/:id', canAccessLedgerEntries, serializedLedgerHandler(async (req, res) => {
   const input = parseBody(ledgerBookUpdateSchema, req.body)
   res.json(ok(await updateLedgerBook(req.user._id, req.params.id, input), '账本已更新'))
 }))
@@ -113,12 +131,12 @@ ledgerRouter.get('/categories', canAccessLedger, asyncHandler(async (req, res) =
   res.json(ok(await listLedgerCategories(req.user._id, req.query)))
 }))
 
-ledgerRouter.post('/categories', canAccessLedgerCategories, asyncHandler(async (req, res) => {
+ledgerRouter.post('/categories', canAccessLedgerCategories, serializedLedgerHandler(async (req, res) => {
   const input = parseBody(ledgerCategoryCreateSchema, req.body)
   res.status(201).json(ok(await createLedgerCategory(req.user._id, input), '分类已创建'))
 }))
 
-ledgerRouter.patch('/categories/:id', canAccessLedgerCategories, asyncHandler(async (req, res) => {
+ledgerRouter.patch('/categories/:id', canAccessLedgerCategories, serializedLedgerHandler(async (req, res) => {
   const input = parseBody(ledgerCategoryUpdateSchema, req.body)
   res.json(ok(await updateLedgerCategory(req.user._id, req.params.id, input), '分类已更新'))
 }))
@@ -132,22 +150,22 @@ ledgerRouter.get('/entries', canAccessLedgerEntries, asyncHandler(async (req, re
   res.json(ok(await listLedgerEntries(req.user._id, input)))
 }))
 
-ledgerRouter.post('/entries', canAccessLedgerEntries, asyncHandler(async (req, res) => {
+ledgerRouter.post('/entries', canAccessLedgerEntries, serializedLedgerHandler(async (req, res) => {
   const input = parseBody(ledgerEntryCreateSchema, req.body)
   res.status(201).json(ok(await createLedgerEntry(req.user._id, input), '流水已创建'))
 }))
 
-ledgerRouter.patch('/entries/batch', canAccessLedgerEntries, asyncHandler(async (req, res) => {
+ledgerRouter.patch('/entries/batch', canAccessLedgerEntries, serializedLedgerHandler(async (req, res) => {
   const input = parseBody(ledgerEntryBatchUpdateSchema, req.body)
   res.json(ok(await batchUpdateLedgerEntries(req.user._id, input), '流水已批量更新'))
 }))
 
-ledgerRouter.patch('/entries/:id', canAccessLedgerEntries, asyncHandler(async (req, res) => {
+ledgerRouter.patch('/entries/:id', canAccessLedgerEntries, serializedLedgerHandler(async (req, res) => {
   const input = parseBody(ledgerEntryUpdateSchema, req.body)
   res.json(ok(await updateLedgerEntry(req.user._id, req.params.id, input), '流水已更新'))
 }))
 
-ledgerRouter.delete('/entries/:id', canAccessLedgerEntries, asyncHandler(async (req, res) => {
+ledgerRouter.delete('/entries/:id', canAccessLedgerEntries, serializedLedgerHandler(async (req, res) => {
   res.json(ok(await deleteLedgerEntry(req.user._id, req.params.id), '流水已删除'))
 }))
 
@@ -171,12 +189,12 @@ ledgerRouter.get('/imports', canAccessLedgerImports, asyncHandler(async (req, re
   res.json(ok(await listLedgerImports(req.user._id, input)))
 }))
 
-ledgerRouter.post('/imports/preview', canAccessLedgerImports, handleImportUpload, asyncHandler(async (req, res) => {
+ledgerRouter.post('/imports/preview', canAccessLedgerImports, handleImportUpload, serializedLedgerHandler(async (req, res) => {
   const input = parseBody(ledgerImportPreviewSchema, req.body)
   res.json(ok(await previewLedgerImport(req.user._id, input, req.file), 'Excel 解析完成'))
 }))
 
-ledgerRouter.post('/imports/:id/commit', canAccessLedgerImports, asyncHandler(async (req, res) => {
+ledgerRouter.post('/imports/:id/commit', canAccessLedgerImports, serializedLedgerHandler(async (req, res) => {
   res.json(ok(await commitLedgerImport(req.user._id, req.params.id), '账本已按 Excel 同步'))
 }))
 

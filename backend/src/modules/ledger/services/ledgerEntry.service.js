@@ -177,6 +177,7 @@ export async function batchUpdateLedgerEntries(userId, input) {
 
 export async function deleteLedgerEntry(userId, id) {
   const entry = await findOwnedEntry(id, userId)
+  await findWritableBook(entry.bookId, userId)
   await entry.deleteOne()
   return { id: entry._id.toString(), deleted: true }
 }

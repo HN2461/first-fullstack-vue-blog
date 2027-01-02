@@ -18,12 +18,6 @@ const DEFAULT_INCOME_CATEGORIES = [
   ['其他收入', '#2563eb', 'PlusCircleOutlined']
 ]
 
-function normalizeBookQuery(userId, options = {}) {
-  const query = { userId }
-  if (options.status) query.status = options.status
-  return query
-}
-
 async function findOwnedBook(bookId, userId) {
   const id = toObjectId(bookId, 'LEDGER_BOOK_NOT_FOUND', '账本不存在')
   const book = await LedgerBook.findOne({ _id: id, userId })
@@ -77,21 +71,78 @@ async function seedDefaultCategories(userId, bookId) {
   return items.length
 }
 
+/**
+ * 按用户读取账本，可用 options.status 筛选。返回使用中在前的有序列表，无账本时返回空数组。
+ * 查询不创建账本；首次记账由用户明确命名，历史账本仍按原 id 保留。
+ */
 export async function listLedgerBooks(userId, options = {}) {
-  // 查询不创建账本；首次记账由用户明确命名，历史账本仍按原 id 保留。
-  const books = await LedgerBook.find(normalizeBookQuery(userId, options)).sort({ sortOrder: 1, createdAt: 1 })
-  return books.map((book) => book.toSafeJSON())
+  const books = await LedgerBook.find({ userId }).sort({ createdAt: -1, _id: -1 })
+  // ensureLedgerBooks 曾按创建先后写入 10/20/30。仅识别原始种子序列，其他已有排序照常保留。
+  const ranks = books.map((book) => book.sortOrder).filter(Boolean).join(',')
+  const seeded = ranks === '30,20' || ranks === '30,20,10'
+  const active = books.filter((book) => book.status === 'active')
+  const archived = books.filter((book) => book.status === 'archived')
+  // 0 预留给新账本。同一顺位沿用创建时间倒序，编辑、补账和导入都不改变位置。
+  if (!seeded) active.sort((a, b) => a.sortOrder - b.sortOrder)
+  return [...active, ...archived]
+    .filter((book) => !options.status || book.status === options.status)
+    .map((book) => book.toSafeJSON())
 }
 
+/** 为 userId 创建 input 指定的账本并初始化分类，返回新账本，保存失败时向上抛错。 */
 export async function createLedgerBook(userId, input) {
-  const book = await LedgerBook.create({ ...input, userId })
+  const book = await LedgerBook.create({ ...input, userId, sortOrder: 0 })
   await seedDefaultCategories(userId, book._id)
   return book.toSafeJSON()
 }
 
+/** 更新本人的账本 id，返回修改后的账本。找不到时返回 404，恢复时追加至使用中末尾。 */
 export async function updateLedgerBook(userId, id, input) {
   const book = await findOwnedBook(id, userId)
+  if (book.status === 'archived' && input.status === 'active') {
+    const active = await listLedgerBooks(userId, { status: 'active' })
+    // 先固定当前可见顺序，避免恢复旧种子账本时其余账本重新按历史序号排列。
+    await saveActiveOrder(userId, active, active.map((item) => item.id))
+    book.sortOrder = active.length + 1
+  }
   Object.assign(book, input)
   await book.save()
   return book.toSafeJSON()
+}
+
+function orderConflict() {
+  return createError(409, 'LEDGER_BOOK_ORDER_CHANGED', '账本列表已变化，请刷新后重新排序')
+}
+
+async function saveActiveOrder(userId, active, ids) {
+  const byId = new Map(active.map((book) => [book.id, book]))
+  const changes = []
+  ids.forEach((id, index) => {
+    const { sortOrder } = byId.get(id)
+    if (sortOrder === index + 1) return
+    changes.push({
+      updateOne: {
+        filter: { _id: id, userId, status: 'active', sortOrder },
+        update: { $set: { sortOrder: index + 1 } }
+      }
+    })
+  })
+  if (!changes.length) return
+  const result = await LedgerBook.bulkWrite(changes)
+  if (result.matchedCount !== changes.length) throw orderConflict()
+}
+
+/**
+ * 按 userId 保存使用中账本的完整顺序，返回包含归档项的最新列表。
+ * expectedIds 是操作前的顺序，bookIds 是目标顺序。过期、缺项或含其他用户账本时拒绝整次请求。
+ */
+export async function reorderLedgerBooks(userId, { expectedIds, bookIds }) {
+  const active = await listLedgerBooks(userId, { status: 'active' })
+  const incoming = new Set(bookIds)
+  if (active.length !== expectedIds.length || active.length !== bookIds.length ||
+      active.some((book, index) => expectedIds[index] !== book.id || !incoming.has(book.id))) {
+    throw orderConflict()
+  }
+  await saveActiveOrder(userId, active, bookIds)
+  return listLedgerBooks(userId)
 }

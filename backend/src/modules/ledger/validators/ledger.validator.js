@@ -16,11 +16,19 @@ export const ledgerBookCreateSchema = z.object({
   name: z.string().trim().min(1, '账本名称不能为空').max(60, '账本名称不能超过 60 个字符'),
   currency: z.string().trim().min(1).max(8).optional().default('CNY'),
   description: z.string().trim().max(240, '账本说明不能超过 240 个字符').optional().default(''),
-  status: z.enum(LEDGER_BOOK_STATUSES).optional().default('active'),
-  sortOrder: z.coerce.number().int().min(0).max(9999).optional().default(0)
+  status: z.enum(LEDGER_BOOK_STATUSES).optional().default('active')
 }).strict('存在不支持的账本字段')
 
 export const ledgerBookUpdateSchema = partialObjectSchema(ledgerBookCreateSchema).strict('存在不支持的账本字段')
+
+// 单本编辑不能绕过完整列表校验来抢占首选位置。
+const bookIds = z.array(z.string().regex(objectIdPattern, '账本 id 不正确')).min(1).max(9999)
+  .refine((ids) => new Set(ids).size === ids.length, '账本不能重复')
+
+export const ledgerBookOrderSchema = z.object({
+  expectedIds: bookIds,
+  bookIds
+}).strict('存在不支持的排序字段')
 
 export const ledgerCategoryCreateSchema = z.object({
   bookId: z.string().regex(objectIdPattern, '账本 id 不正确'),

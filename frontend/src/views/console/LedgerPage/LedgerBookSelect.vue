@@ -1,7 +1,8 @@
 <template>
   <a-select
+    ref="selectRef"
     :value="value"
-    :options="options"
+    :options="choices"
     :title="selectedName"
     :bordered="bordered"
     :allow-clear="allowClear"
@@ -12,30 +13,45 @@
     :virtual="false"
     show-search
     option-filter-prop="label"
-    @update:value="$emit('update:value', $event)"
-    @change="$emit('change', $event)"
-    @clear="handleClear"
-  />
+    @dropdown-visible-change="onDropdownVisible"
+    @change="handleChange"
+  >
+    <template #option="{ label, preferred }">
+      {{ label }}
+      <a-tag v-if="preferred" color="blue" :bordered="false">首选</a-tag>
+    </template>
+  </a-select>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { getBookChoices } from './ledgerBooks'
 
 // 下拉选项允许多行名称，关闭固定行高的虚拟列表以保持滚动与键盘选择准确。
 const props = defineProps({
-  value: { type: String, default: '' },
+  value: { type: String, default: undefined },
   options: { type: Array, default: () => [] },
   bordered: { type: Boolean, default: true },
   allowClear: { type: Boolean, default: false },
-  clearValue: { type: String, default: 'all' }
+  includeAll: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['update:value', 'change'])
-const selectedName = computed(() => props.options.find((item) => item.value === props.value)?.label || '')
+const selectRef = ref(null)
+const choices = computed(() => getBookChoices(props.options, props.includeAll))
+const selectedName = computed(() => props.value === 'all'
+  ? '全部账本'
+  : props.options.find((item) => item.value === props.value)?.label || '')
 
-function handleClear() {
-  emit('update:value', props.clearValue)
-  emit('change', props.clearValue)
+function onDropdownVisible(open) {
+  // 单选组件会自动滚到当前选项。列表较长时也要让首选账本在展开时可见。
+  if (open) requestAnimationFrame(() => selectRef.value?.scrollTo({ index: 0, align: 'top' }))
+}
+
+function handleChange(value) {
+  const next = value ?? (props.includeAll ? 'all' : undefined)
+  emit('update:value', next)
+  emit('change', next)
 }
 </script>
 

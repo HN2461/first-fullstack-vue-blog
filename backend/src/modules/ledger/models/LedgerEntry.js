@@ -102,9 +102,10 @@ ledgerEntrySchema.methods.toSafeJSON = function toSafeJSON() {
   return {
     id: this._id.toString(),
     userId: this.userId?.toString?.(),
-    bookId: this.bookId?.toString?.(),
+    // 列表查询会填充账本文档，仍须返回真实 id 供跨账本筛选与编辑使用。
+    bookId: this.bookId?._id?.toString() || this.bookId?.toString(),
     book: this.bookId && typeof this.bookId === 'object'
-      ? { id: this.bookId._id?.toString?.(), name: this.bookId.name }
+      ? { id: this.bookId._id?.toString?.(), name: this.bookId.name, status: this.bookId.status }
       : null,
     occurredAt: this.occurredAt,
     type: this.type,

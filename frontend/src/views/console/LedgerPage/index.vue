@@ -3,7 +3,8 @@
     <LedgerPageToolbar
       v-if="isOverviewRoute && booksLoaded && books.length"
       :book-id="selectedBookId"
-      :book-options="allBookOptions"
+      :book-options="bookOptions"
+      :can-manage-books="canManageBooks"
       :period="activePeriod"
       :range="queryRange"
       :period-options="periodOptions"
@@ -11,17 +12,20 @@
       @update:book-id="handleBookChange"
       @update:period="selectPeriod"
       @update:range="handleCustomRangeChange"
-      @reload="reloadAll"
+      @reload="refreshBooks"
       @action="handleMenuAction"
     />
 
-    <a-spin v-if="!booksLoaded && !isMomentsRoute" />
+    <a-result v-if="booksFailed && !booksLoaded && !isMomentsRoute" status="error" title="账本列表加载失败">
+      <template #extra><a-button type="primary" @click="refreshBooks()">重新加载</a-button></template>
+    </a-result>
+    <a-spin v-else-if="!booksLoaded && !isMomentsRoute" />
     <a-empty
       v-else-if="!books.length && !isMomentsRoute"
       class="ledger-books-empty"
       :description="canManageBooks ? '暂无账本，请先新建一个账本' : '暂无账本'"
     >
-      <a-button v-if="canManageBooks" type="primary" @click="openBookEditor()">新建账本</a-button>
+      <a-button v-if="canManageBooks" type="primary" @click="bookManageOpen = true">新建账本</a-button>
     </a-empty>
 
     <RouterView
@@ -60,56 +64,18 @@
     <LedgerImportModal
       v-model:open="importModalOpen"
       :book-id="selectedBookId"
-      :default-book-id="selectedBookId"
-      :book-options="bookOptions.filter((item) => item.value !== 'all')"
+      :book-options="bookOptions"
       @imported="reloadAll"
     />
 
-    <a-modal
+    <LedgerBookManager
+      v-if="canManageBooks"
       v-model:open="bookManageOpen"
-      title="账本管理"
-      :width="640"
-      :footer="null"
-      :body-style="{ maxHeight: '68vh', overflowY: 'auto' }"
-      destroy-on-close
-    >
-      <div class="ledger-book-manage">
-        <div class="ledger-book-manage__toolbar">
-          <span>账本只允许归档，不直接删除历史数据。</span>
-          <a-button type="primary" size="small" @click="openBookEditor()">新建账本</a-button>
-        </div>
-        <div v-for="book in books" :key="book.id" class="ledger-book-row">
-          <div class="ledger-book-row__main">
-            <strong>{{ book.name }}</strong>
-            <span>{{ book.description || '暂无说明' }}</span>
-          </div>
-          <a-tag :color="book.status === 'archived' ? 'default' : 'green'">{{ book.status === 'archived' ? '已归档' : '使用中' }}</a-tag>
-          <a-button size="small" @click="openBookEditor(book)">编辑</a-button>
-        </div>
-      </div>
-    </a-modal>
-
-    <a-modal
-      v-model:open="bookEditorOpen"
-      :title="editingBook ? '编辑账本' : '新建账本'"
-      :confirm-loading="bookSubmitting"
-      ok-text="保存"
-      cancel-text="取消"
-      :body-style="{ maxHeight: '68vh', overflowY: 'auto' }"
-      @ok="saveBook"
-    >
-      <a-form layout="vertical">
-        <a-form-item label="账本名称" required>
-          <a-input v-model:value="bookForm.name" maxlength="60" show-count placeholder="例如：杭漂、杭州工作期｜公司名称" />
-        </a-form-item>
-        <a-form-item label="说明">
-          <a-textarea v-model:value="bookForm.description" maxlength="240" show-count :rows="3" />
-        </a-form-item>
-        <a-form-item v-if="editingBook" label="状态">
-          <a-select v-model:value="bookForm.status" :options="bookStatusOptions" show-search option-filter-prop="label" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+      :books="books"
+      :refreshing="refreshingBooks"
+      @changed="refreshBooks"
+      @reordered="books = $event"
+    />
 
     <LedgerCategoryDrawer
       v-model:open="categoryDrawerOpen"
@@ -171,11 +137,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onActivated, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import { useAuthStore } from '@/stores/auth'
 import ResponsiveDateRange from '@/components/ResponsiveDateRange.vue'
+import LedgerBookManager from './LedgerBookManager.vue'
+import { getBookOptions } from './ledgerBooks'
 import LedgerCategoryDrawer from './LedgerCategoryDrawer.vue'
 import LedgerCategoryModal from './LedgerCategoryModal.vue'
 import LedgerEntryModal from './LedgerEntryModal.vue'
@@ -187,9 +155,7 @@ import {
   getLedgerInsights,
   getLedgerSummary,
   listLedgerBooks,
-  listLedgerCategories,
-  createLedgerBook,
-  updateLedgerBook
+  listLedgerCategories
 } from '@/services/ledger'
 
 const loading = ref(false)
@@ -198,6 +164,7 @@ const route = useRoute()
 const router = useRouter()
 const books = ref([])
 const booksLoaded = ref(false)
+const booksFailed = ref(false)
 const categories = ref([])
 const selectedBookId = ref('')
 const activePeriod = ref('thisMonth')
@@ -211,10 +178,7 @@ const exportModalOpen = ref(false)
 const exporting = ref(false)
 const categoryDrawerOpen = ref(false)
 const bookManageOpen = ref(false)
-const bookEditorOpen = ref(false)
-const bookSubmitting = ref(false)
-const editingBook = ref(null)
-const bookForm = reactive({ name: '', description: '', status: 'active' })
+const refreshingBooks = ref(false)
 const currentEntry = ref(null)
 const currentCategory = ref(null)
 const exportForm = reactive({
@@ -232,18 +196,8 @@ const periodOptions = [
   { label: '全部', value: 'all', tip: '查看全部账本数据' }
 ]
 
-const bookOptions = computed(() => books.value.map((book) => ({
-  label: book.name,
-  value: book.id
-})))
-const allBookOptions = computed(() => [
-  { label: '全部账本', value: 'all' },
-  ...bookOptions.value
-])
-const bookStatusOptions = [
-  { label: '使用中', value: 'active' },
-  { label: '已归档', value: 'archived' }
-]
+const bookOptions = computed(() => getBookOptions(books.value))
+const selectedBook = computed(() => books.value.find((book) => book.id === selectedBookId.value))
 const selectedBookName = computed(() => selectedBookId.value === 'all'
   ? '全部账本'
   : bookOptions.value.find((item) => item.value === selectedBookId.value)?.label || '')
@@ -306,34 +260,46 @@ function handleCustomRangeChange(value) {
   reloadAll()
 }
 
-async function loadBooks() {
+let booksVersion = 0
+async function refreshBooks(saved, created = false) {
+  const version = ++booksVersion
+  refreshingBooks.value = true
+  booksFailed.value = false
   try {
-    books.value = await listLedgerBooks()
-    const queryBookId = String(route.query.bookId || '')
-    const validBookIds = new Set(books.value.map((book) => book.id))
-    if (queryBookId === 'all' || validBookIds.has(queryBookId)) selectedBookId.value = queryBookId
-    else selectedBookId.value = books.value.length ? 'all' : ''
-  } finally {
+    const result = await listLedgerBooks()
+    if (version !== booksVersion) return
+    books.value = result
+    const requested = created ? saved.id : String(route.query.bookId || '')
+    selectedBookId.value = books.value.some((book) => book.id === requested)
+      ? requested
+      : books.value.length ? 'all' : ''
+    if (created) {
+      // 首次创建后同步路由范围，刷新页面仍进入刚创建的账本。
+      await router.replace({ query: { ...route.query, bookId: saved.id } })
+    }
     booksLoaded.value = true
+    await reloadAll()
+  } catch (error) {
+    if (version !== booksVersion) return
+    message.error(error.message || '账本列表加载失败，请刷新重试')
+    booksFailed.value = true
+  } finally {
+    if (version === booksVersion) refreshingBooks.value = false
   }
 }
 
+let categoryVersion = 0
 async function loadCategories() {
-  if (isMomentsRoute.value) {
-    categories.value = []
-    return
-  }
+  const version = ++categoryVersion
   const categoryBookId = isOverviewRoute.value ? selectedBookId.value : contentBookId.value
-  if (!categoryBookId) {
+  if (isMomentsRoute.value || !categoryBookId) {
     categories.value = []
     return
   }
-  if (categoryBookId === 'all') {
-    const categoryLists = await Promise.all(books.value.map((book) => listLedgerCategories({ bookId: book.id })))
-    categories.value = categoryLists.flat()
-    return
-  }
-  categories.value = await listLedgerCategories({ bookId: categoryBookId })
+  const ids = categoryBookId === 'all' ? books.value.map((book) => book.id) : [categoryBookId]
+  const lists = await Promise.all(ids.map((bookId) => listLedgerCategories({ bookId })))
+  // 快速切换时只接受最后一次查询，避免分类与当前账本不一致。
+  if (version === categoryVersion) categories.value = lists.flat()
 }
 
 async function reloadCategoriesAndSummary() {
@@ -353,11 +319,15 @@ async function reloadAll() {
   }
 }
 
+function hasWriteTarget() {
+  if (books.value.some((book) => book.status === 'active')) return true
+  message.warning('暂无使用中的账本，请先新建或恢复账本')
+  if (canManageBooks.value) bookManageOpen.value = true
+  return false
+}
+
 function openEntryModal(entry = null) {
-  if (!books.value.length && !entry?.id) {
-    if (canManageBooks.value) openBookEditor()
-    return
-  }
+  if (!entry?.id && !hasWriteTarget()) return
   currentEntry.value = entry
   entryModalOpen.value = true
 }
@@ -371,47 +341,12 @@ function openCategoryModal(category = null) {
   categoryModalOpen.value = true
 }
 
-function openBookEditor(book = null) {
-  editingBook.value = book
-  bookForm.name = book?.name || ''
-  bookForm.description = book?.description || ''
-  bookForm.status = book?.status || 'active'
-  bookEditorOpen.value = true
-}
-
-async function saveBook() {
-  if (!bookForm.name.trim()) {
-    message.warning('请输入账本名称')
-    return
-  }
-  bookSubmitting.value = true
-  try {
-    const payload = { name: bookForm.name, description: bookForm.description, status: bookForm.status }
-    const saved = editingBook.value
-      ? await updateLedgerBook(editingBook.value.id, payload)
-      : await createLedgerBook(payload)
-    bookEditorOpen.value = false
-    bookManageOpen.value = false
-    await loadBooks()
-    if (!editingBook.value) {
-      selectedBookId.value = saved.id
-      // 首次创建后同步路由范围，刷新页面仍进入刚创建的账本。
-      await router.replace({ query: { ...route.query, bookId: saved.id } })
-    }
-    message.success(editingBook.value ? '账本已更新' : '账本已创建')
-    await reloadAll()
-  } catch (error) {
-    message.error(error.message || '账本保存失败')
-  } finally {
-    bookSubmitting.value = false
-  }
-}
-
 function handleMenuAction(key) {
-  if (['categories', 'newCategory', 'importExcel'].includes(key) && selectedBookId.value === 'all') {
-    message.warning('请先选择具体账本后再执行此操作')
+  if (['categories', 'newCategory'].includes(key) && selectedBook.value?.status !== 'active') {
+    message.warning('请先选择使用中的账本后再管理分类')
     return
   }
+  if (key === 'importExcel' && !hasWriteTarget()) return
   if (key === 'categories') categoryDrawerOpen.value = true
   else if (key === 'manageBooks') bookManageOpen.value = true
   else if (key === 'newCategory') openCategoryModal()
@@ -506,16 +441,10 @@ function confirmDeleteEntry(entry) {
   })
 }
 
-onMounted(async () => {
-  loading.value = true
-  try {
-    await loadBooks()
-    await reloadAll()
-  } catch (error) {
-    message.error(error.message || '账本数据加载失败')
-  } finally {
-    loading.value = false
-  }
+// 多标签页可缓存明细和报表，回到页面时同步其它页保存的顺序和归档状态。
+onMounted(refreshBooks)
+onActivated(() => {
+  if (booksLoaded.value) refreshBooks()
 })
 </script>
 
@@ -534,48 +463,6 @@ onMounted(async () => {
   border: 1px solid var(--console-border);
   border-radius: 8px;
   background: var(--console-surface);
-}
-
-.ledger-book-manage {
-  display: grid;
-  gap: 10px;
-}
-
-.ledger-book-manage__toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--console-text-secondary);
-  font-size: 12px;
-}
-
-.ledger-book-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--console-border);
-  border-radius: 8px;
-}
-
-.ledger-book-row__main {
-  min-width: 0;
-}
-
-.ledger-book-row__main strong,
-.ledger-book-row__main span {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ledger-book-row__main span {
-  margin-top: 3px;
-  color: var(--console-text-secondary);
-  font-size: 12px;
 }
 
 /* ── 全局覆盖 ── */

@@ -87,6 +87,72 @@ describe('ledger routes', () => {
     })
   })
 
+  async function readBooks(query = {}) {
+    const response = await request(app).get('/api/ledger/books')
+      .set('Authorization', `Bearer ${token}`).query(query).expect(200)
+    return response.body.data
+  }
+
+  function saveOrder(expectedIds, bookIds) {
+    return request(app).patch('/api/ledger/books/order')
+      .set('Authorization', `Bearer ${token}`).send({ expectedIds, bookIds })
+  }
+
+  it('按创建时间读取旧种子顺序且不回写，保留其它自定义顺序', async () => {
+    const [old, recent] = await LedgerBook.create([
+      { userId: user._id, name: '旧阶段', sortOrder: 20, createdAt: new Date('2025-01-01') },
+      { userId: user._id, name: '新阶段', sortOrder: 30, createdAt: new Date('2026-01-01') }
+    ])
+    expect((await readBooks()).map((book) => book.name)).toEqual(['测试账本', '新阶段', '旧阶段'])
+    expect((await LedgerBook.findById(old.id)).sortOrder).toBe(20)
+    await LedgerBook.updateOne({ _id: recent._id }, { $set: { sortOrder: 40 } })
+    expect((await readBooks()).map((book) => book.name)).toEqual(['测试账本', '旧阶段', '新阶段'])
+  })
+
+  it('新建排首位，手动排序后编辑不换位，归档置后，恢复追加至使用中末尾', async () => {
+    const first = (await readBooks())[0].id
+    const create = async (name) => (await request(app).post('/api/ledger/books')
+      .set('Authorization', `Bearer ${token}`).send({ name }).expect(201)).body.data.id
+    const edit = (id, data) => request(app).patch(`/api/ledger/books/${id}`)
+      .set('Authorization', `Bearer ${token}`).send(data).expect(200)
+    const ids = async (query) => (await readBooks(query)).map((book) => book.id)
+    const second = await create('第二本')
+    const third = await create('第三本')
+    expect(await ids()).toEqual([third, second, first])
+    await saveOrder([third, second, first], [first, third, second]).expect(200)
+    await edit(second, { name: '改名后' })
+    expect(await ids()).toEqual([first, third, second])
+    const newest = await create('最新')
+    expect(await ids()).toEqual([newest, first, third, second])
+    await edit(first, { status: 'archived' })
+    expect(await ids()).toEqual([newest, third, second, first])
+    expect(await ids({ status: 'archived' })).toEqual([first])
+    await edit(first, { status: 'active' })
+    expect(await ids({ status: 'active' })).toEqual([newest, third, second, first])
+  })
+
+  it('排序拒绝缺项、重复、归档、跨用户和过期列表，并发保存只接受一份原顺序', async () => {
+    const first = (await readBooks())[0].id
+    const second = await LedgerBook.create({ userId: user._id, name: '另一本' })
+    const third = await LedgerBook.create({ userId: user._id, name: '第三本' })
+    const other = await LedgerBook.create({ userId: new User()._id, name: '其他用户' })
+    const archived = await LedgerBook.create({ userId: user._id, name: '归档', status: 'archived' })
+    const current = [third.id, second.id, first]
+    await saveOrder(current, [first, first, third.id]).expect(400)
+    await saveOrder(current, [first, second.id]).expect(409)
+    await saveOrder(current, [first, second.id, archived.id]).expect(409)
+    await saveOrder(current, [other.id, second.id, first]).expect(409)
+    await saveOrder([...current].reverse(), current).expect(409)
+    expect((await readBooks()).map((book) => book.id)).toEqual([...current, archived.id])
+    const orders = [[first, second.id, third.id], [second.id, third.id, first]]
+    const responses = await Promise.all(orders.map((order) => saveOrder(current, order)))
+    expect(responses.map((res) => res.status).sort()).toEqual([200, 409])
+    const saved = orders[responses.findIndex((res) => res.status === 200)]
+    expect((await readBooks()).map((book) => book.id)).toEqual([...saved, archived.id])
+    expect((await LedgerBook.findById(other.id)).sortOrder).toBe(0)
+    expect((await LedgerBook.findById(archived.id)).sortOrder).toBe(0)
+  })
+
   it('seeds default categories only when a book is explicitly created', async () => {
     const response = await request(app)
       .get('/api/ledger/books')
@@ -753,6 +819,11 @@ describe('ledger routes', () => {
       .query({ bookId })
       .expect(200)
     const category = categoriesResponse.body.data.find((item) => item.type === 'expense')
+    const entry = await request(app).post('/api/ledger/entries')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ bookId, occurredAt: '2026-08-01', type: 'expense', categoryId: category.id, amount: 13, note: '历史支出' })
+      .expect(201)
+    const entryPath = `/api/ledger/entries/${entry.body.data.id}`
 
     await request(app)
       .patch(`/api/ledger/books/${bookId}`)
@@ -767,11 +838,23 @@ describe('ledger routes', () => {
       .expect(409)
     expect(response.body.code).toBe('LEDGER_BOOK_ARCHIVED_READ_ONLY')
 
+    await request(app).delete(entryPath).set('Authorization', `Bearer ${token}`).expect(409)
+    await request(app).patch(entryPath).set('Authorization', `Bearer ${token}`).send({ amount: 19 }).expect(409)
+    await request(app).patch('/api/ledger/entries/batch').set('Authorization', `Bearer ${token}`)
+      .send({ ids: [entry.body.data.id], patch: { note: '不应修改' } }).expect(409)
+    const entries = await request(app).get('/api/ledger/entries')
+      .set('Authorization', `Bearer ${token}`).query({ bookId: 'all', keyword: '历史支出' }).expect(200)
+    expect(entries.body.data.items[0]).toMatchObject({ bookId, amount: 13, book: { status: 'archived' } })
+    const summary = await request(app).get('/api/ledger/summary')
+      .set('Authorization', `Bearer ${token}`).query({ bookId: 'all' }).expect(200)
+    expect(summary.body.data.overview.expense).toBe(13)
+
     await request(app)
       .patch(`/api/ledger/books/${bookId}`)
       .set('Authorization', `Bearer ${token}`)
       .send({ status: 'active' })
       .expect(200)
+    await request(app).delete(entryPath).set('Authorization', `Bearer ${token}`).expect(200)
   })
 
   it('locks category type changes after the category is referenced', async () => {

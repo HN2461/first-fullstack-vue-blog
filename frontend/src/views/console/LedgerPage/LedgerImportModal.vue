@@ -9,7 +9,7 @@
     :destroy-on-close="true"
     :body-style="{ maxHeight: '70vh', overflowY: 'auto' }"
     @ok="handleOk"
-    @cancel="close"
+    @cancel="!submitting && close()"
   >
     <a-form layout="vertical" class="ledger-import-form">
       <a-form-item label="导入目标账本" required>
@@ -17,10 +17,10 @@
           v-model:value="selectedBookId"
           :options="bookOptions"
           class="ledger-book-select--form"
-          :disabled="Boolean(previewResult)"
+          :disabled="submitting || Boolean(previewResult)"
           placeholder="请选择本次导入要更新的账本"
         />
-        <div class="ledger-import-help">当前页面选中的账本只作为默认值，本次导入以这里的选择为准。</div>
+        <div class="ledger-import-help">{{ targetHint }}</div>
       </a-form-item>
     </a-form>
 
@@ -28,6 +28,7 @@
       v-if="!previewResult"
       :before-upload="beforeUpload"
       :file-list="fileList"
+      :disabled="submitting"
       accept=".xls,.xlsx"
       :max-count="1"
       @remove="removeFile"
@@ -103,6 +104,7 @@ import { message } from 'ant-design-vue'
 import { UploadOutlined } from '@ant-design/icons-vue'
 import BlogTable from '@/components/BlogTable.vue'
 import LedgerBookSelect from './LedgerBookSelect.vue'
+import { resolveWriteBookId } from './ledgerBooks'
 import { commitLedgerImport, previewLedgerImport } from '@/services/ledger'
 import { formatMoney } from './ledgerChartOptions'
 import { formatDate } from './ledgerUtils'
@@ -110,7 +112,6 @@ import { formatDate } from './ledgerUtils'
 const props = defineProps({
   open: { type: Boolean, default: false },
   bookId: { type: String, default: '' },
-  defaultBookId: { type: String, default: '' },
   bookOptions: { type: Array, default: () => [] }
 })
 
@@ -121,6 +122,12 @@ const selectedFile = ref(null)
 const fileList = ref([])
 const previewResult = ref(null)
 const selectedBookId = ref('')
+const targetHint = computed(() => {
+  if (previewResult.value) return '预览已锁定目标账本，重新选择请取消后再导入。'
+  if (props.bookId === 'all') return '默认选择首选账本，解析前可更换导入目标。'
+  if (!resolveWriteBookId(props.bookId, props.bookOptions)) return '当前账本不可写，请手动选择本次导入的目标账本。'
+  return '默认选择当前账本，解析前可更换导入目标。'
+})
 
 const selectedBookName = computed(() => props.bookOptions.find((item) => item.value === selectedBookId.value)?.label || '未选择')
 
@@ -159,7 +166,7 @@ watch(
   () => props.open,
   (visible) => {
     if (!visible) return
-    selectedBookId.value = props.defaultBookId || props.bookId || props.bookOptions[0]?.value || ''
+    selectedBookId.value = resolveWriteBookId(props.bookId, props.bookOptions)
     selectedFile.value = null
     fileList.value = []
     previewResult.value = null
@@ -182,7 +189,8 @@ function close() {
 }
 
 async function handleOk() {
-  if (!selectedBookId.value) {
+  if (submitting.value) return
+  if (!selectedBookId.value || !resolveWriteBookId(selectedBookId.value, props.bookOptions)) {
     message.warning('请选择导入目标账本')
     return
   }
@@ -194,7 +202,9 @@ async function handleOk() {
         message.warning('请先选择 Excel 文件')
         return
       }
-      previewResult.value = await previewLedgerImport(selectedBookId.value, selectedFile.value)
+      const batch = await previewLedgerImport(selectedBookId.value, selectedFile.value)
+      if (batch.bookId !== selectedBookId.value) throw new Error('预览账本与所选账本不一致，请重新解析')
+      previewResult.value = batch
       message.success('Excel 解析完成')
       return
     }

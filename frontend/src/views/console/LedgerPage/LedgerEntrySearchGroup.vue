@@ -52,7 +52,10 @@
             </div>
           </div>
 
-          <div class="ledger-search-entry__actions">
+          <span v-if="entry.book?.status === 'archived'" class="ledger-search-entry__actions">
+            <a-tag :bordered="false">已归档</a-tag>
+          </span>
+          <div v-else class="ledger-search-entry__actions">
             <a-tooltip title="编辑流水">
               <a-button type="text" aria-label="编辑流水" @click="$emit('edit', entry)">
                 <template #icon><EditOutlined /></template>
