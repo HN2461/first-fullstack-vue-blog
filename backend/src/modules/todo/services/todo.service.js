@@ -23,6 +23,10 @@ function buildListQuery(userId, filters = {}) {
   if (filters.status && TODO_LIST_STATUSES.includes(filters.status)) query.status = filters.status
   if (filters.type && TODO_LIST_TYPES.includes(filters.type)) query.type = filters.type
 
+  if (filters.date === 'overdue') {
+    query.planDate = { $lt: new Date(getBusinessDate() + 'T00:00:00Z') }
+  }
+
   if (filters.date === 'today') {
     // 计划日期按日历日存为 UTC 零点；先决定业务日期，再取对应的存储范围。
     const start = new Date(getBusinessDate() + 'T00:00:00Z')
@@ -78,6 +82,7 @@ export async function listTodoLists(userId, filters = {}) {
   const page = Math.max(1, parseInt(filters.page, 10) || 1)
   const pageSize = Math.min(50, Math.max(1, parseInt(filters.pageSize, 10) || 30))
   const query = buildListQuery(userId, filters)
+  if (filters.date === 'overdue') query._id = { $in: await TodoItem.distinct('listId', { createdBy: userId, completed: false }) }
   const [lists, total] = await Promise.all([
     TodoList.find(query)
       .sort({ isPinned: -1, planDate: 1, updatedAt: -1, _id: 1 })

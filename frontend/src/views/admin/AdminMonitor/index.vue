@@ -24,6 +24,7 @@
           :disabled="!autoRefresh"
           :options="refreshIntervalOptions"
         />
+        <BusinessMetrics :requests="overview.requests" />
         <MonitorPolicy :policy="overview.policy" @refresh="loadOverview" />
         <a-button @click="showGlossary = true">
           <template #icon><QuestionCircleOutlined /></template>
@@ -442,6 +443,7 @@ import {
   QuestionCircleOutlined,
   ReloadOutlined
 } from '@ant-design/icons-vue'
+import BusinessMetrics from './BusinessMetrics.vue'
 import MonitorPolicy from './MonitorPolicy.vue'
 import { getAdminMonitorOverview } from '@/services/admin'
 

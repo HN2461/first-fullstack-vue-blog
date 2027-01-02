@@ -36,7 +36,7 @@ import {
   updateWorkReport,
   updateWorkLog
 } from '#modules/workJournal/services/workJournal.service.js'
-import { employmentCreateSchema, employmentUpdateSchema, parseWorkJournalPayload, workLogCreateSchema, workLogUpdateSchema, workMaterialCreateSchema, workMaterialUpdateSchema, workReportCreateSchema, workReportUpdateSchema } from '#modules/workJournal/validators/workJournal.validator.js'
+import { employmentCreateSchema, employmentUpdateSchema, parseWorkJournalPayload, workLogCreateSchema, workLogUpdateSchema, workMaterialCreateSchema, workMaterialUpdateSchema, workReportCreateSchema, workReportRefreshSchema, workReportUpdateSchema } from '#modules/workJournal/validators/workJournal.validator.js'
 import { decodeUploadFilename } from '#utils/uploadFilename.js'
 import { ok } from '#utils/apiResponse.js'
 import { asyncHandler } from '#utils/asyncHandler.js'
@@ -191,7 +191,8 @@ workJournalRouter.post('/saved-reports', requireReportAccess, asyncHandler(async
 }))
 
 workJournalRouter.post('/saved-reports/:id/refresh-sources', requireReportAccess, asyncHandler(async (req, res) => {
-  res.json(ok(await refreshWorkReportSources(req.params.id, req.user._id), '日报来源已更新，手动补充内容已保留'))
+  const draft = parseWorkJournalPayload(workReportRefreshSchema, req.body || {})
+  res.json(ok(await refreshWorkReportSources(req.params.id, req.user._id, draft), '日报来源已更新，手动补充内容已保留'))
 }))
 
 workJournalRouter.patch('/saved-reports/:id', requireReportAccess, asyncHandler(async (req, res) => {

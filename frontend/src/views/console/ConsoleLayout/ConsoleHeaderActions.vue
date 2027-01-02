@@ -1,7 +1,8 @@
 <template>
   <div class="enterprise-topnav-actions">
-    <a-tooltip v-if="!compact" title="全文检索">
-      <a-button class="enterprise-icon-action" aria-label="全文检索" @click="navigateMenu(router, '/console/search')">
+    <PersonalFinder v-if="canFind" />
+    <a-tooltip v-if="!compact" :title="canFind ? '统一查找 (Ctrl + K)' : '全文检索'">
+      <a-button class="enterprise-icon-action" :aria-label="canFind ? '统一查找' : '全文检索'" @click="search">
         <template #icon><SearchOutlined /></template>
       </a-button>
     </a-tooltip>
@@ -19,7 +20,7 @@
         <a-menu class="console-quick-menu" @click="handleQuickAction">
           <a-menu-item v-if="compact" key="search">
             <template #icon><SearchOutlined /></template>
-            全文检索
+            {{ canFind ? '统一查找' : '全文检索' }}
           </a-menu-item>
           <a-menu-divider v-if="compact" />
           <a-menu-item v-for="item in createActions" :key="item.key">
@@ -97,6 +98,8 @@
 </template>
 
 <script setup>
+import { defineAsyncComponent } from 'vue'
+const PersonalFinder = defineAsyncComponent(() => import('../PersonalWorkbench/PersonalFinder.vue'))
 import { navigateMenu } from '@/utils/menuNavigation'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -147,8 +150,14 @@ const createActions = computed(() => quickActions.filter(item => authStore.canAc
 // 没有新建权限时保留独立搜索，不显示只有一项的“更多”菜单。
 const compact = computed(() => appStore.viewportWidth <= 480 && createActions.value.length > 0)
 
+const canFind = computed(() => authStore.menuPaths?.includes('/console/workbench'))
+function search() {
+  if (canFind.value) window.dispatchEvent(new Event('personal-find'))
+  else navigateMenu(router, '/console/search')
+}
+
 function handleQuickAction({ key }) {
-  if (key === 'search') return navigateMenu(router, '/console/search')
+  if (key === 'search') return search()
   const action = createActions.value.find(item => item.key === key)
   if (action) return navigateMenu(router, { path: action.path, query: action.query })
 }

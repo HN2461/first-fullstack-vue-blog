@@ -1,3 +1,4 @@
+import { syncTagCounts } from './articleCounts.service.js'
 import { createHash } from 'node:crypto'
 import { Article } from '../models/Article.js'
 import { ArticleRevision } from '../models/ArticleRevision.js'
@@ -123,6 +124,7 @@ async function storeEditingContent(article, content, user, publish) {
     $set: values, $unset: { workingDraft: 1 }
   }))
   await adjustCounts(article.category, updated.category)
+  await syncTagCounts(article.tags, updated.tags)
   await syncArticleContentMediaBindings(updated)
   if (article.workingDraft) await releaseArticleResources(article._id, async () => {}, 'workingDraft')
   return updated
@@ -139,10 +141,11 @@ export async function saveArticleEdit(id, token, input, user, publish = false, a
   })
 }
 
-/** 旧发布入口也应用已经保存的工作稿，返回新编辑状态；无工作稿时返回 null，基准过期仍返回冲突。 */
-export async function publishStoredDraft(article, user) {
-  if (!article.workingDraft) return null
-  return saveArticleEdit(String(article._id), editToken(article), article.workingDraft, user, true)
+/** 发布指定文章的工作稿。参数为原文章、操作者及可选合并稿，返回新编辑状态；无稿件返回 null，基准过期返回冲突。 */
+export async function publishStoredDraft(article, user, content = article.workingDraft) {
+  if (!content) return null
+  // 令牌始终取自批量读取的原文章，不能为过期的批量修改重新签发令牌。
+  return saveArticleEdit(String(article._id), editToken(article), content, user, true)
 }
 
 /** 分页读取单篇文章历史版本。参数为文章 ID 和前一页末尾版号；返回历史记录，只包含已替换的发布版本。 */

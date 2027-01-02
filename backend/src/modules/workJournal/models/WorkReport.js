@@ -14,6 +14,7 @@ const workReportSchema = new mongoose.Schema(
     toDate: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
     title: { type: String, required: true, trim: true, maxlength: 160 },
     contentMarkdown: { type: String, default: '', maxlength: 60000 },
+    manualSupplement: { type: String, maxlength: 60000 },
     sourceContentMarkdown: { type: String, default: '', maxlength: 60000 },
     sourceLogIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'WorkLog' }],
     sourceLogSnapshots: { type: [sourceLogSnapshotSchema], default: [] },
@@ -22,7 +23,7 @@ const workReportSchema = new mongoose.Schema(
     finalizedAt: { type: Date, default: null },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }
   },
-  { timestamps: true }
+  { timestamps: true, optimisticConcurrency: true }
 )
 
 workReportSchema.index(
@@ -38,6 +39,7 @@ workReportSchema.methods.toSafeJSON = function toSafeJSON() {
 
   return {
     id: this._id.toString(),
+    version: this.__v || 0,
     employmentId: employment?._id?.toString?.() || this.employment?.toString?.() || '',
     company: employment?.company || '',
     position: employment?.position || '',

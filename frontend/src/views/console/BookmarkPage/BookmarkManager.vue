@@ -70,6 +70,8 @@
 </template>
 
 <script setup>
+import { useRoute } from 'vue-router'
+const route = useRoute()
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import BookmarkEditModal from './BookmarkEditModal.vue'
@@ -395,7 +397,7 @@ async function initializeWorkspace() {
   bookmarkRequestId += 1
   selectedKey.value = 'all'
   selectedBookmarkIds.value = []
-  filters.keyword = ''
+  filters.keyword = route.query.workspace === props.workspaceId ? String(route.query.keyword || '') : ''
   pagination.page = 1
   editModalOpen.value = false
   moveModalOpen.value = false
@@ -403,7 +405,7 @@ async function initializeWorkspace() {
   await reloadAll(workspaceId)
 }
 
-watch(() => props.workspaceId, initializeWorkspace, { immediate: true })
+watch(() => [props.workspaceId, route.query.keyword], initializeWorkspace, { immediate: true })
 onBeforeUnmount(() => {
   clearTimeout(keywordTimer)
   folderRequestId += 1

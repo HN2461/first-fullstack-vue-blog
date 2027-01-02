@@ -93,7 +93,14 @@ export const workReportCreateSchema = z.object({
   contentMarkdown: z.string().max(60000).optional()
 }).strict()
 
+export const workReportRefreshSchema = z.object({
+  version: z.number().int().nonnegative().optional(),
+  title: z.string().trim().min(1).max(160).optional(),
+  contentMarkdown: z.string().max(60000).optional()
+}).strict()
+
 export const workReportUpdateSchema = z.object({
+  version: z.number().int().nonnegative().optional(),
   title: z.string().trim().min(1).max(160).optional(),
   contentMarkdown: z.string().max(60000).optional(),
   status: z.enum(['draft', 'final']).optional()

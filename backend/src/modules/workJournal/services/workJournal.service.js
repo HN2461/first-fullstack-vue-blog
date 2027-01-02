@@ -846,8 +846,11 @@ function composeWorkReportContent(sourceContentMarkdown, manualSupplement = '') 
 
 function extractManualSupplement(report) {
   const content = String(report.contentMarkdown || '')
-  const marker = /(?:^|\n)## 手动补充\s*\n/i.exec(content)
-  if (marker) return content.slice(marker.index + marker[0].length).trim()
+  // 日报原文也可能包含同名标题，优先从上次自动生成内容之后识别分隔线。
+  const source = report.sourceContentMarkdown?.trim()
+  const offset = source && content.startsWith(source) ? source.length : 0
+  const marker = /(?:^|\n)## 手动补充[ \t]*(?:\r?\n|$)/i.exec(content.slice(offset))
+  if (marker) return content.slice(offset + marker.index + marker[0].length).trim()
   // 用户移除了模板分隔标题或正在编辑旧报告时，保留整篇原文供刷新后核对。
   return content.trim()
 }
@@ -1001,7 +1004,20 @@ export async function createWorkReport(userId, input) {
   }
 }
 
-export async function refreshWorkReportSources(id, userId) {
+function checkReportVersion(report, input) {
+  if (input.version !== undefined && input.version !== (report.__v || 0)) {
+    throw createError(409, 'REPORT_CONFLICT', '报告已在其他窗口更新，请核对后再提交')
+  }
+}
+
+/**
+ * 更新报告来源，同时保留正在编辑的标题与手动章节。
+ * @param {string} id 报告编号
+ * @param {object} userId 认证用户编号
+ * @param {object} input 可选的当前编辑快照和版本
+ * @returns {Promise<object>} 新草稿，定稿或旧版本拒绝写入。
+ */
+export async function refreshWorkReportSources(id, userId, input = {}) {
   const report = await findOwnedWorkReport(id, userId)
   if (report.status === 'final') {
     throw createError(409, 'WORK_REPORT_FINALIZED', '请先将已定稿报告重新打开为草稿，再更新日报来源')
@@ -1010,7 +1026,12 @@ export async function refreshWorkReportSources(id, userId) {
   const range = { from: report.fromDate, to: report.toDate }
   const logs = await findReportSourceLogs(userId, toId(report.employment), range, report.includesDrafts !== false)
   const sourceContentMarkdown = renderWorkReport(report.period, range, logs, employment)
-  const manualSupplement = extractManualSupplement(report)
+  checkReportVersion(report, input)
+  if (input.title !== undefined) report.title = input.title
+  if (input.contentMarkdown !== undefined) report.contentMarkdown = input.contentMarkdown
+  const manualSupplement = input.contentMarkdown === undefined && report.manualSupplement != null
+    ? report.manualSupplement : extractManualSupplement(report)
+  report.manualSupplement = manualSupplement
 
   report.sourceContentMarkdown = sourceContentMarkdown
   report.contentMarkdown = composeWorkReportContent(sourceContentMarkdown, manualSupplement)
@@ -1022,11 +1043,15 @@ export async function refreshWorkReportSources(id, userId) {
 
 export async function updateWorkReport(id, userId, input) {
   const report = await findOwnedWorkReport(id, userId)
+  checkReportVersion(report, input)
   if (input.status === 'final' && !(input.contentMarkdown ?? report.contentMarkdown).trim()) {
     throw createError(400, 'WORK_REPORT_FINAL_CONTENT_REQUIRED', '请先填写汇总内容，再定稿')
   }
   if (input.title !== undefined) report.title = input.title
-  if (input.contentMarkdown !== undefined) report.contentMarkdown = input.contentMarkdown
+  if (input.contentMarkdown !== undefined) {
+    report.contentMarkdown = input.contentMarkdown
+    report.manualSupplement = extractManualSupplement(report)
+  }
   if (input.status !== undefined) {
     report.status = input.status
     report.finalizedAt = input.status === 'final' ? new Date() : null

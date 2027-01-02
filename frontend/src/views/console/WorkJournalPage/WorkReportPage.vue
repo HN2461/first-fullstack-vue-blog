@@ -118,7 +118,7 @@
       </template>
     </BlogTable>
 
-    <WorkReportEditorModal v-model:open="editorOpen" :period="period" :report="activeReport" :refreshing="Boolean(refreshingId)" @saved="handleSaved" @refresh-sources="refreshSources(activeReport)" />
+    <WorkReportEditorModal v-model:open="editorOpen" :period="period" :report="activeReport" :refreshing="Boolean(refreshingId)" @saved="handleSaved" @refresh-sources="refreshSources(activeReport, $event)" />
     <WorkReportDetailModal v-model:open="detailOpen" :period="period" :report="detailReport" />
   </section>
 </template>
@@ -248,10 +248,11 @@ async function createReport() {
   }
 }
 
-async function refreshSources(report) {
+async function refreshSources(report, draft) {
+  if (refreshingId.value) return
   refreshingId.value = report.id
   try {
-    activeReport.value = await refreshWorkReportSources(report.id)
+    activeReport.value = await refreshWorkReportSources(report.id, draft || { version: report.version })
     editorOpen.value = true
     message.success('日报来源已更新，草稿已打开供你检查')
     await tableRef.value?.refresh()

@@ -8,7 +8,7 @@
     "predev": "node scripts/buildBuiltinMedia.js --dev",
     "build": "vite build && node scripts/buildBuiltinMedia.js",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
   },
   "dependencies": {
     "@ant-design/icons-vue": "^7.0.1",

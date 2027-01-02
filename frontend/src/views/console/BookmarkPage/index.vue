@@ -52,7 +52,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { computed, watch, ref } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import { PlusOutlined } from '@ant-design/icons-vue'
 import BookmarkComparisonPanel from './BookmarkComparisonPanel.vue'
@@ -229,7 +230,12 @@ async function handleExport(type) {
   }
 }
 
-onMounted(loadWorkspaces)
+const route = useRoute()
+watch(() => route.path === '/console/bookmarks' ? route.query.workspace || '' : null, id => {
+  if (id === null) return
+  pageMode.value = 'manage'
+  loadWorkspaces(id)
+}, { immediate: true })
 </script>
 
 <style scoped>

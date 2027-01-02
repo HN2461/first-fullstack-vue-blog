@@ -1,5 +1,5 @@
 import { reactive, ref, watch } from 'vue'
-import { getPublicHome } from '@/services/public'
+import { getPublicStats } from '@/services/public'
 
 /**
  * 读取公开门户使用的内容统计，避免认证页展示与站点实际数据脱节。
@@ -16,7 +16,7 @@ export function usePublicHomeStats(enabled = ref(true)) {
   async function loadStats() {
     loading.value = true
     try {
-      const { overviewStats } = await getPublicHome()
+      const overviewStats = await getPublicStats()
       Object.assign(stats, {
         articleCount: Number.isFinite(overviewStats?.articleCount) ? overviewStats.articleCount : null,
         categoryCount: Number.isFinite(overviewStats?.categoryCount) ? overviewStats.categoryCount : null,

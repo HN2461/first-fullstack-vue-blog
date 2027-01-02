@@ -155,11 +155,36 @@ function getRecencyBoost(article) {
   return 0
 }
 
+// 仅复用正文解析，访问范围、标题、分类、标签和实时权重始终按本次查询计算。
+const bodyCache = new Map()
+const maxCharacters = 24 * 1024 * 1024
+let retained = 0
+
+function normalizedBody(article) {
+  if (article.contentMode === 'document') return normalizeSearchText(article.document?.extractedText)
+  const source = article.contentMarkdown || ''
+  const id = String(article._id)
+  const previous = bodyCache.get(id)
+  if (previous?.source === source) return previous.content
+  if (previous) {
+    retained -= previous.size
+    bodyCache.delete(id)
+  }
+  const content = normalizeSearchText(readSearchPassages(source).map(row => row.text).join(' '))
+  const size = source.length + content.length + 128
+  if (size <= maxCharacters) {
+    while (retained + size > maxCharacters) {
+      const key = bodyCache.keys().next().value
+      retained -= bodyCache.get(key).size
+      bodyCache.delete(key)
+    }
+    bodyCache.set(id, { source, content, size })
+    retained += size
+  }
+  return content
+}
+
 function buildSearchContext(article) {
-  const passages = article.contentMode === 'document' ? [] : readSearchPassages(article.contentMarkdown)
-  const plainContent = article.contentMode === 'document'
-    ? normalizeTextContent(article.document?.extractedText || '')
-    : passages.map((passage) => passage.text).join(' ')
   const tagNames = Array.isArray(article.tags)
     ? article.tags
       .map((tag) => tag?.name || '')
@@ -169,12 +194,10 @@ function buildSearchContext(article) {
   return {
     title: normalizeSearchText(article.title),
     summary: normalizeSearchText(article.summary),
-    content: normalizeSearchText(plainContent),
+    content: normalizedBody(article),
     category: normalizeSearchText(article.category?.name || ''),
     tags: tagNames.map((name) => normalizeSearchText(name)),
-    slug: normalizeSearchText(article.slug),
-    plainContent,
-    passages
+    slug: normalizeSearchText(article.slug)
   }
 }
 
@@ -258,22 +281,29 @@ function evaluateArticle(article, context, query, terms, mode, textScores = new 
     score += 2
   }
 
-  const passage = bestSearchPassage(context.passages, terms)
-  const snippetSource = passage?.text || (matchedFieldKeys.has('content') ? context.plainContent : '') || article.summary || article.title
-  const snippet = extractHighlightSnippet(snippetSource, terms)
-
   return {
     score: Math.round(score * 100) / 100,
     coverage: Math.round(coverage * 100),
     matchedFields: Array.from(matchedFields),
     matchedFieldKeys: Array.from(matchedFieldKeys),
     matchedTerms,
-    termMatches,
+    termMatches
+  }
+}
+
+function renderHit(article, evaluation, terms) {
+  const document = article.contentMode === 'document'
+  const passages = document ? [] : readSearchPassages(article.contentMarkdown)
+  const passage = bestSearchPassage(passages, terms)
+  const fallback = document ? normalizeTextContent(article.document?.extractedText) : passages.map(row => row.text).join(' ')
+  const snippet = extractHighlightSnippet(passage?.text || (evaluation.matchedFieldKeys.includes('content') && fallback) || article.summary || article.title, terms)
+  return formatArticlePayload(article, {
+    ...evaluation,
+    snippet,
     matchLine: passage?.line || null,
     matchSection: passage?.section || '',
-    snippet,
     highlightedSnippet: highlightText(snippet, terms)
-  }
+  })
 }
 
 function sortSearchItems(items, sort) {
@@ -499,7 +529,6 @@ export async function searchArticles(rawQuery = {}, currentUserId = null) {
   ])
 
   let usedTextSearch = false
-  const candidateIds = new Set()
   const textScores = new Map()
 
   try {
@@ -512,7 +541,6 @@ export async function searchArticles(rawQuery = {}, currentUserId = null) {
 
     textResults.forEach((item) => {
       const id = item._id.toString()
-      candidateIds.add(id)
       textScores.set(id, item.score || 0)
     })
     usedTextSearch = true
@@ -538,33 +566,12 @@ export async function searchArticles(rawQuery = {}, currentUserId = null) {
     ...(matchedCategories.length ? [{ category: { $in: matchedCategories.map((item) => item._id) } }] : [])
   ]
 
-  if (supplementaryClauses.length) {
-    const supplementaryResults = await Article.find({
-      ...baseFilter,
-      $or: supplementaryClauses
-    })
-      .select('_id')
-      .lean()
-
-    supplementaryResults.forEach((item) => {
-      candidateIds.add(item._id.toString())
-      if (!textScores.has(item._id.toString())) {
-        textScores.set(item._id.toString(), 0)
-      }
-    })
-  }
-
-  if (!candidateIds.size) {
-    return emptyResult(pagination, query, mode, sort, Date.now() - startTime)
-  }
-
-  const candidateArticles = await Article.find({
-    ...baseFilter,
-    _id: { $in: Array.from(candidateIds) }
-  })
-    .populate('category')
-    .populate('tags')
-    .populate('createdBy', 'username avatar gender role')
+  // 一次查询取并集，保留中文子串和正文中的标点检索，避免再次按全部编号回表。
+  if (textScores.size) supplementaryClauses.push({ _id: { $in: [...textScores.keys()] } })
+  const candidateArticles = await Article.find({ ...baseFilter, $or: supplementaryClauses })
+    .select('title slug summary contentMarkdown contentMode document.extractedText tags category createdBy cover status isRecommended viewCount likeCount favoriteCount commentCount wordCount readingMinutes publishedAt createdAt updatedAt')
+    .populate('category', 'name slug')
+    .populate('tags', 'name slug')
     .lean()
 
   const evaluatedItems = candidateArticles
@@ -572,7 +579,9 @@ export async function searchArticles(rawQuery = {}, currentUserId = null) {
       const context = buildSearchContext(article)
       const evaluation = evaluateArticle(article, context, query, terms, mode, textScores)
       if (!evaluation) return null
-      return formatArticlePayload(article, evaluation)
+      return { article, evaluation, category: article.category, tags: article.tags,
+        relevanceScore: evaluation.score, matchCoverage: evaluation.coverage, publishedAt: article.publishedAt,
+        createdAt: article.createdAt, viewCount: article.viewCount }
     })
     .filter(Boolean)
 
@@ -583,10 +592,14 @@ export async function searchArticles(rawQuery = {}, currentUserId = null) {
   const sortedItems = sortSearchItems(evaluatedItems, sort)
   const facets = buildFacetsFromItems(sortedItems)
   const pagedItems = sortedItems.slice(pagination.skip, pagination.skip + pagination.pageSize)
+  await Article.populate(pagedItems.map(row => row.article), {
+    path: 'createdBy', select: 'username avatar gender role', options: { lean: true }
+  })
+  const items = pagedItems.map(row => renderHit(row.article, row.evaluation, terms))
   const tookMs = Date.now() - startTime
 
   return {
-    items: pagedItems,
+    items,
     total: sortedItems.length,
     page: pagination.page,
     pageSize: pagination.pageSize,
@@ -597,7 +610,7 @@ export async function searchArticles(rawQuery = {}, currentUserId = null) {
       query,
       mode,
       sort,
-      candidateCount: candidateIds.size,
+      candidateCount: candidateArticles.length,
       filteredCount: sortedItems.length,
       usedTextSearch
     }
@@ -617,7 +630,6 @@ export async function getSearchSuggestions(rawQuery = {}, currentUserId = null) 
     $or: terms.map((term) => ({ title: new RegExp(escapeRegExp(term), 'i') }))
   })
     .select('title slug category viewCount publishedAt')
-    .populate('category', 'name slug')
     .lean()
 
   const normalizedTerms = terms.map((term) => normalizeSearchText(term))
@@ -655,6 +667,7 @@ export async function getSearchSuggestions(rawQuery = {}, currentUserId = null) 
     })
     .slice(0, SUGGEST_LIMIT)
 
+  await Article.populate(ranked, { path: 'category', select: 'name slug', options: { lean: true } })
   return {
     items: ranked.map((item) => ({
       title: item.title,

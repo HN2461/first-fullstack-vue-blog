@@ -126,10 +126,11 @@ export async function listPublicArticles(rawQuery = {}, currentUserId = null) {
 
   const [items, total] = await Promise.all([
     Article.find(query)
+      .select(includeContent ? {} : '-contentMarkdown -resources -document')
       .populate('category')
       .populate('tags')
       .populate('createdBy', 'username avatar gender role')
-      .sort(sort)
+      .sort({ ...sort, _id: sort._id || -1 })
       .skip(pagination.skip)
       .limit(pagination.pageSize),
     Article.countDocuments(query)
@@ -248,15 +249,45 @@ export async function getPublicArticleBySlug(slug, currentUserId = null) {
   }
 }
 
-export async function getPublicHomeData(currentUserId = null) {
+let statsCache
+/** 清除展示统计的短缓存。无参数与返回值，重复调用安全。 */
+export function invalidateSiteStats() {
+  statsCache = undefined
+}
+
+/**
+ * 认证页仅读取三个数字，无需文章和分类明细。
+ * @param {object|null} userId 当前认证账号，无账号按访客范围处理
+ * @returns {Promise<object>} 与首页相同口径的统计，失败不缓存。
+ */
+export async function getPublicStats(userId = null) {
+  const display = await Setting.findOne({ key: 'portalDisplay' }).select('value').lean()
+  const parsed = portalDisplaySchema.safeParse(display?.value)
+  const readable = !userId && (parsed.success ? parsed.data : DEFAULT_PORTAL_DISPLAY).statsScope === 'readable'
+  if (statsCache?.readable === readable && statsCache.until > Date.now()) return statsCache.stats
+  const scope = readableArticleFilter(readable ? null : true)
+  const [categories, tags] = readable ? await Promise.all([
+    Article.distinct('category', scope), Article.distinct('tags', scope)
+  ]) : []
+  const [articleCount, categoryCount, tagCount] = await Promise.all([
+    Article.countDocuments(scope),
+    Category.countDocuments({ status: 'active', isSystem: { $ne: true }, ...(readable ? { _id: { $in: categories } } : {}) }),
+    Tag.countDocuments(readable ? { _id: { $in: tags } } : {})
+  ])
+  const stats = { articleCount, categoryCount, tagCount }
+  if (process.env.NODE_ENV !== 'test') statsCache = { readable, until: Date.now() + 30000, stats }
+  return stats
+}
+
+export async function getPublicHomeData(currentUserId = null, compact = false) {
   const display = await Setting.findOne({ key: 'portalDisplay' }).select('value').lean()
   const parsed = portalDisplaySchema.safeParse(display?.value)
   const { recentLimit, recommendedLimit, statsScope } = parsed.success ? parsed.data : DEFAULT_PORTAL_DISPLAY
   const scope = readableArticleFilter(currentUserId)
   const [articleCount, categories, tags, recentArticles, recommendedArticles, publicCounts, overviewArticleCount] = await Promise.all([
     Article.countDocuments(scope),
-    Category.find({ status: 'active', isSystem: { $ne: true } }).sort({ sortOrder: 1, createdAt: -1 }),
-    Tag.find().sort({ articleCount: -1, createdAt: -1 }),
+    Category.find({ status: 'active', isSystem: { $ne: true } }).select(compact ? '_id' : {}).sort({ sortOrder: 1, createdAt: -1 }),
+    Tag.find().select(compact ? '_id' : {}).sort({ articleCount: -1, createdAt: -1 }),
     // MongoDB 的 limit(0) 会解除数量限制，隐藏栏目时直接跳过查询。
     recentLimit === 0 ? [] : Article.find(scope)
       .select('-contentMarkdown -resources -document')
@@ -285,9 +316,10 @@ export async function getPublicHomeData(currentUserId = null) {
     currentUserId || statsScope === 'readable' ? null : Article.countDocuments({ status: ARTICLE_STATUS.PUBLISHED, deletedAt: null })
   ])
   function visibleTaxonomy(items, counts) {
-    if (currentUserId) return items.map((item) => item.toSafeJSON())
+    if (currentUserId) return compact ? items : items.map((item) => item.toSafeJSON())
     const byId = new Map((counts || []).map((row) => [String(row._id), row.count]))
-    return items.filter((item) => byId.has(String(item._id))).map((item) => ({
+    const visible = items.filter((item) => byId.has(String(item._id)))
+    return compact ? visible : visible.map((item) => ({
       ...item.toSafeJSON(), articleCount: byId.get(String(item._id))
     }))
   }
@@ -305,8 +337,7 @@ export async function getPublicHomeData(currentUserId = null) {
       categoryCount: statsScope === 'readable' ? visibleCategories.length : categories.length,
       tagCount: statsScope === 'readable' ? visibleTags.length : tags.length
     },
-    categories: visibleCategories,
-    tags: visibleTags,
+    ...(compact ? {} : { categories: visibleCategories, tags: visibleTags }),
     recentArticles: recentArticles.map((article) => article.toSafeJSON({
       includeContent: false,
       includeResources: false
@@ -347,7 +378,7 @@ export async function getKnowledgeMenuData(currentUserId = null) {
       slug: category.slug,
       parent: category.parent?.toString() || null,
       sortOrder: category.sortOrder || 0,
-      articleCount: currentUserId ? category.articleCount || 0 : counts.get(String(category._id)),
+      articleCount: counts.get(String(category._id)) || 0,
       isSystem: !!category.isSystem
     })),
     articles: articles.map((article) => ({

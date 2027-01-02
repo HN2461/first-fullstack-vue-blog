@@ -7,11 +7,11 @@
     ok-text="保存"
     cancel-text="取消"
     destroy-on-close
-    @update:open="$emit('update:open', $event)"
+    @cancel="requestClose"
     @ok="submit"
   >
     <div class="memo-editor-scroll">
-      <a-form layout="vertical">
+      <a-form :inert="saving" layout="vertical">
         <a-form-item v-if="!record" label="记录方式">
           <a-segmented :value="form.kind" :options="kindOptions" @change="switchKind" />
         </a-form-item>
@@ -122,6 +122,7 @@
 </template>
 
 <script setup>
+import { useEditorGuard } from '@/composables/useEditorGuard'
 import { reactive, watch } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import { Plus, Trash2 } from '@lucide/vue'
@@ -243,10 +244,14 @@ function resetForm(record) {
   if (!record && form.kind === 'reference') applyTemplate('blank')
 }
 
+const { markClean, requestClose } = useEditorGuard(form, () => props.open, () => props.saving, () => emit('update:open', false))
 watch(
   () => [props.open, props.record?.id],
   ([open]) => {
-    if (open) resetForm(props.record)
+    if (open) {
+      resetForm(props.record)
+      markClean()
+    }
   },
   { immediate: true }
 )

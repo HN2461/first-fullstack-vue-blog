@@ -83,6 +83,10 @@ export async function getResume(id, userId) {
 export async function updateResume(id, userId, input) {
   const resume = await findOwnedResume(id, userId)
 
+  // 版本校验覆盖已打开的旧窗口，模型版本条件再保护同时读到同一版本的请求。
+  if (input.version !== undefined && input.version !== (resume.version || 1)) {
+    throw createResumeError(409, 'RESUME_CONFLICT', '简历已在其他窗口更新，请保留本次修改并核对最新版本')
+  }
   if (input.title !== undefined) resume.title = input.title
   if (input.targetRole !== undefined) resume.targetRole = input.targetRole || ''
   if (input.templateKey !== undefined) resume.templateKey = input.templateKey || 'boss'

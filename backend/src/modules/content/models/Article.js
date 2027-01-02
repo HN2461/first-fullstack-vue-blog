@@ -242,6 +242,8 @@ articleSchema.index(
     name: 'article_text_index'
   }
 )
+// 生产环境关闭自动建索引，已有站点由专项预演脚本安装。
+articleSchema.index({ status: 1, deletedAt: 1, publishedAt: -1, createdAt: -1, _id: -1 }, { name: 'reader_recent' })
 articleSchema.index({ category: 1, sortOrder: 1, publishedAt: -1, createdAt: -1 })
 
 articleSchema.methods.toSafeJSON = function toSafeJSON(options = {}) {

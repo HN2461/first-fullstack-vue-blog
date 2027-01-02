@@ -1,3 +1,5 @@
+import { qualityFilter } from './articleQuality.service.js'
+import { syncTagCounts } from './articleCounts.service.js'
 import { saveArticleResources, releaseArticleResources } from '#modules/media/services/articleResource.service.js'
 import { withResourceLocks } from '#modules/media/services/resourceLock.service.js'
 import { ARTICLE_STATUS } from '#constants/domain'
@@ -189,6 +191,7 @@ export async function createArticle(input, user) {
     await adjustCategoryArticleCount(article.category, 1)
   }
 
+  await syncTagCounts([], article.tags)
   await syncArticleContentMediaBindings(article)
 
   return article.toSafeJSON()
@@ -209,6 +212,7 @@ export async function updateArticle(id, input, user, { draftOnly = input.status 
   }
 
   const slug = await resolveUpdateSlug(input, article)
+  const previousTags = [...article.tags]
   const previousCategoryId = article.category ? article.category.toString() : null
   const nextCategoryId = input.category || null
 
@@ -253,6 +257,7 @@ export async function updateArticle(id, input, user, { draftOnly = input.status 
     }
   }
 
+  await syncTagCounts(previousTags, article.tags)
   await syncArticleContentMediaBindings(article)
 
   return article.toSafeJSON()
@@ -271,7 +276,10 @@ export async function updateArticleStatus(id, status, user) {
 
   if (status === ARTICLE_STATUS.PUBLISHED) {
     // 所有发布入口都必须经过同一套完整性校验，避免通用状态接口绕过发布规则。
-    if (await publishStoredDraft(article, user)) return getArticleById(id)
+    if (article.contentMode !== 'document') {
+      await publishStoredDraft(article, user, article.workingDraft || article.toObject())
+      return getArticleById(id)
+    }
     assertArticlePublishable(article)
   }
 
@@ -292,16 +300,18 @@ export async function batchUpdateArticleStatus(ids, status, user) {
   }
 
   let updatedCount = 0
-  for (const id of ids) {
-    if (status === ARTICLE_STATUS.PUBLISHED) {
-      await publishArticle(id, user)
-    } else {
+  const items = []
+  for (const id of new Set(ids)) {
+    try {
       await updateArticleStatus(id, status, user)
+      items.push({ id, status: 'updated' })
+      updatedCount += 1
+    } catch (error) {
+      if (!(error.statusCode >= 400 && error.statusCode < 500)) throw error
+      items.push({ id, status: 'skipped', message: error.message })
     }
-    updatedCount += 1
   }
-
-  return { updatedCount, status }
+  return { updatedCount, skippedCount: items.length - updatedCount, items, status }
 }
 
 export async function publishArticle(id, user) {
@@ -318,6 +328,9 @@ export async function listArticles(options = {}) {
 
   // 构建查询条件
   const query = { deletedAt: null }
+  // 质量条件与状态、分类取交集，避免同名字段互相覆盖。
+  const quality = await qualityFilter(options.quality)
+  if (Object.keys(quality).length) query.$and = [quality]
   if (options.reviewDue === 'true') {
     query.nextReviewOn = { $gt: '', $lte: getBusinessDate() }
   }
@@ -352,9 +365,10 @@ export async function listArticles(options = {}) {
   const [total, articles] = await Promise.all([
     Article.countDocuments(query),
     Article.find(query)
+      .select('-contentMarkdown -resources -document')
       .populate('category')
       .populate('tags')
-      .sort(sort)
+      .sort({ ...sort, _id: -1 })
       .skip(skip)
       .limit(pageSize)
   ])
@@ -390,12 +404,11 @@ export async function deleteArticle(id, user) {
   }
 
   // 软删除：设置 deletedAt
-  if (article.category) {
-    await adjustCategoryArticleCount(article.category, -1)
-  }
   article.deletedAt = new Date()
   article.updatedBy = user._id
   await saveArticleResources(article, user, () => article.save())
+  if (article.category) await adjustCategoryArticleCount(article.category, -1)
+  await syncTagCounts(article.tags, [])
   await releaseArticleContentMediaBindings(article._id)
 
   return { id, deleted: true }
@@ -424,16 +437,17 @@ export async function listDeletedArticles(options = {}) {
 
   const [articles, total] = await Promise.all([
     Article.find(query)
+      .select('-contentMarkdown -resources -document')
       .populate('category')
       .populate('tags')
-      .sort({ deletedAt: -1 })
+      .sort({ deletedAt: -1, _id: -1 })
       .skip(skip)
       .limit(pageSize),
     Article.countDocuments(query)
   ])
 
   return {
-    items: articles.map((article) => article.toSafeJSON()),
+    items: articles.map((article) => article.toSafeJSON({ includeContent: false, includeResources: false })),
     total,
     page,
     pageSize
@@ -450,6 +464,7 @@ export async function restoreArticle(id, user) {
     article.updatedBy = user._id
     await saveArticleResources(article, user, () => article.save())
     if (article.category) await adjustCategoryArticleCount(article.category, 1)
+    await syncTagCounts([], article.tags)
     await syncArticleContentMediaBindings(article)
     return article.toSafeJSON()
   })

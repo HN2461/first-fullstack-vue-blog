@@ -10,6 +10,7 @@
   >
     <div v-if="report" class="work-report-detail">
       <div class="work-report-detail__meta">
+        <RelatedActions kind="report" :source="report" />
         <span>{{ report.company }} · {{ report.position }}</span>
         <span>{{ report.fromDate }} 至 {{ report.toDate }}</span>
         <span>{{ report.sourceLogIds?.length || 0 }} 篇日报纳入生成 · {{ report.includesDrafts ? '含草稿' : '仅定稿' }}</span>
@@ -31,6 +32,7 @@
 </template>
 
 <script setup>
+import RelatedActions from '@/components/RelatedActions.vue'
 import { computed, defineAsyncComponent } from 'vue'
 import { useAppStore } from '@/stores/app'
 import 'md-editor-v3/lib/preview.css'

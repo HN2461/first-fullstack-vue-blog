@@ -119,18 +119,8 @@
 
           <a-form-item label="文章标签">
             <div class="publish-field-row">
-              <a-select
-                v-model:value="publishForm.tags"
-                mode="multiple"
-                show-search
-                option-filter-prop="label"
-                allow-clear
-                placeholder="选择标签"
-                :loading="optionLoading"
-                :options="tagOptions"
-                :max-tag-count="4"
-                :filter-option="filterSelectOption"
-              />
+              <ArticleTagSelect v-model:value="publishForm.tags" :created="newTag" :extra-ids="editorState?.published?.tags"
+                @loaded="tags = $event" />
               <a-button @click="openTagModal">新建</a-button>
             </div>
           </a-form-item>
@@ -261,6 +251,7 @@
 </template>
 
 <script setup>
+import ArticleTagSelect from '@/components/ArticleTagSelect.vue'
 import ResourcePicker from '@/components/resources/ResourcePicker.vue'
 import ResourcePreview from '@/components/resources/ResourcePreview.vue'
 import ResourceUpload from '@/components/resources/ResourceUpload.vue'
@@ -275,7 +266,6 @@ import {
   createAdminCategory,
   createAdminTag,
   listAllAdminCategories,
-  listAllAdminTags,
 } from '@/services/admin'
 import { getArticleEditor, saveArticleEdit } from '@/services/articleEditor'
 import ArticleRevisionHistory from './ArticleRevisionHistory.vue'
@@ -382,10 +372,7 @@ const categoryOptions = computed(() => categories.value.map((item) => ({
   value: item.id
 })))
 
-const tagOptions = computed(() => tags.value.map((item) => ({
-  label: item.name,
-  value: item.id
-})))
+const newTag = ref(null)
 
 const fileClassOptions = [
   { label: '图片', value: 'image' },
@@ -474,12 +461,7 @@ async function loadOptions() {
 
   optionLoading.value = true
   try {
-    const [categoryList, tagList] = await Promise.all([
-      listAllAdminCategories(),
-      listAllAdminTags()
-    ])
-    categories.value = categoryList
-    tags.value = tagList
+    categories.value = await listAllAdminCategories()
     optionsLoaded.value = true
   } finally {
     optionLoading.value = false
@@ -717,8 +699,7 @@ async function handleCreateTag() {
       status: 'active'
     }
     const created = await createAdminTag(payload)
-    optionsLoaded.value = false
-    await loadOptions()
+    newTag.value = created
     publishForm.tags = [...new Set([...publishForm.tags, created.id])]
     tagModalVisible.value = false
     message.success('标签已创建')

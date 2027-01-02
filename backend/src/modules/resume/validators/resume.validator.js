@@ -99,8 +99,10 @@ export const resumeCreateSchema = z.object({
   sections: sectionsSchema.optional()
 }).strict('存在不支持的简历字段')
 
-export const resumeUpdateSchema = partialObjectSchema(resumeCreateSchema).refine(
-  (data) => Object.keys(data).length > 0,
+export const resumeUpdateSchema = partialObjectSchema(resumeCreateSchema).safeExtend({
+  version: z.number().int().positive().optional()
+}).refine(
+  (data) => Object.keys(data).some(key => key !== 'version'),
   { message: '请提供需要更新的简历字段' }
 )
 

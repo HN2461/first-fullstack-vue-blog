@@ -466,6 +466,10 @@ async function openEditRecord(record) {
   }
 }
 
+watch(() => route.path === '/console/memos' && route.query.record, id => {
+  if (typeof id === 'string' && /^[a-f\d]{24}$/i.test(id)) openDetails({ id })
+}, { immediate: true })
+
 function openDetails(record) {
   activeRecord.value = record
   detailsOpen.value = true

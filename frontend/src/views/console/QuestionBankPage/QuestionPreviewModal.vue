@@ -1,5 +1,6 @@
 <template>
   <a-modal
+    :body-style="{ maxHeight: '64vh', overflowY: 'auto' }"
     :open="open"
     :width="860"
     :destroy-on-close="true"
@@ -20,6 +21,9 @@
             <span>{{ question.code }} · v{{ question.version }}</span>
           </div>
           <a-space :size="6" wrap>
+            <router-link v-if="auth.menuPaths.includes('/console/search') && relatedKeyword"
+              :to="{ path: '/console/search', query: { q: relatedKeyword, mode: 'OR' } }">查相关文章</router-link>
+            <RelatedActions kind="question" :source="question" />
             <a-tag :color="getOptionMeta(questionTypeOptions, question.type).color">
               {{ getOptionMeta(questionTypeOptions, question.type).label }}
             </a-tag>
@@ -85,6 +89,8 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '@/stores/auth'
+import RelatedActions from '@/components/RelatedActions.vue'
 import { computed } from 'vue'
 import {
   BulbOutlined,
@@ -102,6 +108,8 @@ import {
   questionTypeOptions
 } from './questionBankMeta'
 
+const auth = useAuthStore()
+const relatedKeyword = computed(() => (props.question?.tags?.slice(0, 3).join(' ') || props.question?.category?.name || '').slice(0, 60))
 const props = defineProps({
   open: { type: Boolean, default: false },
   loading: { type: Boolean, default: false },

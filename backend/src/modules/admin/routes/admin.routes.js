@@ -1,3 +1,4 @@
+import { recentOperations } from '#modules/operations/services/operationHistory.service.js'
 import { maintenanceRouter, libraryRouter, trashListHandler } from '#modules/media/routes/mediaManagement.routes.js'
 import { appendBuiltinFolders, queryMediaCatalog } from '#modules/media/services/builtinMedia.service.js'
 import { readBuiltin } from '#modules/media/services/builtinCatalog.service.js'
@@ -195,6 +196,9 @@ adminRouter.use('/media', (req, _res, next) => {
   attachMediaVaultAccess(req).then(() => next()).catch(next)
 })
 adminRouter.use('/monitor', canAccessMonitor)
+adminRouter.get('/monitor/operations', requireSuperAdmin, asyncHandler(async (req, res) => {
+  res.json(ok(await recentOperations(req.query)))
+}))
 adminRouter.use('/announcements', canAccessNotifications)
 adminRouter.use('/project-timeline', canAccessProjectTimeline)
 adminRouter.use('/settings', requireSuperAdmin)

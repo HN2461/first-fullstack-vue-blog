@@ -163,6 +163,7 @@
           <a-tag v-if="trash" color="orange" :bordered="false">回收站</a-tag>
           <a-tag v-else :color="detailLog.status === 'final' ? 'green' : 'default'" :bordered="false">{{ detailLog.status === 'final' ? '已定稿' : '草稿' }}</a-tag>
           <a-space v-if="!trash">
+            <RelatedActions kind="journal" :source="detailLog" />
             <a-button size="small" @click="editFromDetail"><template #icon><PencilLine :size="14" /></template>编辑</a-button>
             <a-button size="small" @click="openCopy(detailLog)"><template #icon><Copy :size="14" /></template>复制</a-button>
             <a-button v-if="detailLog.status === 'draft'" size="small" type="primary" :loading="busyId === detailLog.id" @click="finalize">定稿</a-button>
@@ -191,6 +192,7 @@
 </template>
 
 <script setup>
+import RelatedActions from '@/components/RelatedActions.vue'
 import { computed, defineAsyncComponent, onMounted, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
@@ -515,6 +517,11 @@ function formatDateTime(value) {
 }
 
 onMounted(loadEmployments)
+watch(() => [route.path, route.query.create, employments.value.length], ([path, create, ready]) => {
+  if (path !== '/console/work-journal/daily' || create !== '1' || !ready || editorOpen.value) return
+  openCreate()
+  router.replace({ path, query: { ...route.query, create: undefined } })
+}, { immediate: true })
 
 watch(viewMode, (mode) => {
   if (mode === 'calendar') loadCalendarLogs()

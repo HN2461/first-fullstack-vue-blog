@@ -1,34 +1,15 @@
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import {
   batchUpdateAdminArticleMeta,
-  listAdminMedia,
-  listAllAdminTags
+  listAdminMedia
 } from '@/services/admin'
 
 export function useArticleBatchMeta({ selectedArticleIds, tableRef, runAction }) {
-  const tags = ref([])
-  const tagLoading = ref(false)
   const batchMetaVisible = ref(false)
   const batchMetaSubmitting = ref(false)
   const batchMetaResult = ref(null)
   const coverMediaItems = ref([])
   const coverMediaLoading = ref(false)
-
-  const tagOptions = computed(() => tags.value.map((tag) => ({
-    value: tag.id,
-    label: tag.name
-  })))
-
-  async function loadTags() {
-    tagLoading.value = true
-    try {
-      tags.value = await listAllAdminTags()
-    } catch (error) {
-      console.error('标签加载失败:', error)
-    } finally {
-      tagLoading.value = false
-    }
-  }
 
   async function loadCoverMedia(keyword = '') {
     coverMediaLoading.value = true
@@ -53,9 +34,6 @@ export function useArticleBatchMeta({ selectedArticleIds, tableRef, runAction })
     }
 
     batchMetaVisible.value = true
-    if (tags.value.length === 0 && !tagLoading.value) {
-      loadTags()
-    }
     if (coverMediaItems.value.length === 0 && !coverMediaLoading.value) {
       loadCoverMedia()
     }
@@ -92,8 +70,6 @@ export function useArticleBatchMeta({ selectedArticleIds, tableRef, runAction })
     coverMediaLoading,
     handleBatchMetaSubmit,
     loadCoverMedia,
-    loadTags,
-    openBatchMetaDrawer,
-    tagOptions
+    openBatchMetaDrawer
   }
 }

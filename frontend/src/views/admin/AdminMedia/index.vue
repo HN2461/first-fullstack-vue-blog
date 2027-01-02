@@ -395,6 +395,7 @@
 </template>
 
 <script setup>
+import { useMediaList } from './useMediaList'
 import { computed, defineAsyncComponent, h, nextTick, onActivated, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
@@ -433,7 +434,6 @@ import {
 import {
   createAdminMediaCategory,
   deleteAdminMedia,
-  getAdminMediaStatistics,
   getAdminMediaStorageUsage,
   getAdminMediaDeleteRisk,
   getAdminMediaUploadRules,
@@ -536,8 +536,6 @@ let disposed = false
 let vaultRequest = 0
 let folderRequest = 0
 let folderResultKey = ''
-let listRequest = 0
-let latestListTask
 let categoryRequest = 0
 let folderCategoryRequest = 0
 let deleteRiskRequest = 0
@@ -800,30 +798,14 @@ function getFileClassColor(fileClass) {
   return map[fileClass] || 'default'
 }
 
-function loadMedia(params) {
-  // 列表翻页、筛选和刷新都从同一个入口清除选择，避免批量操作命中已离开视图的文件。
-  clearMediaSelection()
-  const current = ++listRequest
-  const statsParams = { ...params }
-  delete statsParams.fileClass
-  // 引用筛选已在列表中一并统计各类型，避免同时执行两轮全库引用核对。
-  const statsTask = params.usageStatus ? null : getAdminMediaStatistics(statsParams)
-  const task = Promise.all([listAdminMedia(params), statsTask]).then(async ([result, stats]) => {
-    if (disposed || viewMode.value !== 'list') return { items: [], total: 0 }
-    if (current !== listRequest) return latestListTask !== task ? latestListTask : { items: [], total: 0 }
-    const statistics = result.statistics || stats || await getAdminMediaStatistics(statsParams)
-    if (disposed || viewMode.value !== 'list' || current !== listRequest) return latestListTask !== task ? latestListTask : { items: [], total: 0 }
+const { loadMedia, invalidateList } = useMediaList(
+  () => !disposed && viewMode.value === 'list',
+  clearMediaSelection,
+  statistics => {
     vaultRecordsPresent.value = statistics.vaultRecordsPresent
     mediaStats.value = statistics.byFileClass
-    return result
-  }).catch((error) => {
-    if (disposed || viewMode.value !== 'list') return { items: [], total: 0 }
-    if (current !== listRequest && latestListTask !== task) return latestListTask
-    throw error
-  })
-  latestListTask = task
-  return task
-}
+  }
+)
 
 async function loadMediaStorage(refresh = false) {
   storageLoading.value = true
@@ -872,7 +854,7 @@ function changeViewMode(value) {
   cancelConfirmations()
   closeVaultModal()
   folderRequest += 1
-  listRequest += 1
+  invalidateList()
   clearMediaSelection()
   clearFolderSelection()
   previewVisible.value = false
@@ -915,8 +897,7 @@ function applyVaultStatus(status = {}) {
     deleteRiskRequest += 1
     cancelConfirmations()
     // 使锁定前发出的列表请求失效，回收站组件卸载后也不保留已解锁的名称和选择。
-    listRequest += 1
-    latestListTask = Promise.resolve({ items: [], total: 0 })
+    invalidateList()
     if (isVaultCategory(activeFolder.value)) folderRequest += 1
     if (wasUnlocked) closeVaultModal()
     vaultDetailsVisible.value = false
@@ -1574,7 +1555,7 @@ watch(() => route.fullPath, () => {
   deleteRiskRequest += 1
   cancelConfirmations()
   folderRequest += 1
-  listRequest += 1
+  invalidateList()
   clearFolderSelection()
   clearMediaSelection()
   previewVisible.value = false
@@ -1630,7 +1611,7 @@ onUnmounted(() => {
   disposed = true
   vaultRequest += 1
   folderRequest += 1
-  listRequest += 1
+  invalidateList()
   categoryRequest += 1
   folderCategoryRequest += 1
   if (vaultTimer) clearInterval(vaultTimer)

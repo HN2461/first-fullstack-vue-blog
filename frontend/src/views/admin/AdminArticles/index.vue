@@ -52,6 +52,8 @@
           change-on-select
           show-search
         />
+        <a-select v-model:value="quality" style="width: 155px" allow-clear show-search option-filter-prop="label"
+          placeholder="知识库质量检查" :options="qualityOptions" />
         <a-checkbox v-model:checked="reviewDue">到期需复核</a-checkbox>
         <a-button @click="resetFilters">重置</a-button>
       </template>
@@ -170,7 +172,6 @@
       v-model:open="batchMetaVisible"
       :selected-count="selectedArticleIds.length"
       :category-options="categoryTreeOptions"
-      :tag-options="tagOptions"
       :cover-media-items="coverMediaItems"
       :cover-media-loading="coverMediaLoading"
       :submitting="batchMetaSubmitting"
@@ -238,6 +239,11 @@ const debouncedKeyword = ref('')
 const filterStatus = ref('all')
 const filterCategoryPath = ref([])
 const reviewArticle = ref(null)
+const quality = ref()
+const qualityOptions = Object.entries({
+  stale: '一年未更新', summary: '缺少摘要', category: '缺少分类', duplicate: '重复标题',
+  revision: '待发布修订', draft: '草稿超过 30 天', links: '站内链接待核对', resources: '文件引用待核对'
+}).map(([value, label]) => ({ value, label }))
 const reviewDue = ref(false)
 const categoryLoading = ref(false)
 const selectedArticleIds = ref([])
@@ -263,9 +269,7 @@ const {
   coverMediaLoading,
   handleBatchMetaSubmit,
   loadCoverMedia,
-  loadTags,
-  openBatchMetaDrawer,
-  tagOptions
+  openBatchMetaDrawer
 } = useArticleBatchMeta({
   selectedArticleIds,
   tableRef,
@@ -291,6 +295,7 @@ const {
 
 // 筛选参数：变化时 BlogTable 自动重新加载
 const filterParams = computed(() => ({
+  quality: quality.value,
   reviewDue: reviewDue.value || undefined,
   status: filterStatus.value === 'all' ? undefined : filterStatus.value,
   category: selectedCategoryId.value,
@@ -419,6 +424,7 @@ function resetFilters() {
   searchKeyword.value = ''
   debouncedKeyword.value = ''
   filterStatus.value = 'all'
+  quality.value = undefined
   reviewDue.value = false
   filterCategoryPath.value = []
   clearSelection()
@@ -436,6 +442,5 @@ function clearSelection() {
 // 初始化
 onMounted(() => {
   loadCategories()
-  loadTags()
 })
 </script>

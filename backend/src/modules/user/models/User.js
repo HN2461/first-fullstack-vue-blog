@@ -83,6 +83,13 @@ const userSchema = new mongoose.Schema(
       default: true
     },
     // 保存菜单身份而非路径，管理员调整名称或层级后仍能跟随原菜单。
+    // 独立于后台快捷操作，未配置时由当前授权推导初始布局。
+    workbenchPreferences: {
+      type: new mongoose.Schema({
+        order: [String], hidden: [String], quick: { type: [String], default: undefined }
+      }, { _id: false }),
+      default: undefined
+    },
     consoleHomeMenuId: { type: mongoose.Schema.Types.ObjectId, ref: 'Menu', default: null },
     articleAuthorCardEnabled: {
       type: Boolean,

@@ -30,6 +30,16 @@ function pruneExpired(now) {
   }
 }
 
+/**
+ * 只保留已匹配路由的模板，避免把查询、分享链接和用户输入作为指标维度。
+ * @param {object} req Express 请求
+ * @returns {string} 未匹配请求归入同一组。
+ */
+export function metricPath(req) {
+  if (typeof req.route?.path !== 'string') return '/unmatched'
+  return (req.baseUrl || '') + req.route.path
+}
+
 export function requestMetricsMiddleware(req, res, next) {
   const startedAt = process.hrtime.bigint()
   const requestId = req.get('x-request-id') || createRequestId()
@@ -43,14 +53,16 @@ export function requestMetricsMiddleware(req, res, next) {
       requestId,
       timestamp: now,
       method: req.method,
-      path: req.originalUrl,
+      path: metricPath(req),
       statusCode: res.statusCode,
       durationMs,
       ip: getClientIp(req),
       userId: req.user?._id?.toString?.() || req.user?.id || ''
     }
 
+    if (req.searchSummary) event.search = req.searchSummary
     requestEvents.push(event)
+    if (requestEvents.length > 20000) requestEvents.shift()
     pruneExpired(now)
 
     if (res.statusCode >= 500) {
@@ -82,7 +94,22 @@ export function getRecentRequestMetrics(slowRequestThresholdMs = 1000) {
     ? requestEvents.reduce((sum, item) => sum + item.durationMs, 0) / total
     : 0
 
+  const grouped = new Map()
+  for (const event of requestEvents) {
+    const path = event.method + ' ' + event.path
+    if (!grouped.has(path)) grouped.set(path, [])
+    grouped.get(path).push(event)
+  }
+  const endpoints = [...grouped].map(([path, rows]) => {
+    const sorted = rows.map(item => item.durationMs).sort((a, b) => a - b)
+    const percentile = fraction => Math.round(sorted[Math.ceil(fraction * sorted.length) - 1])
+    return { path, count: rows.length, errors: rows.filter(row => row.statusCode >= 400).length,
+      p50: percentile(0.5), p95: percentile(0.95) }
+  }).sort((a, b) => b.p95 - a.p95).slice(0, 40)
+
   return {
+    endpoints,
+    searches: requestEvents.filter(row => row.search).slice(-20).map(row => row.search),
     windowMinutes: METRIC_RETENTION_MS / 60000,
     slowRequestThresholdMs,
     totalRequests: total,

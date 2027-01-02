@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { listVisibleComments } from '#modules/interaction/services/comment.service.js'
 import { getPopupAnnouncements, listActiveAnnouncements, getUnreadCount, markAllAsRead, markAsRead } from '#modules/notification/services/notification.service.js'
-import { getKnowledgeMenuData, getPublicArticleBySlug, getPublicHomeData, listPublicArticles } from '#modules/public/services/public.service.js'
+import { getKnowledgeMenuData, getPublicArticleBySlug, getPublicHomeData, getPublicStats, listPublicArticles } from '#modules/public/services/public.service.js'
 import { getSearchSuggestions, searchArticles } from '#modules/search/services/search.service.js'
 import { getPublicSiteProfile } from '#modules/settings/services/setting.service.js'
 import { getPublicHomeGallery } from '#modules/settings/services/homeGallery.service.js'
@@ -19,7 +19,9 @@ publicRouter.get('/search/suggest', requireAuth, asyncHandler(async (req, res) =
 }))
 
 publicRouter.get('/search', requireAuth, asyncHandler(async (req, res) => {
-  res.json(ok(await searchArticles(req.query, req.user._id)))
+  const result = await searchArticles(req.query, req.user._id)
+  req.searchSummary = { candidates: result.meta.candidateCount, matches: result.total, tookMs: result.tookMs }
+  res.json(ok(result))
 }))
 
 publicRouter.get('/articles', (req, res, next) => {
@@ -37,11 +39,15 @@ publicRouter.get('/home-gallery', asyncHandler(async (_req, res) => {
 }))
 
 publicRouter.get('/home', asyncHandler(async (req, res) => {
-  res.json(ok(await getPublicHomeData(req.user?._id)))
+  res.json(ok(await getPublicHomeData(req.user?._id, req.query.compact === '1')))
 }))
 
 publicRouter.get('/knowledge-menu', asyncHandler(async (req, res) => {
   res.json(ok(await getKnowledgeMenuData(req.user?._id)))
+}))
+
+publicRouter.get('/site/stats', asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'no-store').json(ok(await getPublicStats(req.user?._id)))
 }))
 
 publicRouter.get('/site/profile', asyncHandler(async (req, res) => {

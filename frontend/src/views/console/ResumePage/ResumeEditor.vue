@@ -20,7 +20,7 @@
         <a-input v-model:value.trim="resume.title" class="resume-editor__title" :maxlength="80" placeholder="简历标题" />
         <a-input v-model:value.trim="resume.targetRole" class="resume-editor__role" :maxlength="80" placeholder="目标岗位" />
         <a-select v-model:value="resume.templateKey" class="resume-editor__select" :options="templateOptions" show-search option-filter-prop="label" />
-        <a-select v-model:value="resume.status" class="resume-editor__select" :options="statusOptions" />
+        <a-select v-model:value="resume.status" class="resume-editor__select" show-search option-filter-prop="label" :options="statusOptions" />
         <span :class="['resume-editor__save-state', `is-${saveState}`]">{{ saveStateText }}</span>
         <a-tooltip title="立即保存">
           <a-button class="resume-editor__save" type="primary" aria-label="立即保存" :loading="saving" @click="saveNow">
@@ -51,6 +51,8 @@
         <div class="resume-panel">
           <div class="resume-panel__head">
             <strong>{{ currentSectionLabel }}</strong>
+            <EmploymentPicker v-if="activeSection === 'workExperiences'" @add="insertEmployment" />
+            <ReportAchievement v-if="['advantages', 'selfEvaluation'].includes(activeSection)" @add="insertAchievement" />
             <a-button v-if="activeSection !== 'profile'" type="primary" ghost @click="addItem(activeSection)">
               <template #icon><PlusOutlined /></template>
               新增条目
@@ -126,8 +128,9 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useUnsavedChanges } from '@/composables/useAdminUi'
+import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
   ArrowLeftOutlined,
@@ -153,6 +156,8 @@ import {
   sectionTabs,
   statusOptions
 } from './resumeHelpers'
+import EmploymentPicker from './EmploymentPicker.vue'
+import ReportAchievement from './ReportAchievement.vue'
 import ResumeEditorStart from './ResumeEditorStart.vue'
 import ResumeEditorPreviewRail from './ResumeEditorPreviewRail.vue'
 import ResumeSectionEditor from './ResumeSectionEditor.vue'
@@ -175,6 +180,32 @@ const linkedInterviews = ref([])
 const interviewSubmitting = ref(false)
 const dragIndex = ref(-1)
 let saveTimer = null
+let generation = 0
+function snapshot() {
+  const { title, targetRole, templateKey, status, sections } = resume
+  return { title, targetRole, templateKey, status, sections }
+}
+
+const { isDirty, markClean, pauseTracking } = useUnsavedChanges({
+  enabled: () => initialLoaded.value && Boolean(resume.id), getSnapshot: snapshot
+})
+
+function resetPending() {
+  generation += 1
+  clearTimeout(saveTimer)
+  pauseTracking()
+  saving.value = false
+  photoUploading.value = false
+  saveState.value = 'idle'
+}
+
+onBeforeUnmount(resetPending)
+onBeforeRouteUpdate((to, from) => {
+  if (to.query.id !== from.query.id && (isDirty.value || photoUploading.value || saving.value)) {
+    message.warning('请先保存当前简历，再切换简历')
+    return false
+  }
+})
 
 const activeLink = reactive({
   sectionKey: '',
@@ -195,6 +226,7 @@ const saveStateText = computed(() => {
   if (saving.value) return '保存中'
   if (saveState.value === 'saved') return '已保存'
   if (saveState.value === 'error') return '保存失败'
+  if (isDirty.value) return '有未保存的修改'
   return resume.id ? '等待编辑' : '未创建'
 })
 
@@ -205,51 +237,51 @@ function applyResume(data) {
     ...createEmptySections(),
     ...(data.sections || {})
   }
-  setTimeout(() => {
-    applyingServerData.value = false
-  }, 0)
+  markClean()
+  applyingServerData.value = false
 }
 
 async function loadResume() {
+  resetPending()
+  const current = generation
   const id = String(route.query.id || '')
   initialLoaded.value = false
-  if (id) {
-    applyResume(await getResume(id))
-  } else {
-    applyResume(createDraftResume())
-  }
-  initialLoaded.value = true
-  if (sectionTabs.some((item) => item.key === route.query.section)) {
-    activeSection.value = route.query.section
+  try {
+    const data = id ? await getResume(id) : createDraftResume()
+    if (current !== generation) return
+    applyResume(data)
+    initialLoaded.value = true
+    if (sectionTabs.some(item => item.key === route.query.section)) activeSection.value = route.query.section
+  } catch (error) {
+    if (current === generation) {
+      message.error(error.message || '简历加载失败')
+      router.replace('/console/resumes')
+    }
   }
 }
 
 async function saveNow() {
-  if (!resume.title.trim()) {
-    message.warning('请填写简历标题')
-    return
-  }
-
+  if (saving.value || photoUploading.value || !initialLoaded.value || !resume.id) return
+  clearTimeout(saveTimer)
+  if (!resume.title.trim()) return message.warning('请填写简历标题')
+  const current = generation
   saving.value = true
   try {
-    const payload = {
-      title: resume.title,
-      targetRole: resume.targetRole,
-      templateKey: resume.templateKey,
-      status: resume.status,
-      sections: resume.sections
-    }
-    const saved = resume.id ? await updateResume(resume.id, payload) : await createResume(payload)
-    applyResume(saved)
-    saveState.value = 'saved'
-    if (!route.query.id) {
-      router.replace({ path: route.path, query: { id: saved.id } })
-    }
+    // 每次只确认服务端实际收到的快照。期间产生的新输入继续排队，响应永远不回填整份表单。
+    do {
+      const sent = JSON.parse(JSON.stringify(snapshot()))
+      const saved = await updateResume(resume.id, { ...sent, version: resume.version })
+      if (current !== generation) return
+      resume.version = saved.version
+      markClean(sent)
+      saveState.value = isDirty.value ? 'idle' : 'saved'
+    } while (isDirty.value && resume.title.trim())
   } catch (error) {
+    if (current !== generation) return
     saveState.value = 'error'
     message.error(error.message || '保存失败')
   } finally {
-    saving.value = false
+    if (current === generation) saving.value = false
   }
 }
 
@@ -280,7 +312,19 @@ function scheduleSave() {
   if (!initialLoaded.value || applyingServerData.value || !resume.id) return
   saveState.value = 'idle'
   clearTimeout(saveTimer)
-  saveTimer = setTimeout(saveNow, 1000)
+  if (!saving.value && !photoUploading.value && isDirty.value) saveTimer = setTimeout(saveNow, 1000)
+}
+
+function insertEmployment(entry) {
+  const items = sections.value.workExperiences
+  if (items.length >= 50) return message.warning('工作经历最多 50 条')
+  items.push({ ...entry, id: createId(), achievements: [], sortOrder: items.length * 10 })
+}
+
+function insertAchievement(content) {
+  if (['advantages', 'selfEvaluation'].includes(activeSection.value)) {
+    sectionItems.value.push({ id: createId(), content, sortOrder: sectionItems.value.length * 10 })
+  }
 }
 
 function addItem(sectionKey) {
@@ -331,15 +375,32 @@ async function handlePhotoUpload(file) {
     return
   }
 
+  if (photoUploading.value || saving.value) return message.warning('请等待保存完成')
+  const current = generation
+  if (isDirty.value) await saveNow()
+  if (current !== generation || isDirty.value || saving.value || photoUploading.value) return
   photoUploading.value = true
+  const version = resume.version
   try {
     const saved = await uploadResumePhoto(resume.id, file)
-    applyResume(saved)
+    if (current !== generation) return
+    const changed = isDirty.value
+    const { photoUrl, photoMediaId } = saved.sections.profile
+    Object.assign(resume.sections.profile, { photoUrl, photoMediaId })
+    if (saved.version !== version + 1) {
+      saveState.value = 'error'
+      return message.warning('其他窗口已更新简历，请核对最新内容')
+    }
+    resume.version = saved.version
+    if (!changed) markClean()
     message.success('证件照已更新')
   } catch (error) {
     message.error(error.message || '证件照上传失败')
   } finally {
-    photoUploading.value = false
+    if (current === generation) {
+      photoUploading.value = false
+      if (isDirty.value && saveState.value !== 'error') scheduleSave()
+    }
   }
 }
 
@@ -396,8 +457,10 @@ onMounted(async () => {
   templateOptions.value = templates.map((item) => ({ label: item.name, value: item.key }))
 })
 
-watch(() => route.query.id, loadResume)
-watch(resume, scheduleSave, { deep: true })
+watch(() => route.name === 'ConsoleResumeEditor' ? route.query.id : undefined, () => {
+  if (route.name === 'ConsoleResumeEditor' && (route.query.id || '') !== resume.id) loadResume()
+})
+watch(snapshot, scheduleSave, { deep: true, flush: 'sync' })
 </script>
 
 <style scoped>

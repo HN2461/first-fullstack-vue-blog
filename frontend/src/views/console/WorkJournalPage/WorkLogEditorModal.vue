@@ -5,10 +5,10 @@
     :width="980"
     :body-style="{ maxHeight: '70vh', overflowY: 'auto' }"
     wrap-class-name="work-journal-dialog"
-    @cancel="close"
+    @cancel="requestClose"
   >
     <div class="work-log-editor">
-      <a-form ref="formRef" :model="form" :rules="rules" layout="vertical" class="work-log-editor__form">
+      <a-form :inert="saving" ref="formRef" :model="form" :rules="rules" layout="vertical" class="work-log-editor__form">
         <div class="work-log-editor__section-title">基础信息</div>
         <div class="work-log-editor__meta">
           <a-form-item label="工作经历" name="employmentId" required>
@@ -72,7 +72,7 @@
       <div class="work-log-editor__footer">
         <span>{{ sourceLog?.id ? '已复制日报内容，图片凭证不会复制；保存后默认是草稿。' : '保存后默认是草稿，可在详情中确认并定稿。' }}</span>
         <a-space wrap>
-          <a-button @click="close">取消</a-button>
+          <a-button @click="requestClose">取消</a-button>
           <a-button :loading="saving" @click="save('draft')">保存草稿</a-button>
           <a-button type="primary" :loading="saving" :disabled="!canFinalize" @click="save('final')">
             <template #icon><CircleCheck :size="16" /></template>
@@ -85,6 +85,7 @@
 </template>
 
 <script setup>
+import { useEditorGuard } from '@/composables/useEditorGuard'
 import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { CircleCheck } from '@lucide/vue'
@@ -193,12 +194,13 @@ async function save(status) {
   }
 }
 
-function close() {
-  emit('update:open', false)
-}
+const { markClean, requestClose } = useEditorGuard(form, () => props.open, () => saving.value, () => emit('update:open', false))
 
 watch(() => [props.open, props.log, props.sourceLog], ([visible]) => {
-  if (visible) populateForm()
+  if (visible) {
+    populateForm()
+    markClean()
+  }
 }, { immediate: true })
 
 </script>

@@ -209,6 +209,8 @@
             </a-button>
             <template #overlay>
               <a-menu @click="handleFooterMoreAction">
+                <a-menu-item v-if="authStore.menuPaths?.includes('/console/memos')" key="memo">摘录到个人记录</a-menu-item>
+                <a-menu-item v-if="authStore.menuPaths?.includes('/console/todos')" key="task">创建学习待办</a-menu-item>
                 <a-menu-item key="hide-session">本次登录隐藏底栏</a-menu-item>
                 <a-menu-divider v-if="authStore.canAccessPath('/console/feedback')" />
                 <a-menu-item v-if="authStore.canAccessPath('/console/feedback')" key="report">文章纠错与举报</a-menu-item>
@@ -218,6 +220,7 @@
         </div>
       </footer>
 
+      <RelatedActions ref="related" embedded kind="article" :source="article" />
       <FeedbackCreateModal
         v-model:open="correctionOpen"
         :article="article"
@@ -296,6 +299,9 @@
 </template>
 
 <script setup>
+import { useArticleReactions } from './useArticleReactions'
+import RelatedActions from '@/components/RelatedActions.vue'
+import { downloadPrimary } from './readerResource'
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useArticlePageActivity } from './useArticlePageActivity'
@@ -321,12 +327,8 @@ import { useAuthStore } from '@/stores/auth'
 import { useSiteStore } from '@/stores/site'
 import {
   createComment,
-  favoriteArticle,
-  likeArticle,
   listComments,
   reportComment,
-  unfavoriteArticle,
-  unlikeArticle
 } from '@/services/interaction'
 import { getPublicArticle } from '@/services/public'
 import { extractTOC } from '@/utils/markdown'
@@ -356,10 +358,8 @@ const comments = ref([])
 const commentContent = ref('')
 const commentMessage = ref('')
 const submittingComment = ref(false)
-const likeCount = ref(0)
-const favoriteCount = ref(0)
-const likedByCurrentUser = ref(false)
-const favoritedByCurrentUser = ref(false)
+const { likeCount, favoriteCount, likedByCurrentUser, favoritedByCurrentUser, toggleLike, toggleFavorite } =
+  useArticleReactions(authStore, () => article.value.id)
 const fontSize = ref(17)
 const isImmersiveReading = ref(false)
 const preserveImmersiveOnNextLoad = ref(false)
@@ -506,7 +506,9 @@ function navigateToNeighbor(slug) {
   })
 }
 
+const related = ref(null)
 function handleFooterMoreAction({ key }) {
+  if (key === 'memo' || key === 'task') return related.value?.start(key, window.getSelection()?.toString().trim())
   if (key === 'hide-session') {
     hideFooterActionBarForSession()
     return
@@ -563,45 +565,8 @@ async function loadArticle() {
   }
 }
 
-async function toggleLike() {
-  if (!authStore.isLoggedIn) {
-    message.info('请先登录后再点赞')
-    return
-  }
-
-  const result = likedByCurrentUser.value
-    ? await unlikeArticle(article.value.id)
-    : await likeArticle(article.value.id)
-
-  likeCount.value = Number(result.likeCount) || 0
-  favoriteCount.value = Number(result.favoriteCount) || favoriteCount.value
-  likedByCurrentUser.value = !!result.likedByCurrentUser
-  favoritedByCurrentUser.value = !!result.favoritedByCurrentUser
-}
-
-async function toggleFavorite() {
-  if (!authStore.isLoggedIn) {
-    message.info('请先登录后再收藏')
-    return
-  }
-
-  const result = favoritedByCurrentUser.value
-    ? await unfavoriteArticle(article.value.id)
-    : await favoriteArticle(article.value.id)
-
-  likeCount.value = Number(result.likeCount) || likeCount.value
-  favoriteCount.value = Number(result.favoriteCount) || 0
-  likedByCurrentUser.value = !!result.likedByCurrentUser
-  favoritedByCurrentUser.value = !!result.favoritedByCurrentUser
-}
-
 function downloadPrimaryResource() {
-  const url = article.value.document?.originalUrl || article.value.resources?.[0]?.url
-  if (!url) {
-    message.info('当前文章没有可下载资源')
-    return
-  }
-  window.open(url, '_blank', 'noopener,noreferrer')
+  downloadPrimary(article.value)
 }
 
 async function openCommentDrawer() {

@@ -205,6 +205,8 @@ const activeDropdownIndex = ref(-1)
 let suggestTimeout = null
 let suggestionVersion = 0
 let searchVersion = 0
+let searchRequest
+let suggestionRequest
 
 const authStore = useAuthStore()
 // 搜索历史按账号保存，防止共用浏览器展示上一位成员的检索词。
@@ -248,6 +250,7 @@ function formatDate(value) {
 }
 
 async function runSearch() {
+  searchRequest?.abort()
   const currentSearchVersion = ++searchVersion
   const keyword = searchQuery.value
   clearSuggestions()
@@ -285,7 +288,8 @@ async function runSearch() {
     if (activeCategory.value) params.category = activeCategory.value
     if (activeTag.value) params.tag = activeTag.value
 
-    const nextResult = await searchPublicArticles(params)
+    searchRequest = new AbortController()
+    const nextResult = await searchPublicArticles({ ...params, signal: searchRequest.signal })
     if (currentSearchVersion !== searchVersion) return
     const lastPage = Math.max(1, Math.ceil(nextResult.total / pageSize.value))
     if (currentPage.value > lastPage) {
@@ -323,6 +327,7 @@ function handleInputFocus() {
 
 function clearSuggestions() {
   // 输入已变更或搜索已提交时，旧建议不能再被回车选中，也不能重新弹出。
+  suggestionRequest?.abort()
   suggestionVersion += 1
   clearTimeout(suggestTimeout)
   suggestions.value = []
@@ -342,7 +347,8 @@ function onInputChange() {
 
   suggestTimeout = setTimeout(async () => {
     try {
-      const response = await getSearchSuggestions({ q: suggestionQuery })
+      suggestionRequest = new AbortController()
+      const response = await getSearchSuggestions({ q: suggestionQuery, signal: suggestionRequest.signal })
       if (currentSuggestionVersion !== suggestionVersion) return
       suggestions.value = response.items || []
       showDropdown.value = suggestions.value.length > 0
@@ -451,6 +457,7 @@ function clearHistory() {
 
 watch(() => route.fullPath, () => {
   if (route.name !== 'ConsoleSearch') {
+    searchRequest?.abort()
     searchVersion += 1
     clearSuggestions()
     return
@@ -470,6 +477,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  searchRequest?.abort()
   document.removeEventListener('click', onDocumentClick)
   clearSuggestions()
   searchVersion += 1

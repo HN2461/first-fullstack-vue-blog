@@ -111,6 +111,7 @@
           <template #icon><Archive :size="15" /></template>
           {{ detail.status === 'archived' ? '取消归档' : '归档' }}
         </a-button>
+        <RelatedActions v-if="detail.kind === 'capture'" kind="memo" :source="detail" />
         <a-button @click="$emit('edit', detail)">
           <template #icon><Pencil :size="15" /></template>
           编辑
@@ -121,6 +122,7 @@
 </template>
 
 <script setup>
+import RelatedActions from '@/components/RelatedActions.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { Archive, CalendarDays, Check, Copy, Eye, EyeOff, LockKeyhole, Pencil, Pin } from '@lucide/vue'

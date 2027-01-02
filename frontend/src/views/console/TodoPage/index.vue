@@ -144,6 +144,7 @@
                 <span v-if="item.note" class="todo-item__note">{{ item.note }}</span>
               </div>
               <div class="todo-item__actions">
+                <RelatedActions :source="item" kind="task" />
                 <a-tooltip title="编辑事项">
                   <a-button size="small" aria-label="编辑待办事项" @click="openItemModal(item)">
                     <template #icon><EditOutlined /></template>
@@ -236,10 +237,12 @@
 </template>
 
 <script setup>
+import RelatedActions from '@/components/RelatedActions.vue'
 import { useAuthStore } from '@/stores/auth'
 import CityPicker from '@/components/weather/CityPicker.vue'
 import TripWeather from '@/components/weather/TripWeather.vue'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { computed, reactive, ref, watch } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import {
   CalendarOutlined,
@@ -268,6 +271,7 @@ import {
 const auth = useAuthStore()
 const viewOptions = [
   { label: '今天', value: 'today', icon: CalendarOutlined },
+  { label: '已逾期', value: 'overdue', icon: CalendarOutlined },
   { label: '全部清单', value: 'all', icon: UnorderedListOutlined },
   { label: '已归档', value: 'archived', icon: InboxOutlined }
 ]
@@ -348,7 +352,7 @@ async function refreshAll(preferredId = selectedListId.value) {
   errorMessage.value = ''
   try {
     const result = await listTodoLists({
-      date: currentView.value === 'today' ? 'today' : undefined,
+      date: ['today', 'overdue'].includes(currentView.value) ? currentView.value : undefined,
       status: currentView.value === 'archived' ? 'archived' : 'active',
       page: listPage.value,
       pageSize: listPageSize
@@ -548,7 +552,29 @@ async function removeItem(item) {
   }
 }
 
-onMounted(() => refreshAll())
+const route = useRoute()
+watch(() => [route.path, route.query.list, route.query.overdue], async ([path, id, overdue], _, cleanup) => {
+  if (path !== '/console/todos') return
+  if (!id) return selectView(overdue === '1' ? 'overdue' : 'today')
+  let active = true
+  cleanup(() => { active = false })
+  const version = ++listGeneration
+  ++detailGeneration
+  try {
+    const list = await getTodoList(id)
+    if (!active || version !== listGeneration) return
+    currentView.value = list.status === 'archived' ? 'archived' : 'all'
+    lists.value = [list]
+    items.value = list.items
+    listTotal.value = 1
+    selectedListId.value = list.id
+    errorMessage.value = ''
+  } catch (error) {
+    if (active) errorMessage.value = error.message || '无法读取清单'
+  } finally {
+    if (version === listGeneration) loading.value = false
+  }
+}, { immediate: true })
 </script>
 
 <style scoped>

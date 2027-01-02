@@ -79,6 +79,7 @@
           <a-form-item label="结束时间"><a-input v-model:value="item.endDate" /></a-form-item>
           <a-form-item label="工作说明"><a-textarea v-model:value="item.description" :auto-size="{ minRows: 2, maxRows: 5 }" /></a-form-item>
         </div>
+        <ReportAchievement @add="content => addAchievement(item, content)" />
         <ResumeHighlightEditor title="工作内容" :items="item.achievements" @add="$emit('add-highlight', item, 'achievements')" @remove="(highlightIndex) => $emit('remove-highlight', item, 'achievements', highlightIndex)" @link="(highlight) => $emit('link-highlight', 'workExperiences', item, highlight)" />
       </div>
 
@@ -102,6 +103,8 @@
 import { computed } from 'vue'
 import ResourceImage from '@/components/resources/ResourceImage.vue'
 import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, UploadOutlined, UserOutlined } from '@ant-design/icons-vue'
+import ReportAchievement from './ReportAchievement.vue'
+import { createId } from './resumeHelpers'
 import ResumeHighlightEditor from './ResumeHighlightEditor.vue'
 
 const props = defineProps({
@@ -112,6 +115,10 @@ const props = defineProps({
   resumeId: { type: String, default: '' },
   photoUploading: { type: Boolean, default: false }
 })
+
+function addAchievement(item, content) {
+  item.achievements.push({ id: createId(), title: '', content, sortOrder: item.achievements.length * 10 })
+}
 
 const photoSource = computed(() => /^(?:https?:\/\/[^/]+)?\/uploads\/resumes\//i.test(props.profile.photoUrl || '') ? `/api/resumes/${props.resumeId}/photo` : props.profile.photoUrl)
 

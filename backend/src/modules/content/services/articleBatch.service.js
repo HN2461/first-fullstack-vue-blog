@@ -1,3 +1,5 @@
+import { publishStoredDraft } from './articleRevision.service.js'
+import { syncTagCounts } from './articleCounts.service.js'
 import { saveArticleResources } from '#modules/media/services/articleResource.service.js'
 import { ARTICLE_STATUS } from '#constants/domain'
 import { Article } from '#modules/content/models/Article.js'
@@ -164,21 +166,6 @@ function restoreArticleMeta(article, snapshot) {
   article.publishedAt = snapshot.publishedAt
 }
 
-async function adjustTagArticleCounts(previousTags, nextTags) {
-  const previousSet = new Set(previousTags)
-  const nextSet = new Set(nextTags)
-  const removed = previousTags.filter((tagId) => !nextSet.has(tagId))
-  const added = nextTags.filter((tagId) => !previousSet.has(tagId))
-
-  if (removed.length) {
-    await Tag.updateMany({ _id: { $in: removed } }, { $inc: { articleCount: -1 } })
-  }
-
-  if (added.length) {
-    await Tag.updateMany({ _id: { $in: added } }, { $inc: { articleCount: 1 } })
-  }
-}
-
 export async function batchUpdateArticleMeta(ids, input, user) {
   if (!Array.isArray(ids) || ids.length === 0) {
     throw createHttpError(400, 'ARTICLE_IDS_REQUIRED', '请选择要操作的文章')
@@ -188,7 +175,7 @@ export async function batchUpdateArticleMeta(ids, input, user) {
   const articles = await Article.find({
     _id: { $in: ids },
     deletedAt: null
-  })
+  }).select('+workingDraft')
 
   const articleMap = new Map(articles.map((article) => [String(article._id), article]))
   const items = []
@@ -211,6 +198,44 @@ export async function batchUpdateArticleMeta(ids, input, user) {
       skippedCount += 1
       items.push(itemResult)
       continue
+    }
+
+    // 批量设置只覆盖显式勾选的字段，校验和发布沿用编辑器的工作稿及版本保护。
+    if (input.status?.enabled && input.status.value === ARTICLE_STATUS.PUBLISHED && article.contentMode !== 'document') {
+      const content = article.workingDraft ? { ...article.workingDraft } : article.toObject()
+      const changes = [
+        applyCategoryMeta(content, input, refs),
+        applyTagsMeta(content, input, refs),
+        applyCoverMeta(content, input)
+      ]
+      const blockers = getPublishBlockers(content)
+      if (!blockers.length) {
+        if (!article.workingDraft && article.status === ARTICLE_STATUS.PUBLISHED && !changes.some(Boolean)) {
+          itemResult.status = 'unchanged'
+        } else {
+          try {
+            const saved = await publishStoredDraft(article, user, content)
+            itemResult.title = saved.working.title
+            itemResult.status = 'updated'
+            itemResult.published = true
+            updatedCount += 1
+            publishedCount += 1
+          } catch (error) {
+            if (!(error.statusCode >= 400 && error.statusCode < 500)) throw error
+            itemResult.messages.push(error.message)
+            skippedCount += 1
+          }
+        }
+        items.push(itemResult)
+        continue
+      }
+      if (article.workingDraft) {
+        itemResult.messages.push(...blockers)
+        skippedCount += 1
+        items.push(itemResult)
+        continue
+      }
+      // 无工作稿的首次导入沿用原约定，资料不全时仍允许补齐分类和标签并保留草稿。
     }
 
     const previousCategoryId = article.category ? String(article.category) : ''
@@ -246,7 +271,7 @@ export async function batchUpdateArticleMeta(ids, input, user) {
           await adjustCategoryArticleCount(nextCategoryId, 1)
         }
       }
-      await adjustTagArticleCounts(previousTagIds, nextTagIds)
+      await syncTagCounts(previousTagIds, nextTagIds)
 
       itemResult.status = 'updated'
       updatedCount += 1

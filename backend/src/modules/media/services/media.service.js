@@ -312,20 +312,25 @@ async function scanMediaUsage(query, usageStatus, page, pageSize, fileClass) {
   const cursor = Media.find(query).sort({ createdAt: -1, _id: -1 }).cursor({ batchSize: 80 })
   try {
     await cursor.eachAsync(async (batch) => {
-      if (pageSize) await Media.populate(batch, { path: 'uploader', select: 'username email role' })
-      for (const item of await attachMediaReferenceSummaries(batch)) {
+      // 引用状态仍逐批权威核对，上传者信息只为命中当前页的记录加载。
+      const summaries = await attachMediaReferenceSummaries(batch)
+      for (const [index, item] of summaries.entries()) {
         if (item.usage.usageStatus !== usageStatus) continue
         byFileClass[item.fileClass] += 1
         if (item.accessScope === 'vault') vaultRecordsPresent = true
         if (fileClass && item.fileClass !== fileClass) continue
-        if (total >= skip && items.length < pageSize) items.push(item)
+        if (total >= skip && items.length < pageSize) items.push({ doc: batch[index], usage: item.usage })
         total += 1
       }
     }, { batchSize: 80 })
   } finally {
     await cursor.close()
   }
-  return { items, total, statistics: { byFileClass, vaultRecordsPresent } }
+  if (items.length) await Media.populate(items.map(item => item.doc), { path: 'uploader', select: 'username email role' })
+  return {
+    items: items.map(({ doc, usage }) => ({ ...doc.toSafeJSON(), usage })),
+    total, statistics: { byFileClass, vaultRecordsPresent }
+  }
 }
 
 /**

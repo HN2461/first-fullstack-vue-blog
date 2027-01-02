@@ -13,6 +13,7 @@ import { FEEDBACK_MENUS } from '#modules/feedback/services/feedbackMenu.service.
 const DEFAULT_MENUS = [
   // 反馈父节点先由原菜单定义创建，反馈菜单在本数组末尾追加。
   { code: 'knowledge.root', name: '知识库', icon: 'BookOutlined', routePath: '', routeKey: 'knowledge.root', parentType: MENU_PARENT_TYPES.ROOT, sortOrder: 10, type: MENU_TYPES.SYSTEM },
+  { code: 'knowledge.workbench', name: '个人工作台', icon: 'DashboardOutlined', routePath: '/console/workbench', routeKey: 'knowledge.workbench', parentCode: 'knowledge.root', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 5, type: MENU_TYPES.SYSTEM },
   { code: 'knowledge.articles', name: '全部文章', icon: 'FileTextOutlined', routePath: '/console/articles', routeKey: 'knowledge.article.list', parentCode: 'knowledge.root', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 10, type: MENU_TYPES.SYSTEM },
   { code: 'knowledge.directory', name: '文章目录', icon: 'FolderOutlined', routePath: '/console/article-directory', routeKey: 'knowledge.article.directory', directoryAutoExpandWhenNested: true, parentCode: 'knowledge.root', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 15, type: MENU_TYPES.SYSTEM },
   { code: 'knowledge.memos', name: '备忘录', icon: 'BulbOutlined', routePath: '/console/memos', routeKey: 'knowledge.memo.list', parentCode: 'knowledge.root', parentType: MENU_PARENT_TYPES.CHILD, sortOrder: 20, type: MENU_TYPES.SYSTEM },

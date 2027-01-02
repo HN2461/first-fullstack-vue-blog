@@ -12,6 +12,7 @@ async function collectAllPageItems(loader, params = {}, pageSize = 100) {
     const pageItems = toItemList(result)
     const pageTotal = Number(result?.total) || pageItems.length
 
+    if (!pageItems.length && items.length < pageTotal) throw new Error('分页数据发生变化，请刷新后重试')
     items.push(...pageItems)
     total = pageTotal
     page += 1

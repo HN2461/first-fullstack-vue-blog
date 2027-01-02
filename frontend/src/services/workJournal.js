@@ -114,8 +114,8 @@ export function createWorkReport(data) {
   return http.post('/api/work-journal/saved-reports', data)
 }
 
-export function refreshWorkReportSources(id) {
-  return http.post(`/api/work-journal/saved-reports/${id}/refresh-sources`)
+export function refreshWorkReportSources(id, draft = {}) {
+  return http.post(`/api/work-journal/saved-reports/${id}/refresh-sources`, draft)
 }
 
 export function updateWorkReport(id, data) {

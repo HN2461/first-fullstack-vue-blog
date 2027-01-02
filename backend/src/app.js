@@ -1,3 +1,4 @@
+import { recordManagement } from '#modules/operations/services/operationHistory.service.js'
 import { auditMedia } from '#modules/media/services/mediaAudit.service.js'
 import path from 'node:path'
 import cors from 'cors'
@@ -7,7 +8,8 @@ import morgan from 'morgan'
 import { API_PREFIX } from '#config/routes'
 import { env } from './config/env.js'
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js'
-import { requestMetricsMiddleware } from './middlewares/requestMetrics.js'
+import { personalRouter } from '#modules/dashboard/routes/personal.routes.js'
+import { requestMetricsMiddleware, metricPath } from './middlewares/requestMetrics.js'
 import { resolveUploadRoot } from '#utils/uploadPath.js'
 import { adminRouter } from '#modules/admin/routes/admin.routes.js'
 import { authRouter } from '#modules/auth/routes/auth.routes.js'
@@ -48,6 +50,7 @@ import { promoAdmin, promoPublic } from '#modules/promoVideo/routes/promo.routes
 
 export function createApp() {
   const app = express()
+  morgan.token('url-path', metricPath)
 
   if (env.trustProxy) {
     app.set('trust proxy', env.trustProxy)
@@ -71,11 +74,13 @@ export function createApp() {
   app.use('/uploads', express.static(resolveUploadRoot()))
   app.use('/legacy-notes', express.static(env.legacyNotesDir))
   app.use(requestMetricsMiddleware)
+  app.use([API_PREFIX + '/admin', API_PREFIX + '/rbac'], recordManagement)
 
   if (env.nodeEnv !== 'test') {
-    app.use(morgan('dev'))
+    app.use(morgan(':method :url-path :status :response-time ms'))
   }
 
+  app.use(API_PREFIX + '/personal', personalRouter)
   app.use(`${API_PREFIX}/admin`, (req, res, next) => {
     if (/^\/media(?:-shares|-maintenance|-library)?(?:\/|$)/.test(req.path)) return auditMedia(req, res, next)
     next()

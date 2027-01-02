@@ -18,7 +18,12 @@ export function getPublicFestivalCalendar(date) {
  * @returns {Promise<object>} 文章列表与统计；查询失败或取消时拒绝。
  */
 export function getPublicHome(signal) {
-  return http.get('/api/public/home', { signal })
+  return http.get('/api/public/home', { signal, params: { compact: '1' } })
+}
+
+/** 获取当前统计口径的三项数量。无参数，失败时由认证页显示占位符。 */
+export function getPublicStats() {
+  return http.get('/api/public/site/stats')
 }
 
 /**
@@ -38,12 +43,12 @@ export function listPublicArticles(params = {}) {
   return http.get('/api/public/articles', { params })
 }
 
-export function searchPublicArticles(params = {}) {
-  return http.get('/api/public/search', { params })
+export function searchPublicArticles({ signal, ...params } = {}) {
+  return http.get('/api/public/search', { params, signal })
 }
 
-export function getSearchSuggestions(params = {}) {
-  return http.get('/api/public/search/suggest', { params })
+export function getSearchSuggestions({ signal, ...params } = {}) {
+  return http.get('/api/public/search/suggest', { params, signal })
 }
 
 export function getPublicArticle(slug) {

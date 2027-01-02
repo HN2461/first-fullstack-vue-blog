@@ -105,7 +105,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import { ApartmentOutlined, DeleteOutlined, EditOutlined, EyeOutlined, PlusOutlined } from '@ant-design/icons-vue'
 import BlogTable from '@/components/BlogTable.vue'
@@ -139,6 +140,12 @@ const previewQuestion = ref(null)
 const categoryTree = ref([])
 const categoryOptions = computed(() => flattenCategoryOptions(categoryTree.value))
 const filters = reactive({ keyword: '', categoryId: undefined, type: undefined, difficulty: undefined, status: undefined })
+const route = useRoute()
+watch(() => route.query.keyword, keyword => {
+  if (route.path !== '/console/question-bank/questions') return
+  filters.keyword = String(keyword || '')
+  reload()
+}, { immediate: true })
 let filterTimer = null
 const columns = [
   { title: '题目', key: 'stem', dataIndex: 'stem', width: 360, fixed: 'left' },

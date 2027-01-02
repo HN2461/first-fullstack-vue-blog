@@ -9,6 +9,11 @@ export function errorHandler(error, req, res, next) {
     return next(error)
   }
 
+  // Mongoose 在读写之间遇到并发更新时抛出版本异常，保留前端编辑内容供核对。
+  if (error.name === 'VersionError') {
+    return res.status(409).json(fail('内容已在其他窗口修改，请核对最新版本', 'EDIT_CONFLICT'))
+  }
+
   const status = error.statusCode || error.status || 500
   const message = status >= 500 ? '服务器内部错误' : error.message
 

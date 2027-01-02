@@ -69,6 +69,11 @@ export async function listTags(options = {}) {
   const skip = (page - 1) * pageSize
   const query = {}
 
+  if (options.ids) {
+    const ids = String(options.ids).split(',')
+    if (ids.length > 100 || ids.some(id => !/^[a-f\d]{24}$/i.test(id))) throw createHttpError(400, 'TAG_IDS_INVALID', '标签编号无效')
+    query._id = { $in: ids }
+  }
   if (keyword) {
     const regex = new RegExp(keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
     query.$or = [
@@ -80,7 +85,7 @@ export async function listTags(options = {}) {
 
   const [tags, total] = await Promise.all([
     Tag.find(query)
-      .sort({ articleCount: -1, createdAt: -1 })
+      .sort({ articleCount: -1, createdAt: -1, _id: 1 })
       .skip(skip)
       .limit(pageSize),
     Tag.countDocuments(query)

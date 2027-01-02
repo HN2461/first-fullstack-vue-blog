@@ -143,6 +143,12 @@ export const router = createRouter({
           meta: { title: '知识库首页', requiresAuth: true }
         },
         {
+          path: 'workbench',
+          name: 'PersonalWorkbench',
+          component: () => import('@/views/console/PersonalWorkbench/index.vue'),
+          meta: { title: '个人工作台', requiresAuth: true, requiresMenuAccess: true }
+        },
+        {
           path: 'articles',
           name: 'ConsoleArticles',
           component: ArticleListPage,

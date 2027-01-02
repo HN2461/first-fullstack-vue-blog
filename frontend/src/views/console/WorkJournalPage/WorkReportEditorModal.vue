@@ -5,9 +5,9 @@
     :width="980"
     :body-style="{ maxHeight: '70vh', overflowY: 'auto' }"
     wrap-class-name="work-journal-dialog"
-    @cancel="emit('update:open', false)"
+    @cancel="requestClose"
   >
-    <div class="work-report-editor">
+    <div class="work-report-editor" :inert="saving || refreshing">
       <div class="work-report-editor__meta">
         <a-form-item label="报告标题">
           <a-input v-model:value="form.title" :maxlength="160" />
@@ -24,7 +24,7 @@
             :description="report?.sourceTracked ? '系统会重建自动整理内容，并保留“手动补充”章节。' : '旧报告没有来源正文快照。更新后会把当前正文保留在“手动补充”章节，请检查是否有重复内容。'"
             ok-text="更新并检查"
             cancel-text="取消"
-            @confirm="emit('refresh-sources')"
+            @confirm="refreshDraft"
           >
             <a-button size="small" :loading="refreshing">更新日报来源</a-button>
           </a-popconfirm>
@@ -61,6 +61,7 @@
 </template>
 
 <script setup>
+import { useEditorGuard } from '@/composables/useEditorGuard'
 import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { useAppStore } from '@/stores/app'
@@ -85,18 +86,26 @@ const sourceChangeMessage = computed(() => {
   return `日报来源有变化，新增 ${changes.added || 0} 篇、修改 ${changes.changed || 0} 篇、移除 ${changes.removed || 0} 篇。`
 })
 
+const { markClean, requestClose } = useEditorGuard(form, () => props.open, () => saving.value || props.refreshing, () => emit('update:open', false))
+
+function refreshDraft() {
+  if (saving.value || props.refreshing) return
+  emit('refresh-sources', { title: form.title, contentMarkdown: form.contentMarkdown, version: props.report.version })
+}
+
 watch(() => [props.open, props.report], ([visible, report]) => {
   if (!visible || !report) return
   form.title = report.title
   form.contentMarkdown = report.contentMarkdown || ''
   form.status = report.status || 'draft'
+  markClean()
 }, { immediate: true })
 
 async function save(status) {
-  if (!props.report?.id) return
+  if (!props.report?.id || props.refreshing || saving.value) return
   saving.value = true
   try {
-    const updated = await updateWorkReport(props.report.id, { ...form, status })
+    const updated = await updateWorkReport(props.report.id, { ...form, status, version: props.report.version })
     form.status = updated.status
     message.success(status === 'final' ? `${reportLabel.value}已定稿` : `${reportLabel.value}已保存`)
     emit('saved', updated)

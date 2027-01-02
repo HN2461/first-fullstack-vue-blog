@@ -54,17 +54,8 @@
               <a-radio-button value="remove">移除</a-radio-button>
               <a-radio-button value="clear">清空</a-radio-button>
             </a-radio-group>
-            <a-select
-              v-model:value="form.tags.value"
-              :disabled="!form.tags.enabled || form.tags.mode === 'clear'"
-              :options="tagOptions"
-              mode="multiple"
-              show-search
-              option-filter-prop="label"
-              allow-clear
-              placeholder="选择标签"
-              class="batch-meta__control"
-            />
+            <ArticleTagSelect v-model:value="form.tags.value" class="batch-meta__control"
+              :disabled="!form.tags.enabled || form.tags.mode === 'clear'" />
           </div>
         </section>
 
@@ -150,7 +141,6 @@
     width="820px"
     :footer="null"
     wrap-class-name="business-modal batch-cover-picker-modal"
-    centered
   >
     <div class="batch-cover-picker">
       <div class="batch-cover-picker__toolbar">
@@ -184,6 +174,8 @@
 </template>
 
 <script setup>
+import ArticleTagSelect from '@/components/ArticleTagSelect.vue'
+import { useEditorGuard } from '@/composables/useEditorGuard'
 import { computed, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 
@@ -191,7 +183,6 @@ const props = defineProps({
   open: { type: Boolean, default: false },
   selectedCount: { type: Number, default: 0 },
   categoryOptions: { type: Array, default: () => [] },
-  tagOptions: { type: Array, default: () => [] },
   coverMediaItems: { type: Array, default: () => [] },
   coverMediaLoading: { type: Boolean, default: false },
   submitting: { type: Boolean, default: false },
@@ -201,6 +192,10 @@ const props = defineProps({
 const emit = defineEmits(['update:open', 'submit', 'clear-result', 'load-cover-media'])
 
 const form = reactive(createDefaultForm())
+const { requestClose, markClean } = useEditorGuard(form, () => props.open, () => props.submitting, () => emit('update:open', false))
+watch(() => props.result, result => {
+  if (result && !result.skippedCount) markClean()
+})
 const coverPickerVisible = ref(false)
 const coverKeyword = ref('')
 
@@ -214,6 +209,7 @@ watch(
   (open) => {
     if (open) {
       Object.assign(form, createDefaultForm())
+      markClean()
       emit('clear-result')
     }
   }
@@ -318,7 +314,7 @@ function handleSubmit() {
 }
 
 function handleClose() {
-  emit('update:open', false)
+  requestClose()
 }
 
 function getItemStatusLabel(item) {
