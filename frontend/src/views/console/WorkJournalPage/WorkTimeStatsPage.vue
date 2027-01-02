@@ -29,7 +29,7 @@
       </div>
       <div class="work-time-stats-page__toolbar-right">
         <a-tooltip title="前往工作经历配置考勤规则">
-          <a-button v-if="employmentId" aria-label="配置考勤规则" @click="goToEmploymentConfig">
+          <a-button :disabled="!journalAccess.canAccessPath('/console/work-journal/employments')" v-if="employmentId" aria-label="配置考勤规则" @click="goToEmploymentConfig">
             <template #icon><Settings2 :size="15" /></template>
             配置规则
           </a-button>
@@ -45,7 +45,7 @@
       title="还没有工作经历"
       description="先登记公司、岗位和考勤规则，再开始统计周/月加班时长。"
     >
-      <a-button type="primary" @click="router.push('/console/work-journal/employments')">新增工作经历</a-button>
+      <a-button :disabled="!journalAccess.canAccessPath('/console/work-journal/employments')" type="primary" @click="router.push('/console/work-journal/employments')">新增工作经历</a-button>
     </WorkJournalEmptyState>
 
     <template v-else>
@@ -97,7 +97,7 @@
           title="考勤规则尚未完整配置"
           description="请在工作经历中配置至少一段正常工作时间，历史日报才能推算加班时长。"
         >
-          <a-button type="primary" @click="goToEmploymentConfig">配置考勤规则</a-button>
+          <a-button :disabled="!journalAccess.canAccessPath('/console/work-journal/employments')" type="primary" @click="goToEmploymentConfig">配置考勤规则</a-button>
         </WorkJournalEmptyState>
         <WorkJournalEmptyState
           v-else-if="!summary?.items?.length"
@@ -149,6 +149,8 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '@/stores/auth'
+const journalAccess = useAuthStore()
 import { computed, onMounted, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { useRouter } from 'vue-router'

@@ -7,7 +7,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
-import { listAdminTags } from '@/services/admin'
+import { listArticleTagOptions } from '@/services/admin'
 
 const props = defineProps({ value: Array, extraIds: Array, created: Object })
 const emit = defineEmits(['update:value', 'loaded'])
@@ -34,7 +34,7 @@ watch(() => [...(props.value || []), ...(props.extraIds || [])], async ids => {
   const missing = [...new Set(ids)].filter(id => !tags.value.some(row => row.id === id))
   if (!missing.length) return
   try {
-    const result = await listAdminTags({ ids: missing.join(','), pageSize: 100 })
+    const result = await listArticleTagOptions({ ids: missing.join(','), pageSize: 100 })
     merge(result.items)
   } catch (error) {
     message.error(error.message || '读取已选标签失败')
@@ -48,7 +48,7 @@ watch(() => props.created, row => {
 async function fetchPage(token) {
   loading.value = true
   try {
-    const result = await listAdminTags({ keyword, page: page + 1, pageSize: 40 })
+    const result = await listArticleTagOptions({ keyword, page: page + 1, pageSize: 40 })
     if (token !== generation) return
     page += 1
     total = result.items.length ? result.total : matches.value.length

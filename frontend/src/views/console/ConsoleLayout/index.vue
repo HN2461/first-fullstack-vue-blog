@@ -484,7 +484,7 @@ const uncategorizedArticles = computed(() => {
 })
 const hasKnowledgeMenuData = computed(() => categoryTree.value.length > 0 || uncategorizedArticles.value.length > 0)
 const effectiveOpenKeys = computed(() => (siderCollapsed.value ? [] : openKeys.value))
-const canExportArticles = computed(() => authStore.isAdmin && hasAnyKnowledgeDirectory.value)
+const canExportArticles = computed(() => authStore.canAccessPath('/console/manage/articles') && hasAnyKnowledgeDirectory.value)
 const articleExportCategoryOptions = computed(() => {
   const buildNodes = (items = []) => items.map((item) => ({
     title: item.name,
@@ -1200,13 +1200,7 @@ watch(currentRootHasKnowledgeDirectory, async (hasDirectory) => {
   await loadKnowledgeMenu()
 }, { immediate: true })
 
-watch(() => authStore.isAdmin, () => {
-  // 只有仍登录的用户被降权时才切回知识库，退出和会话到期各自由认证流程跳转。
-  if (authStore.isLoggedIn && !authStore.isAdmin && route.path.includes('/console/manage')) {
-    navigateMenu(router, '/console/articles')
-  }
-})
-
+// 角色变化后的标签与当前页面由 ConsoleWorkspace 统一处理。
 watch(siderFullLabels, (value) => {
   saveSiderFullLabelsPreference(value)
 })

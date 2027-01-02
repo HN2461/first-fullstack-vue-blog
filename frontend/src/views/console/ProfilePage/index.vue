@@ -449,7 +449,7 @@
           :rows="5"
           :maxlength="500"
           show-count
-          placeholder="请说明申请后台管理权限的用途，例如内容运营、评论审核或系统配置维护。"
+          placeholder="请说明需要使用的功能，例如简历、个人账本、练习或内容协作。"
         />
       </a-form-item>
     </a-form>

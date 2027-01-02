@@ -151,7 +151,18 @@ export const useConsoleTabsStore = defineStore('consoleTabs', () => {
     if (tabs.value.map((tab) => tab.key).join('|') !== previousOrder) persist()
   }
 
-  function syncMenuPolicies(router, rootMenus = []) {
+  function syncMenuPolicies(router, rootMenus = [], canAccessPath) {
+    if (canAccessPath) {
+      // 撤权时连固定标签一起移除，更新缓存代次，避免再次授权后恢复原来的页面实例。
+      tabs.value = tabs.value.filter(tab => {
+        const target = router.resolve(tab.fullPath)
+        if (!(target.meta?.requiresAdmin || target.meta?.requiresMenuAccess || target.path === '/console') ||
+            canAccessPath(target.path)) return true
+        invalidate(tab.key)
+        delete scrollPositions[tab.key]
+        return false
+      })
+    }
     tabs.value = tabs.value.map((tab) => {
       const route = router.resolve(tab.fullPath)
       const refreshed = createConsoleTab(route, rootMenus, { affix: tab.affix })

@@ -61,7 +61,8 @@
           <span class="approval-time">{{ formatDate(record.createdAt) }}</span>
         </template>
         <template v-else-if="column.key === 'approvalAction'">
-          <a-space v-if="record.status === 'pending'" size="small" class="approval-actions">
+          <span v-if="record.status === 'pending' && !auth.isSuperAdmin">仅超管可审批</span>
+          <a-space v-else-if="record.status === 'pending'" size="small" class="approval-actions">
             <a-tooltip title="通过申请">
               <a-button type="text" class="approval-action approval-action--approve" aria-label="通过权限申请" :loading="reviewingId === record.id" @click="approve(record)">
                 <template #icon><CheckOutlined /></template>
@@ -105,6 +106,8 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '@/stores/auth'
+const auth = useAuthStore()
 import { computed, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { CheckOutlined, CloseOutlined, ReloadOutlined } from '@ant-design/icons-vue'

@@ -57,3 +57,13 @@ describe('工作台首页', () => {
     }
   })
 })
+
+it('普通成员默认进入个人工作台，保留有效自选首页，撤权时回到文章列表', () => {
+  const auth = account()
+  auth.rootMenus[0].children.push({ id: 'board', parentId: 'root', routePath: '/console/workbench', name: '个人工作台' })
+  expect(resolveConsoleHome(auth, router)).toBe('/console/todos')
+  auth.user.consoleHomeMenuId = ''
+  expect(resolveConsoleHome(auth, router)).toBe('/console/workbench')
+  auth.canAccessPath = path => path === '/console/articles'
+  expect(resolveConsoleHome(auth, router)).toBe('/console/articles')
+})

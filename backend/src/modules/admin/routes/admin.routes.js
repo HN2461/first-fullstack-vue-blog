@@ -161,9 +161,12 @@ const canAccessTrash = requireMenuAccess('/console/manage/trash')
 const canAccessUsers = requireMenuAccess('/console/manage/users')
 const canAccessOnlineUsers = requireMenuAccess('/console/manage/online-users')
 
-adminRouter.use('/articles/trash', canAccessTrash)
 adminRouter.use('/articles/import', canAccessArticleImport)
 adminRouter.use('/articles', (req, res, next) => {
+  // 回收站的列表和操作属于同一授权，不要求另开文章编辑菜单。
+  if (/^\/(?:trash(?:\/|$)|[a-f\d]{24}\/(?:restore|permanent)\/?$)/i.test(req.path)) {
+    return canAccessTrash(req, res, next)
+  }
   if (req.path.startsWith('/import')) {
     next()
     return
@@ -204,6 +207,17 @@ adminRouter.use('/project-timeline', canAccessProjectTimeline)
 adminRouter.use('/settings', requireSuperAdmin)
 adminRouter.use('/stats', requireMenuAccess('/console'))
 adminRouter.use('/dashboard', requireMenuAccess('/console'))
+adminRouter.get('/article-options/categories', canAccessArticles, asyncHandler(async (req, res) => {
+  const result = await listCategories(req.query)
+  res.json(ok({ ...result, items: result.items.map(({ id, name, parent, slug, status, isSystem, sortOrder }) =>
+    ({ id, name, parent, slug, status, isSystem, sortOrder })) }))
+}))
+
+adminRouter.get('/article-options/tags', canAccessArticles, asyncHandler(async (req, res) => {
+  const result = await listTags(req.query)
+  res.json(ok({ ...result, items: result.items.map(({ id, name, slug, color }) => ({ id, name, slug, color })) }))
+}))
+
 adminRouter.use('/tags', canAccessTags)
 adminRouter.use('/users', canAccessUsers)
 adminRouter.use('/online-users', canAccessOnlineUsers)

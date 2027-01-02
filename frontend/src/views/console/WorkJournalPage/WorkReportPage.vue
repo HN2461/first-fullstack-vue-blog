@@ -26,7 +26,7 @@
           :title="`还没有保存的${reportLabel}`"
           :description="`先在上方选择工作经历和周期日期，再点击“从日报生成${reportLabel}”；系统会把该周期已保存的日报整理成草稿。`"
         >
-          <a-button type="primary" @click="goToDailyLogs">查看日报</a-button>
+          <a-button :disabled="!journalAccess.canAccessPath('/console/work-journal/daily')" type="primary" @click="goToDailyLogs">查看日报</a-button>
         </WorkJournalEmptyState>
       </template>
       <template #toolbar>
@@ -62,7 +62,7 @@
           <template #icon><Plus :size="15" /></template>
           从日报生成{{ reportLabel }}
         </a-button>
-        <a-button v-else @click="router.push('/console/work-journal/employments')">新增工作经历</a-button>
+        <a-button :disabled="!journalAccess.canAccessPath('/console/work-journal/employments')" v-else @click="router.push('/console/work-journal/employments')">新增工作经历</a-button>
       </template>
 
       <template #bodyCell="{ column, record }">
@@ -124,6 +124,8 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '@/stores/auth'
+const journalAccess = useAuthStore()
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { useRouter } from 'vue-router'

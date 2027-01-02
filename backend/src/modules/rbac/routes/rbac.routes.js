@@ -15,6 +15,7 @@ import {
   listPermissionRequests,
   listRootMenus,
   listRoles,
+  previewRoles,
   reorderMenus,
   reviewPermissionRequest,
   updateMenu,
@@ -60,6 +61,10 @@ rbacRouter.use(requireAuth, requireAdmin)
 const canAccessRoles = requireMenuAccess('/console/manage/roles')
 const canAccessMenus = requireMenuAccess('/console/manage/menus')
 const canAccessApprovals = requireMenuAccess('/console/manage/approvals')
+
+rbacRouter.post('/roles/preview', canAccessRoles, asyncHandler(async (req, res) => {
+  res.json(ok(await previewRoles(req.body?.roleIds)))
+}))
 
 rbacRouter.get('/roles', canAccessRoles, asyncHandler(async (req, res) => {
   const input = parseBody(roleQuerySchema, req.query)

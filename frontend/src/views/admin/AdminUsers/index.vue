@@ -30,11 +30,11 @@
               </a-menu>
             </template>
           </a-dropdown>
-          <a-button size="small" @click="openRoleModal()">
+          <a-button v-if="authStore.isSuperAdmin" size="small" @click="openRoleModal()">
             <template #icon><TeamOutlined /></template>
             批量修改角色
           </a-button>
-          <a-popconfirm
+          <a-popconfirm v-if="authStore.isSuperAdmin"
             title="确认删除选中用户？"
             ok-text="删除"
             cancel-text="取消"
@@ -55,6 +55,7 @@
           @change="handleSearchChange"
         />
         <a-select
+          v-if="authStore.canAccessPath('/console/manage/roles')"
           v-model:value="filterRole"
           placeholder="角色筛选"
           style="width: 160px"
@@ -85,7 +86,7 @@
             <template #icon><ReloadOutlined /></template>
           </a-button>
         </a-tooltip>
-        <a-button type="primary" @click="openCreateUser">
+        <a-button v-if="authStore.isSuperAdmin" type="primary" @click="openCreateUser">
           <template #icon><UserAddOutlined /></template>
           新增用户
         </a-button>
@@ -142,7 +143,8 @@
         </template>
 
         <template v-else-if="column.key === 'action'">
-          <a-dropdown>
+          <span v-if="record.isSuperAdmin && !authStore.isSuperAdmin">只读</span>
+          <a-dropdown v-else>
             <a-button type="text" size="small" class="action-more-btn" aria-label="更多用户操作">
               <MoreOutlined />
             </a-button>
@@ -150,22 +152,22 @@
               <a-menu @click="({ key }) => handleAction(key, record)">
                 <template v-if="record.isSuperAdmin">
                   <a-menu-item v-if="record.id === authStore.user?.id" key="my-security">修改本人密码</a-menu-item>
-                  <a-menu-item key="reset-records">查看重置记录</a-menu-item>
+                  <a-menu-item v-if="authStore.isSuperAdmin" key="reset-records">查看重置记录</a-menu-item>
                 </template>
                 <template v-else>
-                  <a-menu-item key="create-reset-link">生成重置链接</a-menu-item>
-                  <a-menu-item key="reset-password">直接设置密码</a-menu-item>
-                  <a-menu-item key="reset-records">查看重置记录</a-menu-item>
-                  <a-menu-divider />
+                  <a-menu-item v-if="authStore.isSuperAdmin" key="create-reset-link">生成重置链接</a-menu-item>
+                  <a-menu-item v-if="authStore.isSuperAdmin" key="reset-password">直接设置密码</a-menu-item>
+                  <a-menu-item v-if="authStore.isSuperAdmin" key="reset-records">查看重置记录</a-menu-item>
+                  <a-menu-divider v-if="authStore.isSuperAdmin" />
                   <a-menu-item key="remark">设置备注</a-menu-item>
                   <a-menu-item v-if="authStore.isSuperAdmin" key="gender">设置性别</a-menu-item>
-                  <a-menu-item key="roles">修改角色</a-menu-item>
+                  <a-menu-item v-if="authStore.isSuperAdmin" key="roles">修改角色</a-menu-item>
                   <a-menu-divider />
                   <a-menu-item v-if="record.status !== 'active'" key="active">启用账号</a-menu-item>
                   <a-menu-item v-if="record.status !== 'muted'" key="muted">禁言</a-menu-item>
                   <a-menu-item v-if="record.status !== 'disabled'" key="disabled" danger>禁用账号</a-menu-item>
-                  <a-menu-divider />
-                  <a-menu-item key="delete" danger>删除用户</a-menu-item>
+                  <a-menu-divider v-if="authStore.isSuperAdmin" />
+                  <a-menu-item v-if="authStore.isSuperAdmin" key="delete" danger>删除用户</a-menu-item>
                 </template>
               </a-menu>
             </template>
@@ -227,7 +229,7 @@
           <a-input v-model:value="createUserForm.remarkName" placeholder="例如：老客户、同事、测试账号" :maxlength="60" allow-clear />
         </a-form-item>
         <a-form-item label="绑定角色" name="roleIds">
-          <a-select v-model:value="createUserForm.roleIds" mode="multiple" placeholder="不选择时默认绑定访客角色" show-search option-filter-prop="label">
+          <a-select v-model:value="createUserForm.roleIds" mode="multiple" placeholder="不选择时默认绑定普通成员" show-search option-filter-prop="label">
             <a-select-option v-for="role in assignableRoles" :key="role.id" :value="role.id" :label="role.name">
               {{ role.name }}
             </a-select-option>
@@ -805,6 +807,7 @@ function handleAction(key, record) {
 }
 
 async function loadRoles() {
+  if (!authStore.canAccessPath('/console/manage/roles')) return
   try {
     roles.value = await listAllRbacRoles()
   } catch (error) {

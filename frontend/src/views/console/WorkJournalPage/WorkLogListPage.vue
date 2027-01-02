@@ -38,7 +38,7 @@
           <template #icon><Plus :size="15" /></template>
           新增日报
         </a-button>
-        <a-button v-else-if="!trash" type="primary" @click="router.push('/console/work-journal/employments')">
+        <a-button :disabled="!journalAccess.canAccessPath('/console/work-journal/employments')" v-else-if="!trash" type="primary" @click="router.push('/console/work-journal/employments')">
           <template #icon><Plus :size="15" /></template>
           新增工作经历
         </a-button>
@@ -75,7 +75,7 @@
           title="回收站为空"
           description="移入回收站的日报会保留图片凭证，你可以在这里恢复或永久删除。"
         >
-          <a-button type="primary" @click="router.push('/console/work-journal/daily')">查看日报</a-button>
+          <a-button :disabled="!journalAccess.canAccessPath('/console/work-journal/daily')" type="primary" @click="router.push('/console/work-journal/daily')">查看日报</a-button>
         </WorkJournalEmptyState>
         <WorkJournalEmptyState
           v-else
@@ -192,6 +192,8 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '@/stores/auth'
+const journalAccess = useAuthStore()
 import RelatedActions from '@/components/RelatedActions.vue'
 import { computed, defineAsyncComponent, onMounted, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'

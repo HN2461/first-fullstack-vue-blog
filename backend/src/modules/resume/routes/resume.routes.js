@@ -1,3 +1,4 @@
+import { Resume } from '#modules/resume/models/Resume.js'
 import { Router } from 'express'
 import path from 'node:path'
 import { requireAnyMenuAccess, requireAuth, requireMenuAccess } from '#middlewares/auth.js'
@@ -46,7 +47,15 @@ export const resumeMaterialRouter = Router()
 export const resumeTemplateRouter = Router()
 export const resumeExportRouter = Router()
 
+
 resumeRouter.use(requireAuth)
+// 选择器只需本人简历的标题和编号，不能连带读取简历正文。
+resumeRouter.get('/options', requireAnyMenuAccess(['/console/resumes', '/console/resume-interviews', '/console/resume-exports']),
+  asyncHandler(async (req, res) => {
+    const rows = await Resume.find({ ownerId: req.user._id }).sort({ updatedAt: -1 }).select('title').lean()
+    res.json(ok(rows.map(row => ({ id: String(row._id), title: row.title }))))
+  }))
+
 resumeRouter.use(requireMenuAccess('/console/resumes'))
 
 resumeRouter.get('/', asyncHandler(async (req, res) => {

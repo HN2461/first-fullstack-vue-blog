@@ -1,3 +1,4 @@
+import { personalLayout } from '#modules/dashboard/services/personal.service.js'
 import { installMediaMenus } from '#modules/media/services/mediaMenu.service.js'
 import { PROMO_MENU } from '#modules/promoVideo/models/PromoChannel.js'
 import bcrypt from 'bcryptjs'
@@ -368,8 +369,8 @@ async function runRbacSeed(forceBuiltinSync = false) {
       },
       {
         code: BUILTIN_ROLE_CODES.VISITOR,
-        name: '访客角色',
-        description: '仅可访问知识库阅读能力，无后台管理菜单权限。',
+        name: '普通成员',
+        description: '知识库与个人功能，不含后台管理权限。',
         sortOrder: 10,
         menuIds: menus.filter(knowledge).map(menu => menu._id)
       },
@@ -480,29 +481,55 @@ export async function hydrateUserPermissions(user) {
   }
 
   const isSuperAdmin = roles.some((role) => role.isSuperAdmin) || freshUser.role === USER_ROLES.SUPER_ADMIN
-  const selectedMenuIds = isSuperAdmin
-    ? []
-    : await expandRoleMenuIds(roles.flatMap((role) => role.menuIds || []))
-  const menus = isSuperAdmin
-    ? await Menu.find({ enabled: true }).sort({ sortOrder: 1, createdAt: 1 })
-    : await Menu.find({
-        enabled: true,
-        _id: {
-          $in: selectedMenuIds
-        }
-      }).sort({ sortOrder: 1, createdAt: 1 })
-
-  const safeMenus = sortMenus(menus.map((menu) => menu.toSafeJSON()))
-  const groupedMenus = buildMenuGroups(safeMenus)
-  const permissions = {
-    menus: groupedMenus,
-    menuGroups: groupedMenus,
-    rootMenus: groupedMenus,
-    flatMenus: safeMenus,
-    menuPaths: safeMenus.map((menu) => menu.routePath).filter(Boolean)
-  }
-
+  const permissions = await resolveMenuPermissions(roles.flatMap(role => role.menuIds || []), isSuperAdmin)
   return freshUser.toSafeJSON({ roles, permissions })
+}
+
+/**
+ * 合并显式授权。路径只属于业务页面，自动补齐的祖先仅供导航。
+ * @param {Array} menuIds 角色直接勾选的菜单
+ * @param {boolean} isSuperAdmin 由服务端确定的超级管理员标记
+ * @returns {Promise<object>} 导航树及可用路径，菜单发生变化时拒绝过期配置。
+ */
+export async function resolveMenuPermissions(menuIds, isSuperAdmin = false) {
+  const direct = new Set(menuIds.map(String))
+  const filter = isSuperAdmin ? {} : { _id: { $in: await expandRoleMenuIds(menuIds) } }
+  const menus = await Menu.find({ ...filter, enabled: true }).sort({ sortOrder: 1, createdAt: 1 })
+  const safeMenus = sortMenus(menus.map(menu => {
+    const item = menu.toSafeJSON()
+    const granted = isSuperAdmin || direct.has(String(menu._id))
+    // 历史根节点和工作台共用 /console，只有勾选工作台本身才能使用此路径。
+    if (!granted || (item.routePath === '/console' && item.code !== 'console.dashboard')) {
+      item.routePath = ''
+    }
+    return { ...item, granted }
+  }))
+  const grouped = buildMenuGroups(safeMenus)
+  return {
+    menus: grouped, menuGroups: grouped, rootMenus: grouped, flatMenus: safeMenus,
+    menuPaths: [...new Set(safeMenus.map(item => item.routePath).filter(Boolean))]
+  }
+}
+
+/**
+ * 预览启用角色合并后的导航，仅返回菜单定义，不访问成员资料。
+ * @param {string[]} ids 已保存的角色编号
+ * @returns {Promise<object>} 角色范围，空选或失效角色返回校验错误。
+ */
+export async function previewRoles(ids) {
+  if (!Array.isArray(ids) || !ids.length || ids.length > 100 ||
+      ids.some(id => typeof id !== 'string' || !/^[a-f\d]{24}$/i.test(id))) {
+    throw createHttpError(400, 'INVALID_ROLES', '请选择有效角色')
+  }
+  const roles = await Role.find({ _id: { $in: ids }, status: 'active' })
+  if (roles.length !== new Set(ids).size) throw createHttpError(409, 'INVALID_ROLES', '角色已停用或变更，请重新选择')
+  const isSuperAdmin = roles.some(role => role.isSuperAdmin)
+  const permissions = await resolveMenuPermissions(roles.flatMap(role => role.menuIds), isSuperAdmin)
+  const labels = { stats: '个人统计', quick: '快捷操作', todos: '今日待办', memos: '最近记录', reading: '继续阅读',
+    journal: '今日工作日记', notices: '系统公告', learning: '学习进度' }
+  const widgets = permissions.menuPaths.includes('/console/workbench')
+    ? personalLayout({ permissions }).order.map(key => labels[key]) : []
+  return { isSuperAdmin, rootMenus: permissions.rootMenus, menuPaths: permissions.menuPaths, widgets }
 }
 
 export async function listRoles(options = {}) {

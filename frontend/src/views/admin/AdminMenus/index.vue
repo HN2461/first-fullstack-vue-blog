@@ -35,7 +35,8 @@
                 <template #icon><ReloadOutlined /></template>
               </a-button>
             </a-tooltip>
-            <a-tooltip title="新增顶级菜单">
+            <a-tag v-if="!auth.isSuperAdmin">只读</a-tag>
+            <a-tooltip v-else title="新增顶级菜单">
               <a-button size="small" type="primary" aria-label="新增顶级菜单" @click="openCreate(null, true)">
                 <template #icon><PlusOutlined /></template>
               </a-button>
@@ -50,7 +51,7 @@
               v-else
               class="menu-tree"
               block-node
-              draggable
+              :draggable="auth.isSuperAdmin"
               :show-line="{ showLeafIcon: false }"
               :expanded-keys="expandedKeys"
               :selected-keys="selectedMenuId ? [selectedMenuId] : []"
@@ -70,7 +71,7 @@
                     <span v-if="isHiddenMenu(id)" class="menu-tree-hidden-flag">隐藏</span>
                   </div>
                   <div class="menu-tree-actions" @click.stop>
-                    <a-tooltip :title="isArticleDirectoryMenu(id) ? '文章目录只可移动挂载位置，不能承载子菜单' : '新增子菜单'">
+                    <a-tooltip v-if="auth.isSuperAdmin" :title="isArticleDirectoryMenu(id) ? '文章目录只可移动挂载位置，不能承载子菜单' : '新增子菜单'">
                       <a-button class="menu-tree-action-btn" type="text" size="small" aria-label="新增子菜单" :disabled="isArticleDirectoryMenu(id)" @click="openCreate(id, true)">
                         <template #icon><PlusOutlined /></template>
                       </a-button>
@@ -108,7 +109,7 @@
           </div>
         </template>
         <template #extra>
-          <a-space>
+          <a-space v-if="auth.isSuperAdmin">
             <a-button v-if="selectedMenuId" danger :disabled="selectedMenuIsSystem" @click="confirmDelete(selectedMenuId)">
               <template #icon><DeleteOutlined /></template>
               删除
@@ -126,7 +127,7 @@
 
         <div class="menu-form-scroll">
           <a-empty v-if="!selectedMenuId && !isCreating" description="请选择左侧菜单或点击新增" />
-          <a-form v-else ref="formRef" :model="form" :rules="rules" layout="vertical" class="menu-form">
+          <a-form v-else :disabled="!auth.isSuperAdmin" ref="formRef" :model="form" :rules="rules" layout="vertical" class="menu-form">
             <a-form-item label="上级菜单" name="parentId">
               <a-tree-select
                 v-model:value="form.parentId"
@@ -247,6 +248,8 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '@/stores/auth'
+const auth = useAuthStore()
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import { DeleteOutlined, PlusOutlined, QuestionCircleOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons-vue'
@@ -404,6 +407,7 @@ function scrollToMenuForm() {
 }
 
 function openCreate(parentId = null, fromTree = false) {
+  if (!auth.isSuperAdmin) return
   if (parentId && isArticleDirectoryMenu(parentId)) {
     message.warning('文章目录是系统内置模块，不能新增子菜单')
     return

@@ -215,7 +215,7 @@ import ArticleBatchMetaDrawer from './ArticleBatchMetaDrawer.vue'
 import ArticleBatchTitleModal from './ArticleBatchTitleModal.vue'
 import {
   listAdminArticles,
-  listAllAdminCategories
+  listArticleCategoryOptions
 } from '@/services/admin'
 import { useAdminActions } from '@/composables/useAdminUi'
 import { useAdminArticleActions } from './useAdminArticleActions'
@@ -396,7 +396,7 @@ function handleAction(key, record) {
 async function loadCategories() {
   categoryLoading.value = true
   try {
-    categories.value = await listAllAdminCategories()
+    categories.value = await listArticleCategoryOptions()
   } catch (error) {
     console.error('分类加载失败:', error)
   } finally {

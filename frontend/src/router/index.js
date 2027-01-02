@@ -3,7 +3,7 @@ import { installNavigationFeedback } from './navigationFeedback'
 import { useAuthStore } from '@/stores/auth'
 import { useSiteStore } from '@/stores/site'
 import { registrationClosedTarget } from '@/utils/authRedirect'
-import { afterAuthPath } from '@/utils/consoleHome'
+import { afterAuthPath, resolveConsoleHome } from '@/utils/consoleHome'
 import { buildDocumentTitle } from '@/utils/siteProfile'
 
 const HomePage = () => import('@/views/public/HomePage/index.vue')
@@ -678,8 +678,8 @@ router.beforeEach(async (to) => {
         }
   }
 
-  if (to.path === '/console' && authStore.isLoggedIn && !authStore.isAdmin) {
-    return { name: 'ConsoleArticles' }
+  if (to.path === '/console' && authStore.isLoggedIn && !authStore.canAccessPath('/console')) {
+    return resolveConsoleHome(authStore, router)
   }
 
   const pendingMenuTarget = findPendingMenuTarget(to.path, authStore)
@@ -688,10 +688,6 @@ router.beforeEach(async (to) => {
       name: 'ConsoleUnavailable',
       query: { from: to.fullPath, menu: pendingMenuTarget.code || pendingMenuTarget.id || '' }
     }
-  }
-
-  if (to.path === '/console' && authStore.isLoggedIn && !authStore.canAccessPath('/console')) {
-    return { name: 'ConsoleUnavailable' }
   }
 
   if (to.meta.requiresAdmin && !authStore.canAccessPath(to.path)) {

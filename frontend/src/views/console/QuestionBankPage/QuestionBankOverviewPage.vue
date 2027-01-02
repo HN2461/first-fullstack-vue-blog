@@ -2,11 +2,11 @@
   <a-spin :spinning="loading">
     <section class="question-bank-page">
       <div class="question-bank-toolbar">
-        <a-button type="primary" @click="router.push('/console/question-bank/practice')">
+        <a-button v-if="access.canAccessPath('/console/question-bank/practice')" type="primary" @click="router.push('/console/question-bank/practice')">
           <template #icon><RocketOutlined /></template>
           开始练习
         </a-button>
-        <a-button @click="router.push('/console/question-bank/review')">
+        <a-button v-if="access.canAccessPath('/console/question-bank/review')" @click="router.push('/console/question-bank/review')">
           <template #icon><RedoOutlined /></template>
           复习错题
         </a-button>
@@ -28,13 +28,14 @@
       <section class="question-bank-section">
         <header class="question-bank-section__head">
           <strong>最近作答</strong>
-          <a-button type="link" size="small" @click="router.push('/console/question-bank/attempts')">全部记录</a-button>
+          <a-button v-if="access.canAccessPath('/console/question-bank/attempts')" type="link" size="small" @click="router.push('/console/question-bank/attempts')">全部记录</a-button>
         </header>
         <div v-if="overview.recentAttempts?.length" class="question-bank-recent-list">
           <button
             v-for="item in overview.recentAttempts"
             :key="item.id"
             type="button"
+            :disabled="!access.canAccessPath('/console/question-bank/attempts')"
             class="question-bank-recent-item"
             @click="router.push(`/console/question-bank/attempts/${item.id}`)"
           >
@@ -54,6 +55,8 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '@/stores/auth'
+const access = useAuthStore()
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'

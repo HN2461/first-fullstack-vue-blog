@@ -130,7 +130,12 @@ watch(
 watch(
   () => authStore.rootMenus,
   (menus) => {
-    if (tabsEnabled.value) tabsStore.syncMenuPolicies(router, menus)
+    if (!authStore.isLoggedIn) return
+    if (tabsEnabled.value) tabsStore.syncMenuPolicies(router, menus, authStore.canAccessPath)
+    if ((route.meta?.requiresAdmin || route.meta?.requiresMenuAccess || route.path === '/console') &&
+        !authStore.canAccessPath(route.path)) {
+      router.replace(homePath.value).catch(() => {})
+    }
   },
   { deep: true }
 )

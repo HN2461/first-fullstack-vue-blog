@@ -74,12 +74,13 @@
               <a-input
                 v-model:value="form.cover.value"
                 :disabled="!form.cover.enabled || form.cover.mode === 'clear'"
-                placeholder="输入封面图片地址，或从媒体资产选择"
+                placeholder="输入封面图片地址"
                 class="batch-meta__control"
                 allow-clear
               />
               <a-button
                 :disabled="form.cover.mode === 'clear'"
+                v-if="mediaAuth.canAccessPath('/console/manage/media')"
                 @click="openCoverPicker"
               >
                 选择资源
@@ -174,6 +175,8 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '@/stores/auth'
+const mediaAuth = useAuthStore()
 import ArticleTagSelect from '@/components/ArticleTagSelect.vue'
 import { useEditorGuard } from '@/composables/useEditorGuard'
 import { computed, reactive, ref, watch } from 'vue'

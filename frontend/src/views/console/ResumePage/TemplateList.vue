@@ -1,7 +1,8 @@
 <template>
   <section class="resume-workspace">
     <div class="resume-toolbar">
-      <a-select
+      <span v-if="!canApply">只读预览，应用模板需开通简历列表</span>
+      <a-select v-else
         v-model:value="selectedResumeId"
         class="resume-toolbar__search"
         :options="resumeOptions"
@@ -56,7 +57,7 @@
                 <template #icon><EyeOutlined /></template>
               </a-button>
             </a-tooltip>
-            <a-button type="primary" ghost :disabled="!selectedResumeId" @click="applyTemplate(template.key)">
+            <a-button v-if="canApply" type="primary" ghost :disabled="!selectedResumeId" @click="applyTemplate(template.key)">
               <template #icon><CheckOutlined /></template>
               应用到简历
             </a-button>
@@ -74,6 +75,7 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '@/stores/auth'
 import { computed, onMounted, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { CheckOutlined, EyeOutlined, ReloadOutlined } from '@ant-design/icons-vue'
@@ -160,6 +162,8 @@ const sampleResume = {
   }
 }
 
+const auth = useAuthStore()
+const canApply = computed(() => auth.canAccessPath('/console/resumes'))
 const previewResumeData = computed(() => ({
   ...(selectedResume.value || sampleResume),
   templateKey: activeTemplate.value?.key || selectedResume.value?.templateKey || 'boss'
@@ -168,7 +172,7 @@ const previewResumeData = computed(() => ({
 async function loadData() {
   const [templateItems, resumeResult] = await Promise.all([
     listResumeTemplates(),
-    listResumes({ pageSize: 100 })
+    canApply.value ? listResumes({ pageSize: 100 }) : { items: [] }
   ])
   templates.value = templateItems
   resumeItems.value = resumeResult.items || []
@@ -176,7 +180,10 @@ async function loadData() {
     label: `${item.title}${item.targetRole ? ` / ${item.targetRole}` : ''}`,
     value: item.id
   }))
-  if (selectedResumeId.value) {
+  if (!canApply.value) {
+    selectedResumeId.value = undefined
+    selectedResume.value = null
+  } else if (selectedResumeId.value) {
     selectedResume.value = await getResume(selectedResumeId.value)
   }
 }
@@ -195,6 +202,7 @@ async function previewTemplate(template) {
 }
 
 async function resolvePreviewResume() {
+  if (!canApply.value) return sampleResume
   if (selectedResumeId.value) {
     return getResume(selectedResumeId.value)
   }
@@ -218,6 +226,7 @@ async function handleResumeSelect(id) {
 }
 
 async function applyTemplate(templateKey) {
+  if (!canApply.value) return
   if (!selectedResumeId.value) {
     message.warning('请先选择简历')
     return
@@ -229,6 +238,7 @@ async function applyTemplate(templateKey) {
       title: resume.title,
       targetRole: resume.targetRole,
       status: resume.status,
+      version: resume.version,
       sections: resume.sections,
       templateKey
     })

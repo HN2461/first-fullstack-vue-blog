@@ -57,7 +57,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { DownloadOutlined } from '@ant-design/icons-vue'
 import BlogTable from '@/components/BlogTable.vue'
-import { downloadResumeExport, listResumeExports, listResumes } from '@/services/resume'
+import { downloadResumeExport, listResumeExports, listResumeOptions } from '@/services/resume'
 import { downloadBlob, formatTime } from './resumeHelpers'
 import './resumePage.css'
 
@@ -112,7 +112,7 @@ async function download(record) {
 }
 
 onMounted(async () => {
-  const result = await listResumes({ pageSize: 100 })
-  resumeOptions.value = result.items.map((item) => ({ label: item.title, value: item.id }))
+  const result = await listResumeOptions()
+  resumeOptions.value = result.map((item) => ({ label: item.title, value: item.id }))
 })
 </script>

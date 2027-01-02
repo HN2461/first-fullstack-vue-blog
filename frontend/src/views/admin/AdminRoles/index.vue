@@ -80,6 +80,7 @@
         </template>
         <template v-else-if="column.key === 'action'">
           <a-space size="small">
+            <a-button size="small" type="link" :disabled="record.status !== 'active'" @click="preview = record">预览</a-button>
             <a-tooltip title="编辑角色">
               <a-button type="text" size="small" aria-label="编辑角色" :disabled="!authStore.isSuperAdmin || record.isSuperAdmin" @click="openEdit(record)">
                 <template #icon><EditOutlined /></template>
@@ -102,6 +103,7 @@
         </template>
       </template>
     </BlogTable>
+    <RolePreview v-if="preview" :role="preview" @close="preview = null" />
 
     <a-modal
       v-model:open="formVisible"
@@ -165,6 +167,7 @@
                 <a-button size="small" @click="collapseAllPermissionMenus">收起</a-button>
               </a-space>
             </div>
+            <a-alert v-for="hint in hintsFor(form.menuIds)" :key="hint" type="warning" :message="hint" show-icon />
             <div class="permission-picker-summary">
               已选 {{ form.menuIds.length }} 项，系统菜单用于控制内置入口是否展示
             </div>
@@ -220,6 +223,7 @@
             <a-button size="small" @click="collapseAllPermissionMenus">收起</a-button>
           </a-space>
         </div>
+        <a-alert v-for="hint in hintsFor(permissionForm.menuIds)" :key="hint" type="warning" :message="hint" show-icon />
         <div class="permission-picker-summary">
           已选 {{ permissionForm.menuIds.length }} 项，将覆盖选中角色原有权限
         </div>
@@ -253,6 +257,8 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SafetyOutlined } from '@ant-design/icons-vue'
+import RolePreview from './RolePreview.vue'
+import { dependencyHints } from './roleDependencies'
 import BlogTable from '@/components/BlogTable.vue'
 import BatchActionBar from '@/components/BatchActionBar.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -267,7 +273,14 @@ import {
 } from '@/services/admin'
 
 const authStore = useAuthStore()
+const preview = ref(null)
 const permissionTree = ref([])
+
+function hintsFor(ids) {
+  const selected = new Set(ids)
+  return dependencyHints(flattenMenus(permissionTree.value).filter(row => selected.has(row.id) && row.enabled !== false)
+    .map(row => row.routePath))
+}
 const loading = ref(false)
 const saving = ref(false)
 const formVisible = ref(false)
@@ -325,7 +338,7 @@ const columns = [
   { title: '使用人数', dataIndex: 'userCount', key: 'userCount', width: 110, align: 'center' },
   { title: '状态', key: 'status', width: 100, align: 'center' },
   { title: '说明', dataIndex: 'description', key: 'description', ellipsis: true },
-  { title: '操作', key: 'action', width: 120, align: 'center', fixed: 'right' }
+  { title: '操作', key: 'action', width: 175, align: 'center', fixed: 'right' }
 ]
 
 const rowSelection = computed(() => ({

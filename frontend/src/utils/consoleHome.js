@@ -37,7 +37,11 @@ export function consoleHomeOptions(auth, router, menuId = '') {
 export function resolveConsoleHome(auth, router) {
   const id = auth.user?.consoleHomeMenuId
   const preferred = id && consoleHomeOptions(auth, router, id)[0]
-  return preferred?.path || (auth.canAccessPath('/console') ? '/console' : '/console/articles')
+  if (preferred) return preferred.path
+  if (auth.canAccessPath('/console')) return '/console'
+  const options = consoleHomeOptions(auth, router)
+  return options.find(item => item.path === '/console/workbench')?.path ||
+    (auth.canAccessPath('/console/articles') ? '/console/articles' : options[0]?.path || '/console/articles')
 }
 
 /**

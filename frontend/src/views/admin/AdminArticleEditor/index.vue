@@ -105,7 +105,7 @@
                   :options="categoryOptions"
                   :filter-option="filterSelectOption"
                 />
-                <a-button @click="openCategoryModal">新建</a-button>
+                <a-button v-if="articleAccess.canAccessPath('/console/manage/categories')" @click="openCategoryModal">新建</a-button>
               </div>
             </a-form-item>
             <a-form-item label="推荐文章">
@@ -121,7 +121,7 @@
             <div class="publish-field-row">
               <ArticleTagSelect v-model:value="publishForm.tags" :created="newTag" :extra-ids="editorState?.published?.tags"
                 @loaded="tags = $event" />
-              <a-button @click="openTagModal">新建</a-button>
+              <a-button v-if="articleAccess.canAccessPath('/console/manage/tags')" @click="openTagModal">新建</a-button>
             </div>
           </a-form-item>
 
@@ -251,6 +251,8 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '@/stores/auth'
+const articleAccess = useAuthStore()
 import ArticleTagSelect from '@/components/ArticleTagSelect.vue'
 import ResourcePicker from '@/components/resources/ResourcePicker.vue'
 import ResourcePreview from '@/components/resources/ResourcePreview.vue'
@@ -265,7 +267,7 @@ import {
   createAdminArticle,
   createAdminCategory,
   createAdminTag,
-  listAllAdminCategories,
+  listArticleCategoryOptions,
 } from '@/services/admin'
 import { getArticleEditor, saveArticleEdit } from '@/services/articleEditor'
 import ArticleRevisionHistory from './ArticleRevisionHistory.vue'
@@ -461,7 +463,7 @@ async function loadOptions() {
 
   optionLoading.value = true
   try {
-    categories.value = await listAllAdminCategories()
+    categories.value = await listArticleCategoryOptions()
     optionsLoaded.value = true
   } finally {
     optionLoading.value = false

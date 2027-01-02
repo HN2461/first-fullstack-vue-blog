@@ -200,6 +200,20 @@ export function deleteAdminCategory(id) {
 }
 
 // 标签相关
+/**
+ * 编辑文章只需分类、标签的选择项，无需开放分类或标签管理。
+ * @param {object} params 标签搜索、分页或选中编号
+ * @returns {Promise<object>} 标签选项页，权限失效时拒绝。
+ */
+export function listArticleTagOptions(params = {}) {
+  return http.get('/api/admin/article-options/tags', { params })
+}
+
+/** 读取文章分类选项。无入参，返回完整选项列表，接口失败时终止分页。 */
+export function listArticleCategoryOptions() {
+  return collectAllPageItems(params => http.get('/api/admin/article-options/categories', { params }), {})
+}
+
 export async function listAdminTags(params = {}) {
   return toPageResult(await http.get('/api/admin/tags', { params }), params.pageSize || 50)
 }

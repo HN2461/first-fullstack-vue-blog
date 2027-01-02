@@ -41,14 +41,24 @@ export function destinations(identity) {
   return results
 }
 
-function personalLayout(identity, preference) {
+/**
+ * 预览与本人工作台共享可用模块规则，避免为了预览访问实际成员数据。
+ * @param {object} identity 角色合并后的菜单权限
+ * @param {object} preference 可选个人偏好
+ * @returns {object} 过滤后的布局，未传偏好时用默认顺序。
+ */
+export function personalLayout(identity, preference) {
   const allowed = widgets.filter(key => !paths[key] || identity.permissions.menuPaths.includes(paths[key]))
   const order = [...new Set([...(preference?.order || []), ...widgets])].filter(key => allowed.includes(key))
   const hidden = (preference?.hidden || []).filter(key => allowed.includes(key))
   const targets = destinations(identity)
   const available = targets.map(item => item.path)
-  const quick = (preference?.quick ?? available.filter(path => !path.startsWith('/console/manage')).slice(0, 8))
-    .filter(path => available.includes(path))
+  // 常用场景优先，用户主动清空时不要重新填入默认值。
+  const preferred = [paths.reading, paths.todos, paths.memos, paths.journal, '/console/bookmarks',
+    '/console/resumes', '/console/ledger/entries', '/console/question-bank/practice', '/console/tools', '/console/feedback']
+  const defaults = [...new Set([...preferred, ...available])].filter(path =>
+    available.includes(path) && !path.startsWith('/console/manage')).slice(0, 8)
+  const quick = (preference?.quick ?? defaults).filter(path => available.includes(path))
   return { order, hidden, targets, quick }
 }
 

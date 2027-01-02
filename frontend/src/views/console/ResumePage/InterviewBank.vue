@@ -135,7 +135,7 @@ import {
   createResumeInterview,
   deleteResumeInterview,
   listResumeInterviews,
-  listResumes,
+  listResumeOptions,
   updateResumeInterview
 } from '@/services/resume'
 import { difficultyOptions, formatTime, getOptionMeta, parseTags } from './resumeHelpers'
@@ -263,7 +263,7 @@ function confirmDelete(record) {
 }
 
 onMounted(async () => {
-  const result = await listResumes({ pageSize: 100 })
-  resumeOptions.value = result.items.map((item) => ({ label: item.title, value: item.id }))
+  const result = await listResumeOptions()
+  resumeOptions.value = result.map((item) => ({ label: item.title, value: item.id }))
 })
 </script>

@@ -1,10 +1,12 @@
 import { ref } from 'vue'
+import { useAuthStore } from '@/stores/auth'
 import {
   batchUpdateAdminArticleMeta,
   listAdminMedia
 } from '@/services/admin'
 
 export function useArticleBatchMeta({ selectedArticleIds, tableRef, runAction }) {
+  const auth = useAuthStore()
   const batchMetaVisible = ref(false)
   const batchMetaSubmitting = ref(false)
   const batchMetaResult = ref(null)
@@ -12,6 +14,7 @@ export function useArticleBatchMeta({ selectedArticleIds, tableRef, runAction })
   const coverMediaLoading = ref(false)
 
   async function loadCoverMedia(keyword = '') {
+    if (!auth.canAccessPath('/console/manage/media')) return
     coverMediaLoading.value = true
     try {
       const result = await listAdminMedia({

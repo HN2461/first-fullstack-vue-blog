@@ -106,9 +106,6 @@ export const useAuthStore = defineStore('auth', () => {
       return isLoggedIn.value
     }
 
-    if (path === '/console') {
-      return menuPaths.value.includes('/console') || isAdmin.value
-    }
 
     return false
   }
@@ -232,18 +229,28 @@ export const useAuthStore = defineStore('auth', () => {
     if (!user.value) return
 
     const heartbeat = async () => {
-      if (!user.value) return
+      const account = user.value
+      if (!account) return
 
       try {
         await sendAuthHeartbeat()
+        if (!account || account !== user.value) return
+        // 只同步授权与首页，防止较晚返回的请求污染另一账号的菜单。
+        const current = await getCurrentUser()
+        if (account !== user.value || account.id !== current.id || !current.permissions) return
+        const keys = ['permissions', 'roles', 'isSuperAdmin', 'role', 'consoleHomeMenuId']
+        if (keys.some(key => JSON.stringify(account[key]) !== JSON.stringify(current[key]))) {
+          user.value = { ...account, ...Object.fromEntries(keys.map(key => [key, current[key]])) }
+          writeMenuCache(user.value)
+        }
       } catch (error) {
-        if (error.status === 401 || error.code === 'UNAUTHORIZED') {
+        if (account === user.value && (error.status === 401 || error.code === 'UNAUTHORIZED')) {
           clearSession({ clearEntranceAutoPlay: true })
         }
       }
     }
 
-    void heartbeat()
+    void sendAuthHeartbeat().catch(() => {})
     heartbeatTimer = window.setInterval(heartbeat, HEARTBEAT_INTERVAL_MS)
   }
 

@@ -1,6 +1,11 @@
 import http from './http'
 import { toPageResult } from './contracts'
 
+/** 获取本人关联选项，无参数，返回标题及编号，未授权时拒绝。 */
+export function listResumeOptions() {
+  return http.get('/api/resumes/options')
+}
+
 export async function listResumes(params = {}) {
   return toPageResult(await http.get('/api/resumes', { params }), params.pageSize || 10)
 }
